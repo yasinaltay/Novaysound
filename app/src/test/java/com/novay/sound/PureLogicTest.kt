@@ -64,6 +64,25 @@ class RadioRankTest {
         assertEquals(-1, tr.popularRank("Mahalle Radyosu"))
         assertEquals(0, com.novay.sound.data.radio.RadioCountry.DE.popularRank("1LIVE"))
     }
+
+    @Test fun anaIstasyonAltKanaldanAyrilir() {
+        val main = com.novay.sound.data.radio::isMainStation
+        assertTrue(main("Kral FM", "kralfm"))
+        assertTrue(main("KRAL FM 92.0", "kralfm"))
+        assertTrue(main("Radyo D", "radyod"))
+        assertTrue(main("PowerTürk", "powerturk"))
+        assertFalse(main("PowerTürk Dans", "powerturk"))
+        assertFalse(main("Kral FM Akustik", "kralfm"))
+        assertFalse(main("Radyo Dance", "radyod"))
+    }
+
+    @Test fun enUnludenAsagiya() {
+        val tr = com.novay.sound.data.radio.RadioCountry.TR
+        // isim -> dinlenme puanı (PowerTürk Dans en çok tıklanan olsa da ana istasyonların arkasına düşer)
+        val list = listOf("PowerTürk Dans" to 900L, "Süper FM" to 300L, "Mahalle Radyosu" to 50L, "Kral FM" to 200L, "PowerTürk" to 100L)
+        val ranked = tr.rankStations(list, { it.first }, { it.second }).map { it.first }
+        assertEquals(listOf("Kral FM", "PowerTürk", "Süper FM", "PowerTürk Dans", "Mahalle Radyosu"), ranked)
+    }
 }
 
 class QuickPickFilterTest {

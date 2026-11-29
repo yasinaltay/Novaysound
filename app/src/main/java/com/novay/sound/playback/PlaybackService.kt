@@ -172,6 +172,12 @@ class PlaybackService : MediaLibraryService() {
             )
             .setHandleAudioBecomingNoisy(true)  // Bluetooth kopunca / kulaklık çıkınca duraklat
             .setWakeMode(C.WAKE_MODE_NETWORK)   // ekran kilitliyken CPU + Wi-Fi uyanık
+            // Canlı radyoda takılma olmasın: başlamadan ve takıldıktan sonra biraz daha fazla tampon doldur
+            .setLoadControl(
+                androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(30_000, 60_000, 2_500, 6_000)
+                    .build()
+            )
             .build()
             .apply { addListener(PlayerListener()) }
 
@@ -202,7 +208,8 @@ class PlaybackService : MediaLibraryService() {
                 sponsorEnabled = it.sponsorBlock
                 crossfader.seconds = it.crossfadeSec
                 autoRadio = it.on(Toggle.AUTO_RADIO)
-                player.skipSilenceEnabled = it.on(Toggle.SKIP_SILENCE)
+                skipSilenceSetting = it.on(Toggle.SKIP_SILENCE)
+                applySkipSilence()
             }
         }
         // Konumu çalarken 15 sn'de bir kaydet
@@ -582,6 +589,8 @@ class PlaybackService : MediaLibraryService() {
         override fun onRepeatModeChanged(repeatMode: Int) = updateLayout()
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            applySkipSilence()
+            radioRetries = 0
             // Kilit ekranı sözleri için yapılan meta güncellemesi: şarkı değişmedi
             if (replacingForLyrics || (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED &&
                     mediaItem != null && mediaItem.videoId == currentId.value)) return
@@ -638,6 +647,21 @@ class PlaybackService : MediaLibraryService() {
         override fun onPlayerError(error: PlaybackException) {
             CrashLogger.log("Oynatma hatası", error)
             val id = player.currentMediaItem?.videoId ?: return
+            // Canlı radyo: bağlantı koptuysa birkaç kez kendiliğinden yeniden bağlan
+            if (id.startsWith("radio:")) {
+                if (radioRetries < 6) {
+                    radioRetries++
+                    val wait = 1_500L * radioRetries
+                    scope.launch {
+                        delay(wait)
+                        if (player.currentMediaItem?.videoId != id) return@launch
+                        if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) player.seekToDefaultPosition()
+                        player.prepare()
+                        player.play()
+                    }
+                }
+                return
+            }
             val tries = retryCount.getOrDefault(id, 0)
             val http = generateSequence(error.cause) { it.cause }
                 .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
@@ -658,6 +682,15 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
         }
+    }
+
+    private var skipSilenceSetting = false
+    private var radioRetries = 0
+
+    /** "Sessizliği atla" canlı radyoda sesi kesik kesik yapar: radyoda hep kapalı. */
+    private fun applySkipSilence() {
+        val radio = player.currentMediaItem?.videoId?.startsWith("radio:") == true
+        player.skipSilenceEnabled = skipSilenceSetting && !radio
     }
 
     private fun maybeExtendRadio() {

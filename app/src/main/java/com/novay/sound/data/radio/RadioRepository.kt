@@ -36,15 +36,17 @@ private data class RbStation(
 
 enum class RadioCountry(val code: String, val label: String, val flag: String, val popular: List<String>) {
     // Herkesin bildiği büyük istasyonlar (sıra = öncelik). İsimler sadeleştirilmiş halde aranır.
+    // Dinlenme oranına göre en ünlüden aşağıya
     TR("TR", "Türkiye", "🇹🇷", listOf(
-        "kralfm", "powerturk", "superfm", "joyturk", "fenomen", "kralpop", "powerfm", "metrofm",
-        "number1", "virgin", "bestfm", "slowturk", "joyfm", "radyod", "alemfm", "trtfm",
-        "trtturku", "radyo45lik", "radyoseymen", "palstation", "kralturku", "radyoviva"
+        "kralfm", "powerturk", "superfm", "kralpop", "joyturk", "number1", "metrofm", "fenomen",
+        "powerfm", "bestfm", "alemfm", "radyod", "slowturk", "virginradio", "joyfm", "showradyo",
+        "trtfm", "trtturku", "radyoseymen", "kralturku", "palstation", "radyo45lik", "radyoviva",
+        "ntvradyo", "radyotrafik", "trtnagme"
     )),
     DE("DE", "Almanya", "🇩🇪", listOf(
-        "1live", "swr3", "bayern3", "antennebayern", "ndr2", "wdr2", "bigfm", "energy",
-        "radiohamburg", "hr3", "ffh", "ffn", "deutschlandfunk", "rockantenne", "radiobob",
-        "sunshinelive", "metropolfm", "jamfm", "njoy", "fritz", "swr1", "bayern1"
+        "1live", "swr3", "bayern3", "antennebayern", "wdr2", "ndr2", "hr3", "hitradioffh", "radioffn",
+        "bigfm", "radiohamburg", "energy", "deutschlandfunk", "rockantenne", "radiobob", "metropolfm",
+        "sunshinelive", "jamfm", "njoy", "fritz", "swr1", "bayern1", "wdr4", "ndr1"
     ))
 }
 
@@ -57,6 +59,30 @@ fun radioKey(name: String): String = name.lowercase(java.util.Locale.forLanguage
 fun RadioCountry.popularRank(name: String): Int {
     val key = radioKey(name)
     return popular.indexOfFirst { key.contains(it) }
+}
+
+/**
+ * Ana istasyon mu? "Kral FM", "KralFM 92.0", "Radyo Kral FM" -> evet;
+ * "Kral FM Akustik", "PowerTürk Dans" gibi alt kanallar -> hayır (genel puanla sıralanır).
+ */
+fun isMainStation(name: String, popularKey: String): Boolean {
+    val key = radioKey(name).removePrefix("radyo").removePrefix("radio")
+    val p = popularKey.removePrefix("radyo").removePrefix("radio")
+    if (!key.startsWith(p)) return false
+    val rest = key.removePrefix(p)
+    // Kalan kısım sadece frekans / "fm" / "türkiye" gibi bir ekse ana istasyondur
+    return rest.isEmpty() || Regex("^(fm|radyo|radio|turkiye|tr|de|live|canli)?\\d{0,4}(fm)?$").matches(rest)
+}
+
+/**
+ * En ünlüden aşağıya sıralama: önce her ünlü istasyonun ana yayını (listedeki sırayla, her birinden bir tane),
+ * sonra geri kalanlar (alt kanallar dahil) dinlenme puanına göre.
+ */
+fun <T> RadioCountry.rankStations(stations: List<T>, name: (T) -> String, score: (T) -> Long): List<T> {
+    val sorted = stations.sortedByDescending(score)
+    val picked = LinkedHashSet<T>()
+    popular.forEach { p -> sorted.firstOrNull { it !in picked && isMainStation(name(it), p) }?.let { picked += it } }
+    return picked.toList() + sorted.filter { it !in picked }
 }
 
 /** Radio Browser (radio-browser.info): ücretsiz, anahtarsız, topluluk tarafından güncellenen istasyon listesi. */
@@ -112,9 +138,7 @@ class RadioRepository @Inject constructor(
                 .filter { it.lastcheckok == 1 && (it.url_resolved.ifBlank { it.url }).startsWith("http") }
                 .sortedByDescending(score)
                 .distinctBy { radioKey(it.name) }   // aynı istasyonun kopyalarından en çok dinleneni kalır
-                .sortedWith(compareBy<RbStation> { st ->
-                    country.popularRank(st.name).let { if (it < 0) Int.MAX_VALUE else it }
-                }.thenByDescending(score))
+                .let { list -> if (name.isNullOrBlank()) country.rankStations(list, { it.name }, score) else list }
                 .map { it.toSong(country) }
             cache[key] = System.currentTimeMillis() to songs
             return@withContext songs
