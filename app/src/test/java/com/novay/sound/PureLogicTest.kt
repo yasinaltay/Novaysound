@@ -66,7 +66,7 @@ class RadioRankTest {
     }
 
     @Test fun anaIstasyonAltKanaldanAyrilir() {
-        val main = com.novay.sound.data.radio::isMainStation
+        fun main(n: String, p: String) = com.novay.sound.data.radio.isMainStation(n, p)
         assertTrue(main("Kral FM", "kralfm"))
         assertTrue(main("KRAL FM 92.0", "kralfm"))
         assertTrue(main("Radyo D", "radyod"))
@@ -77,10 +77,9 @@ class RadioRankTest {
     }
 
     @Test fun enUnludenAsagiya() {
-        val tr = com.novay.sound.data.radio.RadioCountry.TR
         // isim -> dinlenme puanı (PowerTürk Dans en çok tıklanan olsa da ana istasyonların arkasına düşer)
         val list = listOf("PowerTürk Dans" to 900L, "Süper FM" to 300L, "Mahalle Radyosu" to 50L, "Kral FM" to 200L, "PowerTürk" to 100L)
-        val ranked = tr.rankStations(list, { it.first }, { it.second }).map { it.first }
+        val ranked = with(com.novay.sound.data.radio.RadioCountry.TR) { rankStations(list, { it.first }, { it.second }) }.map { it.first }
         assertEquals(listOf("Kral FM", "PowerTürk", "Süper FM", "PowerTürk Dans", "Mahalle Radyosu"), ranked)
     }
 }
