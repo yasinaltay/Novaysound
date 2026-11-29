@@ -75,7 +75,8 @@ data class AudioSource(val url: String, val mimeType: String?, val bitrate: Int,
 class YouTubeRepository @Inject constructor(
     private val flags: FeatureFlags,
     private val client: okhttp3.OkHttpClient,
-    private val json: kotlinx.serialization.json.Json
+    private val json: kotlinx.serialization.json.Json,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context
 ) {
 
     private val service get() = ServiceList.YouTube
@@ -295,6 +296,16 @@ class YouTubeRepository @Inject constructor(
 
     @Volatile private var trendCache: Pair<Long, List<Song>>? = null
 
+    @kotlinx.serialization.Serializable
+    private data class CachedTrend(val at: Long, val songs: List<Song>)
+    private val trendFile get() = java.io.File(context.filesDir, "trending_tr.json")
+
+    /** Trend listesi her açılışta 25 aramayla yeniden kurulmasın: diskte 6 saat saklanır. */
+    private fun saveTrend(songs: List<Song>) {
+        trendCache = System.currentTimeMillis() to songs
+        runCatching { trendFile.writeText(json.encodeToString(CachedTrend.serializer(), CachedTrend(System.currentTimeMillis(), songs))) }
+    }
+
     /**
      * Türkiye'de trend (6 saat önbellek):
      * 1) Apple Music'in resmi, herkese açık "Türkiye'de en çok dinlenenler" listesi -> YouTube'da eşleştirilir
@@ -302,9 +313,12 @@ class YouTubeRepository @Inject constructor(
      */
     suspend fun trending(): List<Song> = withContext(Dispatchers.IO) {
         trendCache?.takeIf { System.currentTimeMillis() - it.first < 6 * 3_600_000 }?.let { return@withContext it.second }
+        runCatching { json.decodeFromString(CachedTrend.serializer(), trendFile.readText()) }.getOrNull()
+            ?.takeIf { System.currentTimeMillis() - it.at < 6 * 3_600_000 && it.songs.isNotEmpty() }
+            ?.let { trendCache = it.at to it.songs; return@withContext it.songs }
         val charts = runCatching { appleChart("tr", 25) }.getOrDefault(emptyList())
         if (charts.size >= 10) {
-            trendCache = System.currentTimeMillis() to charts
+            saveTrend(charts)
             return@withContext charts
         }
         val kiosk = runCatching {
@@ -317,7 +331,7 @@ class YouTubeRepository @Inject constructor(
         val result = kiosk.ifEmpty {
             runCatching { search("yeni çıkan türkçe şarkılar", SearchFilter.SONGS).songs }.getOrDefault(emptyList())
         }
-        if (result.isNotEmpty()) trendCache = System.currentTimeMillis() to result
+        if (result.isNotEmpty()) saveTrend(result)
         result
     }
 

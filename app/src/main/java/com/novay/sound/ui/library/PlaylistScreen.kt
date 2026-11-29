@@ -13,6 +13,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.size
+import kotlinx.coroutines.async
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -62,7 +67,8 @@ import javax.inject.Inject
 @HiltViewModel
 class PlaylistViewModel @Inject constructor(
     savedState: SavedStateHandle,
-    private val library: LibraryRepository
+    private val library: LibraryRepository,
+    private val youtube: com.novay.sound.data.youtube.YouTubeRepository
 ) : ViewModel() {
     val id: Long = checkNotNull(savedState.get<Long>("id"))
 
@@ -75,6 +81,45 @@ class PlaylistViewModel @Inject constructor(
     fun rename(newName: String) = viewModelScope.launch { library.renamePlaylist(id, newName) }
     fun delete() = viewModelScope.launch { library.deletePlaylist(id) }
     fun move(from: Int, to: Int) = viewModelScope.launch { library.movePlaylistSong(id, from, to) }
+
+    // ---- Listeyi zenginleştir: listedeki şarkılara benzer öneriler ----
+    val suggestions = kotlinx.coroutines.flow.MutableStateFlow<List<Song>>(emptyList())
+    val suggestLoading = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private var suggestJob: kotlinx.coroutines.Job? = null
+
+    fun loadSuggestions(current: List<Song>, force: Boolean = false) {
+        if (!force && (suggestions.value.isNotEmpty() || suggestJob?.isActive == true)) return
+        val seeds = current.filter { !it.isLocal && !it.isRadio }.shuffled().take(3)
+        if (seeds.isEmpty()) return
+        suggestJob?.cancel()
+        suggestJob = viewModelScope.launch {
+            suggestLoading.value = true
+            val have = current.map { it.id }.toSet()
+            val haveKeys = current.map { com.novay.sound.util.TitleCleaner.key(it.title) }.toSet()
+            val lists = seeds.map { seed ->
+                async { runCatching { youtube.radio(seed.id).take(15) }.getOrDefault(emptyList()) }
+            }.map { it.await() }
+            // Tohumlardan sırayla birer şarkı al: öneriler tek sanatçıya yığılmasın
+            val mixed = (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
+            suggestions.value = mixed
+                .filter { it.id !in have && com.novay.sound.util.TitleCleaner.key(it.title) !in haveKeys }
+                .distinctBy { it.id }
+                .distinctBy { com.novay.sound.util.TitleCleaner.key(it.title) }
+                .take(10)
+            suggestLoading.value = false
+        }
+    }
+
+    fun addSuggestion(song: Song) = viewModelScope.launch {
+        library.addToPlaylist(id, song)
+        suggestions.value = suggestions.value - song
+    }
+
+    fun addAllSuggestions() = viewModelScope.launch {
+        val all = suggestions.value
+        suggestions.value = emptyList()
+        all.forEach { library.addToPlaylist(id, it) }
+    }
 }
 
 @Composable
@@ -86,6 +131,9 @@ fun PlaylistScreen(
 ) {
     val songs by vm.songs.collectAsStateWithLifecycle()
     val name by vm.name.collectAsStateWithLifecycle()
+    val suggestions by vm.suggestions.collectAsStateWithLifecycle()
+    val suggestLoading by vm.suggestLoading.collectAsStateWithLifecycle()
+    LaunchedEffect(songs.isNotEmpty()) { if (songs.isNotEmpty()) vm.loadSuggestions(songs) }
     var menu by rememberSaveable { mutableStateOf(false) }
     var rename by rememberSaveable { mutableStateOf(false) }
     var delete by rememberSaveable { mutableStateOf(false) }
@@ -147,6 +195,37 @@ fun PlaylistScreen(
                                     }
                                 )
                             )
+                        }
+                    }
+                }
+                item(key = "sugg_header") {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 20.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Önerilen şarkılar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Bu listeye benzer, + ile ekle", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (suggestions.isNotEmpty()) TextButton(onClick = vm::addAllSuggestions) { Text("Hepsini ekle") }
+                        IconButton(onClick = { vm.loadSuggestions(songs, force = true) }, enabled = !suggestLoading) {
+                            Icon(Icons.Default.Refresh, "Başka öneriler")
+                        }
+                    }
+                }
+                if (suggestLoading && suggestions.isEmpty()) item(key = "sugg_loading") {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
+                    }
+                } else if (!suggestLoading && suggestions.isEmpty()) item(key = "sugg_empty") {
+                    Text("Şu an öneri bulunamadı, ↻ ile tekrar dene.", Modifier.padding(16.dp),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                itemsIndexed(suggestions, key = { _, s -> "sugg_" + s.id }) { i, song ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            SongRow(song, song.id == currentId, actions, onClick = { actions.play(suggestions, i) })
+                        }
+                        IconButton(onClick = { vm.addSuggestion(song) }, modifier = Modifier.padding(end = 4.dp)) {
+                            Icon(Icons.Default.Add, "Listeye ekle", tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }

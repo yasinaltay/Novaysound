@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -63,8 +64,9 @@ class DownloadTracker @Inject constructor(
             kotlinx.coroutines.flow.combine(
                 settings.settings.map { it.on(com.novay.sound.data.settings.Toggle.AUTO_DL_LIKED) }.distinctUntilChanged(),
                 library.favorites,
-                unmetered()
-            ) { on, favs, wifi -> if (on && wifi) favs else emptyList() }
+                unmetered(),
+                appInForeground()
+            ) { on, favs, wifi, fg -> if (on && wifi && fg) favs else emptyList() }
                 .collect { favs ->
                     favs.filter { !it.isLocal && !it.isRadio && _items.value[it.id]?.state != DlState.FAILED }
                         .take(300).forEach(::download)
@@ -118,8 +120,20 @@ class DownloadTracker @Inject constructor(
             .setCustomCacheKey(song.id)
             .setData(json.encodeToString(Song.serializer(), song).toByteArray())
             .build()
-        DownloadService.sendAddDownload(context, NovayDownloadService::class.java, request, false)
+        // Arka plandan servis başlatmak Android 8+'da yasak: uygulama kapalıyken hata verip çökmesin
+        runCatching { DownloadService.sendAddDownload(context, NovayDownloadService::class.java, request, false) }
+            .onFailure { com.novay.sound.util.CrashLogger.log("İndirme başlatılamadı (arka plan)", it) }
     }
+
+    /** Uygulama ekranda mı? (otomatik indirme yalnızca o zaman başlar) */
+    private fun appInForeground() = kotlinx.coroutines.flow.callbackFlow {
+        val lifecycle = androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, _ ->
+            trySend(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))
+        }
+        lifecycle.addObserver(observer)
+        awaitClose { lifecycle.removeObserver(observer) }
+    }.flowOn(Dispatchers.Main).distinctUntilChanged()
 
     fun downloadAll(songs: List<Song>) = songs.forEach(::download)
 

@@ -106,3 +106,24 @@ class ConcertParseTest {
         org.junit.Assert.assertEquals("Berlin", list[0].city)
     }
 }
+
+class VoiceCommandTest {
+    private fun n(s: String) = com.novay.sound.playback.VoiceCommand.normalize(s)
+    private val V = com.novay.sound.playback.VoiceCommand
+    @org.junit.Test fun ruhHali() {
+        org.junit.Assert.assertEquals(com.novay.sound.data.smart.Mood.TURKU, V.mood(n("türkü çal")))
+        org.junit.Assert.assertEquals(com.novay.sound.data.smart.Mood.TURKU, V.mood(n("Türküler")))
+        org.junit.Assert.assertEquals(com.novay.sound.data.smart.Mood.KARADENIZ, V.mood(n("Karadeniz şarkıları çal")))
+        org.junit.Assert.assertNull(V.mood(n("aşk olsun")))
+        org.junit.Assert.assertNull(V.mood(n("Tarkan")))
+    }
+    @org.junit.Test fun digerleri() {
+        org.junit.Assert.assertTrue(V.isFavorites(n("favorilerimi çal")))
+        org.junit.Assert.assertTrue(V.isFavorites(n("müzik çal").let { "" }))
+        org.junit.Assert.assertTrue(V.isResume(n("kaldığım yerden devam et")))
+        org.junit.Assert.assertFalse(V.isResume(n("Tarkan")))
+        org.junit.Assert.assertTrue(V.isRadio(n("TRT FM aç")))
+        org.junit.Assert.assertEquals("trt fm", V.stationQuery(n("TRT FM aç")))
+        org.junit.Assert.assertEquals("tarkan", V.seedQuery(n("Tarkan radyosu")))
+    }
+}

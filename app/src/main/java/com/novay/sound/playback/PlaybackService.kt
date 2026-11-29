@@ -125,13 +125,18 @@ class PlaybackService : MediaLibraryService() {
     private val dismissedCommand = SessionCommand(androidx.media3.session.MediaNotification.NOTIFICATION_DISMISSED_EVENT_KEY, Bundle.EMPTY)
 
     /** Kart kaydırılıp silindiyse (müzik sürerken) bildirimi yeniden göster. */
+    private var lastRepost = 0L
+
     private fun repostNotification() {
         if (closing) return
+        // Bildirim gösterilemiyorsa (ör. arka plan kısıtı) sürekli denemesin
+        if (SystemClock.elapsedRealtime() - lastRepost < 3_000) return
+        lastRepost = SystemClock.elapsedRealtime()
         scope.launch {
             delay(100)
             if (closing || player.mediaItemCount == 0) return@launch
             // YouTube Music gibi: kaydırılıp silinen kartı hemen yeniden göster
-            session?.let { onUpdateNotification(it, true) }
+            session?.let { runCatching { onUpdateNotification(it, true) }.onFailure { e -> CrashLogger.log("Bildirim yeniden gösterilemedi", e) } }
         }
     }
 
@@ -139,7 +144,7 @@ class PlaybackService : MediaLibraryService() {
     private fun watchNotification() = scope.launch {
         val nm = getSystemService(android.app.NotificationManager::class.java)
         while (true) {
-            delay(700)
+            delay(1_000)
             if (closing || player.mediaItemCount == 0 || player.playbackState == Player.STATE_IDLE) continue
             val shown = runCatching {
                 nm.activeNotifications.any {
@@ -891,42 +896,25 @@ class PlaybackService : MediaLibraryService() {
      */
     private suspend fun playFromSearch(query: String): MediaItemsWithStartPosition {
         val tr = java.util.Locale.forLanguageTag("tr")
-        val q = query.lowercase(tr).replace(Regex("\\b(çal|oynat|aç|dinle|başlat|novay|sound|da|de|'da|'de)\\b"), " ")
-            .replace(Regex("\\s+"), " ").trim()
-        if (q.isBlank() || Regex("favori|beğendi").containsMatchIn(q)) {
-            return list(library.getFavorites().shuffled().ifEmpty { library.getRecent() })
-        }
-        if (Regex("indirilen|çevrimdışı|offline").containsMatchIn(q)) return list(tree.songsOf(LibraryTree.OFFLINE).shuffled())
-        if (Regex("devam|kaldığım").containsMatchIn(q)) actionItems(LibraryTree.RESUME)?.let { return it }
+        val q = VoiceCommand.normalize(query)
+        if (VoiceCommand.isFavorites(q)) return list(library.getFavorites().shuffled().ifEmpty { library.getRecent() })
+        if (VoiceCommand.isOffline(q)) return list(tree.songsOf(LibraryTree.OFFLINE).shuffled())
+        if (VoiceCommand.isResume(q)) actionItems(LibraryTree.RESUME)?.let { return it }
 
-        moodFor(q)?.let { mood -> tree.moodSongs(mood).takeIf { it.isNotEmpty() }?.let { return list(it) } }
+        VoiceCommand.mood(q)?.let { mood -> tree.moodSongs(mood).takeIf { it.isNotEmpty() }?.let { return list(it) } }
 
         library.getPlaylists().firstOrNull { q == it.playlist.name.lowercase(tr) || (it.playlist.name.length > 3 && q.contains(it.playlist.name.lowercase(tr))) }
             ?.let { p -> library.getPlaylistSongs(p.playlist.id).takeIf { it.isNotEmpty() }?.let { return list(it) } }
 
-        val radioWord = Regex("\\b(radyo|radyosu|radio|fm)\\b")
-        if (radioWord.containsMatchIn(q)) {
-            findStations(q.replace(Regex("\\b(radyosu|radyo)\\b"), "").trim().ifEmpty { q })
-                .firstOrNull()?.let { return list(listOf(it)) }
+        if (VoiceCommand.isRadio(q)) {
+            findStations(VoiceCommand.stationQuery(q)).firstOrNull()?.let { return list(listOf(it)) }
             // İstasyon değilse: sanatçı/şarkıdan sonsuz radyo
-            val seed = searchSongs(q.replace(radioWord, "").trim()).firstOrNull()
+            val seed = VoiceCommand.seedQuery(q).takeIf { it.isNotBlank() }?.let { searchSongs(it).firstOrNull() }
             if (seed != null) {
                 val rest = runCatching { youtube.radio(seed.id) }.getOrDefault(emptyList())
                 return list(listOf(seed) + rest)
             }
         }
-        return list(searchSongs(query))
-    }
-
-    private fun moodFor(q: String): com.novay.sound.data.smart.Mood? {
-        val words = mapOf(
-            com.novay.sound.data.smart.Mood.TURKU to "türkü|halk|bağlama", com.novay.sound.data.smart.Mood.KARADENIZ to "karadeniz|horon|kemençe",
-            com.novay.sound.data.smart.Mood.SPORT to "spor|antrenman|koşu", com.novay.sound.data.smart.Mood.FOCUS to "odak|çalışma|ders|lofi", com.novay.sound.data.smart.Mood.ROAD to "yol|yolculuk|araba",
-            com.novay.sound.data.smart.Mood.CALM to "sakin|rahat", com.novay.sound.data.smart.Mood.PARTY to "parti|eğlence|hareketli", com.novay.sound.data.smart.Mood.ROMANTIC to "romantik|aşk",
-            com.novay.sound.data.smart.Mood.SAD to "hüzün|hüzünlü|duygusal|acıklı", com.novay.sound.data.smart.Mood.RAP to "rap|hip hop"
-        )
-        // Sadece "türkü", "türküler", "karadeniz şarkıları" gibi komutlar; "aşk olsun" gibi şarkı adları aramaya gider
-        val stripped = q.replace(Regex("\\b(şarkı\\w*|müzi\\w*|liste\\w*|karışık)\\b"), " ").replace(Regex("\\s+"), " ").trim()
-        return words.entries.firstOrNull { (_, w) -> Regex("^($w)\\w*$").matches(stripped) }?.key
+        return list(searchSongs(q.ifBlank { query }))
     }
 }
