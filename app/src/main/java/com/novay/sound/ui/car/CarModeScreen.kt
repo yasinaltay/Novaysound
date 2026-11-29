@@ -78,7 +78,7 @@ fun CarModeScreen(vm: MainViewModel, onClose: () -> Unit) {
         }
 
         Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(song?.thumbnailUrl, Modifier.size(110.dp), corner = 16.dp)
+            Artwork(song?.thumbnailUrl, Modifier.size(110.dp), corner = 16.dp, large = true)
             Column(Modifier.weight(1f).padding(start = 16.dp)) {
                 Text(song?.title ?: "Bir şey çalmıyor", style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)

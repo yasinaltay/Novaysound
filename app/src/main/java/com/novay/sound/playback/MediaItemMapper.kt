@@ -10,6 +10,7 @@ private const val EXTRA_DURATION = "novay.duration"
 private const val EXTRA_ARTIST_URL = "novay.artistUrl"
 private const val EXTRA_ARTIST = "novay.artist"
 private const val EXTRA_STREAM = "novay.stream"
+private const val EXTRA_THUMB = "novay.thumb"
 
 /**
  * Şarkı -> MediaItem. URI sadece yer tutucu; gerçek ses URL'si oynatma anında
@@ -36,7 +37,7 @@ fun Song.toMediaItem(parent: String? = null): MediaItem =
                 .setSubtitle(
                     if (durationSec > 0 && !isRadio) "$artist · ${durationSec / 60}:${"%02d".format(durationSec % 60)}" else artist
                 )
-                .setArtworkUri(thumbnailUrl?.let(Uri::parse))
+                .setArtworkUri(ArtworkProvider.uriFor(com.novay.sound.BuildConfig.APPLICATION_ID, thumbnailUrl))
                 .setIsPlayable(true)
                 .setIsBrowsable(false)
                 .setMediaType(if (isRadio) MediaMetadata.MEDIA_TYPE_RADIO_STATION else MediaMetadata.MEDIA_TYPE_MUSIC)
@@ -45,6 +46,7 @@ fun Song.toMediaItem(parent: String? = null): MediaItem =
                     putString(EXTRA_ARTIST_URL, artistUrl)
                     putString(EXTRA_ARTIST, artist)
                     putString(EXTRA_STREAM, streamUrl)
+                    putString(EXTRA_THUMB, thumbnailUrl)
                 })
                 .build()
         )
@@ -60,7 +62,7 @@ fun MediaItem.toSongOrNull(): Song? {
         id = videoId,
         title = title,
         artist = mediaMetadata.extras?.getString(EXTRA_ARTIST) ?: mediaMetadata.artist?.toString().orEmpty(),
-        thumbnailUrl = mediaMetadata.artworkUri?.toString(),
+        thumbnailUrl = mediaMetadata.extras?.getString(EXTRA_THUMB) ?: mediaMetadata.artworkUri?.toString(),
         durationSec = mediaMetadata.extras?.getLong(EXTRA_DURATION) ?: 0L,
         artistUrl = mediaMetadata.extras?.getString(EXTRA_ARTIST_URL),
         streamUrl = mediaMetadata.extras?.getString(EXTRA_STREAM)

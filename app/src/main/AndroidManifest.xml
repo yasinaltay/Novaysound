@@ -139,6 +139,12 @@
         </service>
 
         <!-- Güncelleme APK'sını yükleyiciye vermek için -->
+        <!-- Kare kapaklar (Android Auto liste kapakları için dışa açık; sadece resim verir) -->
+        <provider
+            android:name=".playback.ArtworkProvider"
+            android:authorities="${applicationId}.artwork"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

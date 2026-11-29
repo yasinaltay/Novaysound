@@ -127,3 +127,19 @@ class VoiceCommandTest {
         org.junit.Assert.assertEquals("tarkan", V.seedQuery(n("Tarkan radyosu")))
     }
 }
+
+class ArtworkUrlsTest {
+    private val A = com.novay.sound.util.ArtworkUrls
+    @org.junit.Test fun youtubeVideo() {
+        org.junit.Assert.assertEquals("https://i.ytimg.com/vi/abcDEF12345/hq720.jpg", A.best("https://i.ytimg.com/vi/abcDEF12345/hqdefault.jpg?sqp=x"))
+        org.junit.Assert.assertEquals("https://i.ytimg.com/vi/abcDEF12345/mqdefault.jpg", A.best("https://i.ytimg.com/vi/abcDEF12345/hqdefault.jpg", large = false))
+        org.junit.Assert.assertEquals("https://i.ytimg.com/vi/abcDEF12345/mqdefault.jpg", A.candidates("https://i.ytimg.com/vi/abcDEF12345/hqdefault.jpg")[2])
+    }
+    @org.junit.Test fun youtubeMusic() {
+        org.junit.Assert.assertEquals("https://lh3.googleusercontent.com/abc=w1080-h1080-l90-rj", A.best("https://lh3.googleusercontent.com/abc=w120-h120-l90-rj"))
+    }
+    @org.junit.Test fun digerleri() {
+        org.junit.Assert.assertEquals("https://radio.example/logo.png", A.best("https://radio.example/logo.png"))
+        org.junit.Assert.assertNull(A.best(null))
+    }
+}

@@ -37,7 +37,7 @@ class WidgetUpdater @Inject constructor(@ApplicationContext private val context:
                     .associateWith { manager.getGlanceIds(it) }
                 if (widgets.values.all { it.isEmpty() }) return@launch
                 val artFile = File(context.filesDir, "widget_art.png")
-                val url = song?.thumbnailUrl
+                val url = com.novay.sound.util.ArtworkUrls.best(song?.thumbnailUrl, large = false)
                 if (url != null && url != lastArtUrl) {
                     val req = ImageRequest.Builder(context).data(url).size(256).allowHardware(false).build()
                     (context.imageLoader.execute(req) as? SuccessResult)?.image?.toBitmap()?.let { bmp ->

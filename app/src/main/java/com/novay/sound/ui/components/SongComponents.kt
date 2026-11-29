@@ -110,9 +110,16 @@ fun EqualizerBars(modifier: Modifier = Modifier, color: androidx.compose.ui.grap
 val LocalDownloads = compositionLocalOf<Map<String, DownloadItem>> { emptyMap() }
 
 @Composable
-fun Artwork(url: String?, modifier: Modifier = Modifier, corner: Dp = 8.dp) {
+fun Artwork(url: String?, modifier: Modifier = Modifier, corner: Dp = 8.dp, large: Boolean = false) {
+    // Kare, bantsız kapak; bulunamazsa sıradaki yedeğe geç (eski videolarda hq720 olmayabilir)
+    val candidates = remember(url, large) {
+        val first = com.novay.sound.util.ArtworkUrls.best(url, large)
+        (listOf(first) + com.novay.sound.util.ArtworkUrls.candidates(url)).filterNotNull().distinct()
+    }
+    var index by remember(candidates) { mutableStateOf(0) }
     AsyncImage(
-        model = url,
+        model = candidates.getOrNull(index),
+        onError = { if (index < candidates.lastIndex) index++ },
         contentDescription = null,
         contentScale = ContentScale.Crop,
         modifier = modifier
@@ -243,7 +250,7 @@ fun SongCard(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Box {
-            Artwork(song.thumbnailUrl, Modifier.fillMaxWidth().aspectRatio(1f), corner = 10.dp)
+            Artwork(song.thumbnailUrl, Modifier.fillMaxWidth().aspectRatio(1f), corner = 10.dp, large = true)
             Box(
                 Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp)
                     .clip(androidx.compose.foundation.shape.CircleShape)

@@ -116,7 +116,7 @@ fun FullPlayer(
     // Bulanık kapak (Android 12+): en altta, üstüne okunabilirlik için temaya göre perde
     if (blur) Box(Modifier.fillMaxSize().background(bg)) {
         coil3.compose.AsyncImage(
-            model = song.thumbnailUrl, contentDescription = null,
+            model = com.novay.sound.util.ArtworkUrls.best(song.thumbnailUrl, large = false) ?: song.thumbnailUrl, contentDescription = null,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             modifier = Modifier.fillMaxSize().blur(70.dp).graphicsLayer { scaleX = 1.3f; scaleY = 1.3f }
         )
@@ -196,7 +196,8 @@ fun FullPlayer(
                             song.thumbnailUrl,
                             Modifier.fillMaxWidth().aspectRatio(1f)
                                 .shadow(24.dp, RoundedCornerShape(20.dp), ambientColor = accent, spotColor = accent),
-                            corner = 20.dp
+                            corner = 20.dp,
+                            large = true
                         )
                     }
                 }
