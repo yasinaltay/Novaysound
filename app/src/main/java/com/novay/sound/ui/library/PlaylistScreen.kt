@@ -95,16 +95,16 @@ class PlaylistViewModel @Inject constructor(
         suggestJob = viewModelScope.launch {
             suggestLoading.value = true
             val have = current.map { it.id }.toSet()
-            val haveKeys = current.map { com.novay.sound.util.TitleCleaner.key(it.title) }.toSet()
+            val haveKeys = current.map { com.novay.sound.util.TitleCleaner.key(it.title, it.artist) }.toSet()
             val lists = seeds.map { seed ->
                 async { runCatching { youtube.radio(seed.id).take(15) }.getOrDefault(emptyList()) }
             }.map { it.await() }
             // Tohumlardan sırayla birer şarkı al: öneriler tek sanatçıya yığılmasın
             val mixed = (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
             suggestions.value = mixed
-                .filter { it.id !in have && com.novay.sound.util.TitleCleaner.key(it.title) !in haveKeys }
+                .filter { it.id !in have && com.novay.sound.util.TitleCleaner.key(it.title, it.artist) !in haveKeys }
                 .distinctBy { it.id }
-                .distinctBy { com.novay.sound.util.TitleCleaner.key(it.title) }
+                .distinctBy { com.novay.sound.util.TitleCleaner.key(it.title, it.artist) }
                 .take(10)
             suggestLoading.value = false
         }
