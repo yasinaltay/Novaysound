@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.CircularProgressIndicator
@@ -127,7 +128,18 @@ fun TvApp(vm: MainViewModel) {
 
         LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
         LaunchedEffect(Unit) { runCatching { firstItem.requestFocus() } }
+        var showExit by remember { mutableStateOf(false) }
+        val activity = LocalContext.current as? android.app.Activity
+        // Çıkış: müziği tamamen durdur ve uygulamayı kapat
+        val exitApp: () -> Unit = {
+            com.novay.sound.playback.PlaybackService.instance?.get()?.closePlayback() ?: vm.player.pause()
+            activity?.finishAndRemoveTask()
+        }
         BackHandler(enabled = tab != TvTab.HOME) { tab = TvTab.HOME }
+        // Ana sayfada geri: müzik çalıyorsa sor, çalmıyorsa doğrudan çık
+        BackHandler(enabled = tab == TvTab.HOME && !showExit) {
+            if (state.song != null && state.isPlaying) showExit = true else exitApp()
+        }
 
         val play: (List<Song>, Int) -> Unit = { list, i -> vm.actions.play(list, i); tab = TvTab.NOW }
 
@@ -159,6 +171,14 @@ fun TvApp(vm: MainViewModel) {
                             }
                         }
                     }
+                    TvFocusable(onClick = { if (state.song != null && state.isPlaying) showExit = true else exitApp() },
+                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { focused ->
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.PowerSettingsNew, null, tint = if (focused) Color(0xFFFF6A8A) else Color.White.copy(alpha = 0.6f))
+                            Spacer(Modifier.width(14.dp))
+                            Text("Çıkış", color = if (focused) Color.White else Color.White.copy(alpha = 0.7f), fontSize = 18.sp)
+                        }
+                    }
                     Spacer(Modifier.weight(1f))
                     state.song?.let { s -> MiniNowPlaying(s, state, onClick = { tab = TvTab.NOW }, onToggle = vm.player::togglePlay) }
                 }
@@ -175,6 +195,11 @@ fun TvApp(vm: MainViewModel) {
                 }
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(24.dp))
+            if (showExit) ExitDialog(
+                onStopAndExit = exitApp,
+                onKeepPlaying = { showExit = false; activity?.moveTaskToBack(true) },
+                onCancel = { showExit = false }
+            )
         }
     }
 }
@@ -584,3 +609,27 @@ private fun RoundBtn(
 }
 
 private fun fmt(ms: Long): String { val s = ms / 1000; return "%d:%02d".format(s / 60, s % 60) }
+
+/** Çıkarken sor: müziği durdur mu, arka planda mı çalsın? */
+@Composable
+private fun ExitDialog(onStopAndExit: () -> Unit, onKeepPlaying: () -> Unit, onCancel: () -> Unit) {
+    val first = remember { FocusRequester() }
+    BackHandler { onCancel() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.75f)), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFF1A1A22)).padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("Novay Sound'dan çık", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text("Müzik çalıyor. Ne yapmak istersin?", color = Color.White.copy(alpha = 0.7f), fontSize = 17.sp)
+            Spacer(Modifier.height(24.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.focusRequester(first)) { TvButton("Müziği durdur ve çık", Icons.Default.PowerSettingsNew, onStopAndExit) }
+                TvButton("Arka planda çalsın", Icons.Default.MusicNote, onKeepPlaying)
+                TvButton("Vazgeç", null, onCancel)
+            }
+        }
+    }
+}

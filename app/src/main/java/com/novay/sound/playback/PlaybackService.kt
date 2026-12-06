@@ -439,7 +439,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** Müziği durdur, bildirimi ve medya kartını kaldır, servisi kapat (sıra kaydedilir, sonra kaldığın yerden açılır). */
-    private fun closePlayback() {
+    fun closePlayback() {
         closing = true
         saveQueue(sync = true)
         flushListen()
