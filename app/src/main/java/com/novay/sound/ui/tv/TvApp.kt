@@ -50,6 +50,8 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -109,7 +111,8 @@ private enum class TvTab(val label: String, val icon: ImageVector) {
     SEARCH("Ara", Icons.Default.Search),
     RADIO("Radyo", Icons.Default.Radio),
     FAVORITES("Favoriler", Icons.Default.Favorite),
-    NOW("Çalıyor", Icons.Default.MusicNote)
+    NOW("Çalıyor", Icons.Default.MusicNote),
+    SETTINGS("Ayarlar", Icons.Default.Settings)
 }
 
 private val Brand = Brush.linearGradient(listOf(Color(0xFFFFB000), Color(0xFFFF3D77), Color(0xFF8E2DE2)))
@@ -132,10 +135,10 @@ fun TvApp(vm: MainViewModel) {
             Row(Modifier.fillMaxSize()) {
                 // ---- Sol menü ----
                 Column(
-                    Modifier.width(230.dp).fillMaxHeight().background(Color(0xFF121218)).padding(vertical = 28.dp, horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Modifier.width(220.dp).fillMaxHeight().background(Color(0xFF121218)).padding(top = 24.dp, bottom = 20.dp, start = 20.dp, end = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    BrandTitle(Modifier.padding(start = 8.dp, bottom = 20.dp), fontSize = 26.sp)
+                    BrandTitle(Modifier.padding(start = 8.dp, bottom = 14.dp), fontSize = 24.sp)
                     TvTab.entries.forEachIndexed { i, t ->
                         if (t == TvTab.NOW && state.song == null) return@forEachIndexed
                         TvFocusable(
@@ -146,7 +149,7 @@ fun TvApp(vm: MainViewModel) {
                             Row(
                                 Modifier.fillMaxWidth()
                                     .background(if (tab == t) Color.White.copy(alpha = 0.12f) else Color.Transparent)
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(t.icon, null, tint = if (focused || tab == t) Color.White else Color.White.copy(alpha = 0.6f))
@@ -167,6 +170,7 @@ fun TvApp(vm: MainViewModel) {
                         TvTab.RADIO -> TvRadio(vm, state.song?.id, play)
                         TvTab.FAVORITES -> TvFavorites(play)
                         TvTab.NOW -> TvNowPlaying(vm, state)
+                        TvTab.SETTINGS -> TvSettings(vm)
                     }
                 }
             }
@@ -226,14 +230,15 @@ private fun TvHome(vm: MainViewModel, play: (List<Song>, Int) -> Unit, home: Hom
     val trending by home.trending.collectAsStateWithLifecycle()
     val favorites by home.favorites.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {
         updateRow(update, vm)
         songRow("Son dinlenenler", recent.take(20), play)
-        songRow("Hızlı seçimler", quick, play)
-        songRow("Türkiye'de trend", trending, play)
+        if (settings.on(com.novay.sound.data.settings.Toggle.SHOW_QUICK)) songRow("Hızlı seçimler", quick, play)
+        if (settings.on(com.novay.sound.data.settings.Toggle.SHOW_TRENDING)) songRow("Türkiye'de trend", trending, play)
         songRow("Favoriler", favorites.take(30), play)
-        item {
+        if (settings.on(com.novay.sound.data.settings.Toggle.SHOW_MOODS)) item {
             Column {
                 RowTitle("Ruh hali")
                 LazyRow(contentPadding = PaddingValues(horizontal = 32.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -479,26 +484,28 @@ private fun TvNowPlaying(vm: MainViewModel, state: PlayerState, rvm: RadioViewMo
     }
     LaunchedEffect(Unit) { runCatching { playFocus.requestFocus() } }
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Kapak boyutu ekran yüksekliğine göre: kontroller her zaman ekrana sığsın
+        val cover = (maxHeight * 0.45f).coerceIn(160.dp, 320.dp)
         // Kapaktan yumuşak arka plan
         Artwork(song.thumbnailUrl, Modifier.fillMaxSize().graphicsLayer { alpha = 0.18f }, corner = 0.dp)
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xEE0B0B10), Color(0xCC0B0B10)))))
 
-        Row(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Artwork(song.thumbnailUrl, Modifier.size(340.dp), corner = 18.dp, large = true)
-                Spacer(Modifier.height(24.dp))
-                Text(song.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(state.liveTitle ?: song.artist, color = Color.White.copy(alpha = 0.7f), fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(18.dp))
+                Artwork(song.thumbnailUrl, Modifier.size(cover), corner = 16.dp, large = true)
+                Spacer(Modifier.height(14.dp))
+                Text(song.title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(state.liveTitle ?: song.artist, color = Color.White.copy(alpha = 0.7f), fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(12.dp))
                 if (!song.isRadio && state.durationMs > 0) {
                     LinearProgressIndicator(
                         progress = { (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) },
-                        modifier = Modifier.width(420.dp).height(5.dp).clip(RoundedCornerShape(3.dp)),
+                        modifier = Modifier.width(cover + 60.dp).height(5.dp).clip(RoundedCornerShape(3.dp)),
                         color = Color(0xFFFF3D77), trackColor = Color.White.copy(alpha = 0.2f)
                     )
                     Spacer(Modifier.height(6.dp))
-                    Row(Modifier.width(420.dp)) {
+                    Row(Modifier.width(cover + 60.dp)) {
                         Text(fmt(state.positionMs), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
                         Spacer(Modifier.weight(1f))
                         Text(fmt(state.durationMs), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
@@ -506,8 +513,8 @@ private fun TvNowPlaying(vm: MainViewModel, state: PlayerState, rvm: RadioViewMo
                 } else if (song.isRadio) {
                     Text("● CANLI", color = Color(0xFFFF3D77), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
-                Spacer(Modifier.height(18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (!song.isRadio) RoundBtn(Icons.Default.Shuffle, "Karıştır", active = state.shuffle) { vm.player.toggleShuffle() }
                     RoundBtn(Icons.Default.SkipPrevious, "Önceki") { vm.player.previous() }
                     RoundBtn(if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, "Çal/Durdur", big = true,
@@ -540,12 +547,12 @@ private fun TvLyrics(lyrics: Lyrics?, positionMs: Long) {
             val list = rememberLazyListState()
             LaunchedEffect(current) { runCatching { list.animateScrollToItem((current - 3).coerceAtLeast(0)) } }
             LazyColumn(state = list, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(vertical = 120.dp)) {
+                contentPadding = PaddingValues(vertical = 80.dp)) {
                 itemsIndexed(lines) { i, l ->
                     Text(
                         l.text.ifBlank { "♪" },
                         color = when { i == current -> Color.White; i < current -> Color.White.copy(alpha = 0.35f); else -> Color.White.copy(alpha = 0.55f) },
-                        fontSize = if (i == current) 30.sp else 24.sp,
+                        fontSize = if (i == current) 26.sp else 21.sp,
                         fontWeight = if (i == current) FontWeight.Bold else FontWeight.Medium,
                         lineHeight = 34.sp
                     )
@@ -564,13 +571,13 @@ private fun Modifier.align0(): Modifier = this.padding(top = 160.dp)
 private fun RoundBtn(
     icon: ImageVector, desc: String, modifier: Modifier = Modifier, big: Boolean = false, active: Boolean = false, onClick: () -> Unit
 ) {
-    TvFocusable(onClick = onClick, modifier = modifier, shape = CircleShape, focusScale = 1.15f) { focused ->
+    TvFocusable(onClick = onClick, modifier = modifier, shape = CircleShape, focusScale = 1.12f) { focused ->
         Box(
-            Modifier.size(if (big) 84.dp else 60.dp)
+            Modifier.size(if (big) 64.dp else 48.dp)
                 .background(when { focused -> Color.White; big -> Color(0xFFFF3D77); else -> Color.White.copy(alpha = 0.12f) }),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, desc, Modifier.size(if (big) 44.dp else 30.dp),
+            Icon(icon, desc, Modifier.size(if (big) 36.dp else 26.dp),
                 tint = when { focused -> Color.Black; active -> Color(0xFFFF6A8A); else -> Color.White })
         }
     }
