@@ -511,7 +511,7 @@ private fun TvNowPlaying(vm: MainViewModel, state: PlayerState, rvm: RadioViewMo
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Kapak boyutu ekran yüksekliğine göre: kontroller her zaman ekrana sığsın
-        val cover = (maxHeight * 0.45f).coerceIn(160.dp, 320.dp)
+        val cover = (maxHeight * 0.40f).coerceIn(150.dp, 300.dp)
         // Kapaktan yumuşak arka plan
         Artwork(song.thumbnailUrl, Modifier.fillMaxSize().graphicsLayer { alpha = 0.18f }, corner = 0.dp)
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xEE0B0B10), Color(0xCC0B0B10)))))
@@ -539,23 +539,28 @@ private fun TvNowPlaying(vm: MainViewModel, state: PlayerState, rvm: RadioViewMo
                     Text("● CANLI", color = Color(0xFFFF3D77), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (!song.isRadio) RoundBtn(Icons.Default.Shuffle, "Karıştır", active = state.shuffle) { vm.player.toggleShuffle() }
+                // 1. sıra: önceki / çal / sonraki (sol kolon dar olsa da sığsın diye iki sıra)
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     RoundBtn(Icons.Default.SkipPrevious, "Önceki") { vm.player.previous() }
                     RoundBtn(if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, "Çal/Durdur", big = true,
                         modifier = Modifier.focusRequester(playFocus)) { vm.player.togglePlay() }
                     RoundBtn(Icons.Default.SkipNext, "Sonraki") { vm.player.next() }
-                    if (!song.isRadio) RoundBtn(
-                        if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat, "Tekrarla",
-                        active = state.repeatMode != Player.REPEAT_MODE_OFF
-                    ) { vm.player.cycleRepeat() }
-                    RoundBtn(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Beğen", active = liked) {
+                }
+                Spacer(Modifier.height(10.dp))
+                // 2. sıra: favori / karıştır / tekrarla
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TvButton(if (liked) "Favorilerde" else "Favorilere ekle", if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder) {
                         if (song.isRadio) vm.toggleRadioFavorite(song) else vm.actions.toggleLike(song)
                     }
+                    if (!song.isRadio) RoundBtn(Icons.Default.Shuffle, "Karıştır", small = true, active = state.shuffle) { vm.player.toggleShuffle() }
+                    if (!song.isRadio) RoundBtn(
+                        if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat, "Tekrarla",
+                        small = true, active = state.repeatMode != Player.REPEAT_MODE_OFF
+                    ) { vm.player.cycleRepeat() }
                 }
             }
             if (!song.isRadio) {
-                Spacer(Modifier.width(40.dp))
+                Spacer(Modifier.width(24.dp))
                 Box(Modifier.weight(1f).fillMaxHeight()) { TvLyrics(lyrics, state.positionMs) }
             }
         }
@@ -594,15 +599,15 @@ private fun Modifier.align0(): Modifier = this.padding(top = 160.dp)
 
 @Composable
 private fun RoundBtn(
-    icon: ImageVector, desc: String, modifier: Modifier = Modifier, big: Boolean = false, active: Boolean = false, onClick: () -> Unit
+    icon: ImageVector, desc: String, modifier: Modifier = Modifier, big: Boolean = false, small: Boolean = false, active: Boolean = false, onClick: () -> Unit
 ) {
     TvFocusable(onClick = onClick, modifier = modifier, shape = CircleShape, focusScale = 1.12f) { focused ->
         Box(
-            Modifier.size(if (big) 64.dp else 48.dp)
+            Modifier.size(if (big) 64.dp else if (small) 44.dp else 52.dp)
                 .background(when { focused -> Color.White; big -> Color(0xFFFF3D77); else -> Color.White.copy(alpha = 0.12f) }),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, desc, Modifier.size(if (big) 36.dp else 26.dp),
+            Icon(icon, desc, Modifier.size(if (big) 36.dp else if (small) 22.dp else 28.dp),
                 tint = when { focused -> Color.Black; active -> Color(0xFFFF6A8A); else -> Color.White })
         }
     }
