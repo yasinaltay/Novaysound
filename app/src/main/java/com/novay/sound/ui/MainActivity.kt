@@ -29,6 +29,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runCatching { startService(android.content.Intent(this, com.novay.sound.playback.TaskWatcherService::class.java)) }
+        if (com.novay.sound.util.TvDetect.isTv(this)) {
+            // Fire TV / Google TV: kumandayla gezilen büyük ekran arayüzü
+            setContent { com.novay.sound.ui.tv.TvApp(vm) }
+            if (savedInstanceState == null) handleIntent(intent)
+            return
+        }
         enableEdgeToEdge()
         setContent {
             val settings by vm.settings.collectAsStateWithLifecycle()

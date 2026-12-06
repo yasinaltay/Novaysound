@@ -15,11 +15,11 @@ android {
         applicationId = "com.novay.sound"
         minSdk = 26
         targetSdk = 35
-        versionCode = 33
-        versionName = "0.14.2"
+        versionCode = 34
+        versionName = "0.15.0"
         vectorDrawables { useSupportLibrary = true }
         // Sadece 64-bit ARM (tüm güncel telefonlar): ML Kit'in diğer işlemci kütüphaneleri APK'yı ~70 MB yapıyordu
-        ndk { abiFilters += "arm64-v8a" }
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }  // armeabi-v7a: Fire TV (32 bit)
     }
 
     // Sabit imza anahtarı: güncellemelerin eskisinin üstüne kurulabilmesi için şart.

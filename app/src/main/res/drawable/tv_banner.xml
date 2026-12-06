@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TV ana ekranı banner'ı (320x180) -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="315" android:startColor="#FFFFB000" android:centerColor="#FFFF3D77" android:endColor="#FF8E2DE2" />
+            <size android:width="320dp" android:height="180dp" />
+        </shape>
+    </item>
+    <item android:width="110dp" android:height="110dp" android:gravity="center" android:drawable="@drawable/logo_mark" />
+</layer-list>

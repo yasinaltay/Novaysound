@@ -36,7 +36,14 @@
     <!-- Uygulama içi güncelleme (GitHub Releases APK kurulumu) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Fire TV / Google TV: dokunmatik ekran ve mikrofon zorunlu değil -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+
     <application
+        android:banner="@drawable/tv_banner"
         android:name=".NovayApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -72,6 +79,8 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <!-- TV ana ekranında görünmesi için -->
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
             <!-- Uygulama ikonuna basılı tutunca çıkan kısayollar -->
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
