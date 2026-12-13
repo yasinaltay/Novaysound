@@ -46,6 +46,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,6 +88,10 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var lyricsRepo: LyricsRepository
     @Inject lateinit var smart: SmartPlaylists
     @Inject lateinit var radio: com.novay.sound.data.radio.RadioRepository
+    @Inject lateinit var recents: AutoRecents
+    @Inject lateinit var generator: com.novay.sound.data.smart.PlaylistGenerator
+    @Inject lateinit var prefetcher: Prefetcher
+    @Inject lateinit var offline: OfflineFallback
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var player: ExoPlayer
@@ -186,6 +191,8 @@ class PlaybackService : MediaLibraryService() {
             .apply { addListener(PlayerListener()) }
 
         crossfader = Crossfader(this, dataSourceFactory, scope, player).also { it.start() }
+        // Arabadayken ses odağını kendimiz yönet (navigasyonda kıs, durdurma)
+        scope.launch { effects.carMode.collect { setCarFocusMode(it) } }
         effects.attach(player.audioSessionId)
 
         val openApp = packageManager.getLaunchIntentForPackage(packageName)?.let {
@@ -395,8 +402,8 @@ class PlaybackService : MediaLibraryService() {
                 .setIconResId(when (repeat) { Player.REPEAT_MODE_ONE -> R.drawable.ic_repeat_one; Player.REPEAT_MODE_ALL -> R.drawable.ic_repeat_on; else -> R.drawable.ic_repeat_off })
                 .setSessionCommand(repeatCommand).build(),
             CommandButton.Builder()
-                .setDisplayName("Bu şarkıdan radyo")
-                .setIconResId(R.drawable.ic_radio)
+                .setDisplayName("Benzerini çal")
+                .setIconResId(R.drawable.ic_similar)
                 .setSessionCommand(radioCommand).build()
         )
     }
@@ -491,6 +498,23 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** Büyük widget için sıradaki şarkılar (oynatıcıdaki sıra numarasıyla). */
+    /** Tünel modu: sıradaki 3 şarkıyı önceden indir (karıştırma açıksa gerçek sıraya göre). */
+    private fun prefetchUpcoming() {
+        val tl = player.currentTimeline
+        if (tl.isEmpty) return
+        // Arabada her zaman; telefonda sadece Wi-Fi'dayken (mobil veri harcamasın)
+        val metered = runCatching { getSystemService(android.net.ConnectivityManager::class.java).isActiveNetworkMetered }.getOrDefault(true)
+        if (!effects.carMode.value && metered) return
+        val next = mutableListOf<Song>()
+        var i = player.currentMediaItemIndex
+        for (n in 0 until 3) {
+            i = tl.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
+            if (i == C.INDEX_UNSET) break
+            player.getMediaItemAt(i).toSongOrNull()?.let(next::add)
+        }
+        if (next.isNotEmpty()) prefetcher.prefetch(next)
+    }
+
     private fun upcoming(): List<Pair<Int, Song>> {
         val start = player.currentMediaItemIndex + 1
         return (start until minOf(player.mediaItemCount, start + 6))
@@ -597,6 +621,80 @@ class PlaybackService : MediaLibraryService() {
 
     private var lastSwitchPauseAt = 0L
 
+    // ======================= Arabada ses odağı =======================
+    // Navigasyon konuşunca müzik durmasın, kısılsın. Telefon görüşmesinde durur, bitince devam eder.
+    private val musicAttrs = AudioAttributes.Builder()
+        .setUsage(C.USAGE_MEDIA)
+        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+        .build()
+    private var carFocus: android.media.AudioFocusRequest? = null
+    private var ducked = false
+    private var resumeAfterCall = false
+
+    private fun setCarFocusMode(car: Boolean) {
+        runCatching {
+            if (car) {
+                player.setAudioAttributes(musicAttrs, /* handleAudioFocus = */ false)
+                if (player.playWhenReady) requestCarFocus()
+            } else {
+                abandonCarFocus()
+                player.setAudioAttributes(musicAttrs, /* handleAudioFocus = */ true)
+            }
+        }.onFailure { CrashLogger.log("Araba ses odağı ayarlanamadı", it) }
+    }
+
+    private fun requestCarFocus() {
+        val am = getSystemService(android.media.AudioManager::class.java) ?: return
+        val req = carFocus ?: android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(
+                android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            .setWillPauseWhenDucked(false)
+            .setOnAudioFocusChangeListener({ onCarFocusChange(it) }, android.os.Handler(mainLooper))
+            .build().also { carFocus = it }
+        am.requestAudioFocus(req)
+    }
+
+    private fun abandonCarFocus() {
+        val am = getSystemService(android.media.AudioManager::class.java) ?: return
+        carFocus?.let { am.abandonAudioFocusRequest(it) }
+        carFocus = null
+        if (ducked) { ducked = false; player.volume = 1f }
+    }
+
+    private fun onCarFocusChange(change: Int) {
+        val am = getSystemService(android.media.AudioManager::class.java)
+        val inCall = am?.mode in setOf(
+            android.media.AudioManager.MODE_IN_CALL,
+            android.media.AudioManager.MODE_IN_COMMUNICATION,
+            android.media.AudioManager.MODE_RINGTONE
+        )
+        when (change) {
+            android.media.AudioManager.AUDIOFOCUS_GAIN -> {
+                if (ducked) { ducked = false; player.volume = 1f }
+                if (resumeAfterCall) { resumeAfterCall = false; player.play() }
+            }
+            android.media.AudioManager.AUDIOFOCUS_LOSS -> {
+                // Başka bir müzik uygulaması başladı
+                player.pause()
+                carFocus = null
+            }
+            android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+            android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                if (inCall) {
+                    if (player.playWhenReady) { resumeAfterCall = true; player.pause() }
+                } else if (!ducked) {
+                    // Navigasyon / sesli asistan: durdurma, kıs
+                    ducked = true
+                    player.volume = 0.25f
+                }
+            }
+        }
+    }
+
     private inner class PlayerListener : Player.Listener {
         /**
          * Araba Bluetooth'u / Android Auto bağlanırken ses telefondan arabaya geçer. Bu geçişte sistem
@@ -604,6 +702,7 @@ class PlaybackService : MediaLibraryService() {
          * ya da Auto bağlantısından sonraki 30 sn içinde böyle durursa (kullanıcı basmadıysa) devam ettir.
          */
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (playWhenReady && effects.carMode.value) requestCarFocus()
             if (playWhenReady || closing) return
             val bySwitch = reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY ||
                 reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
@@ -642,6 +741,9 @@ class PlaybackService : MediaLibraryService() {
             trackedSong = song
             if (player.isPlaying) playingSince = SystemClock.elapsedRealtime()
             currentId.value = song?.id
+            song?.takeIf { it.isRadio }?.let { recents.addRadio(it) }
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) offline.onSongFinished(player)
+            prefetchUpcoming()
             song?.takeIf { !it.isRadio }?.let { s ->
                 scope.launch { library.onPlayed(s) }
                 loadSegments(s.id)
@@ -693,6 +795,15 @@ class PlaybackService : MediaLibraryService() {
                         if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) player.seekToDefaultPosition()
                         player.prepare()
                         player.play()
+                    }
+                }
+                return
+            }
+            // İnternet yok: indirilen / önbellekteki şarkılara geç (internet gelince geri döner)
+            if (!offline.isOnline() && !offline.active) {
+                scope.launch {
+                    if (!offline.switchToOffline(player) && player.hasNextMediaItem()) {
+                        player.seekToNextMediaItem(); player.prepare(); player.play()
                     }
                 }
                 return
@@ -840,6 +951,7 @@ class PlaybackService : MediaLibraryService() {
             query: String,
             params: LibraryParams?
         ): ListenableFuture<LibraryResult<Void>> = scope.future {
+            recents.addSearch(query)
             session.notifySearchResultChanged(browser, query, 20, params)
             LibraryResult.ofVoid()
         }
@@ -852,8 +964,16 @@ class PlaybackService : MediaLibraryService() {
             pageSize: Int,
             params: LibraryParams?
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
-            val stations = runCatching { findStations(query).take(3) }.getOrDefault(emptyList())
-            LibraryResult.ofItemList((stations + searchSongs(query)).map { it.toMediaItem() }, params)
+            // Auto'da başlıklarla gruplu: Radyolar / Şarkılar / Sanatçılar
+            val stations = async { runCatching { findStations(query).take(3) }.getOrDefault(emptyList()) }
+            val songs = async { searchSongs(query) }
+            val artists = async { runCatching { youtube.searchArtists(query).take(3) }.getOrDefault(emptyList()) }
+            val items = stations.await().map { it.toMediaItem().withGroup("Radyolar") } +
+                songs.await().map { it.toMediaItem().withGroup("Şarkılar") } +
+                artists.await().map { a ->
+                    tree.action(LibraryTree.ARTIST_PREFIX + a.name, a.name, "Sanatçının şarkıları").withGroup("Sanatçılar")
+                }
+            LibraryResult.ofItemList(items, params)
         }
 
         // ---- Kuyruğa ekleme (telefon arayüzü, Auto, sesli komut) ----
@@ -874,6 +994,7 @@ class PlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long
         ): ListenableFuture<MediaItemsWithStartPosition> = scope.future {
+            offline.reset() // kullanıcı yeni bir şey seçti: çevrimdışı moddan eski sıraya dönme
             val single = mediaItems.singleOrNull()
             if (single != null) {
                 // Sesli komut: "Ok Google, Novay Sound'da Sezen Aksu çal"
@@ -936,6 +1057,15 @@ class PlaybackService : MediaLibraryService() {
             MediaItemsWithStartPosition(q.songs.map { it.toMediaItem() }, q.index.coerceIn(0, q.songs.lastIndex), q.positionMs)
         }
         mediaId == LibraryTree.SHUFFLE_FAV -> list(library.getFavorites().shuffled().ifEmpty { library.getRecent() })
+        mediaId.startsWith(LibraryTree.TRIP_PREFIX) ->
+            mediaId.removePrefix(LibraryTree.TRIP_PREFIX).toIntOrNull()
+                ?.let { m -> runCatching { generator.byDuration(m) }.getOrDefault(emptyList()).takeIf { it.isNotEmpty() } }
+                ?.let { list(it) }
+        mediaId.startsWith(LibraryTree.SEARCH_PREFIX) -> playFromSearch(mediaId.removePrefix(LibraryTree.SEARCH_PREFIX))
+        mediaId.startsWith(LibraryTree.ARTIST_PREFIX) -> {
+            val name = mediaId.removePrefix(LibraryTree.ARTIST_PREFIX)
+            list(searchSongs(name).filter { it.artist.contains(name, ignoreCase = true) }.ifEmpty { searchSongs(name) })
+        }
         mediaId.startsWith(LibraryTree.MOOD_PREFIX) ->
             runCatching { com.novay.sound.data.smart.Mood.valueOf(mediaId.removePrefix(LibraryTree.MOOD_PREFIX)) }.getOrNull()
                 ?.let { list(tree.moodSongs(it)) }

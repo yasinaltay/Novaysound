@@ -19,12 +19,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Android Auto gezinme ağacı:
+ * Android Auto gezinme ağacı (kökteki 4 klasör Auto'da üst sekme olur):
  *   ROOT
- *    ├─ Son Çalınanlar   (recent)
- *    ├─ Çevrimdışı       (offline)  -> önbellekte tamamı olan şarkılar
- *    ├─ Çalma Listeleri  (playlists) -> playlist:<id> -> şarkılar
- *    └─ Favoriler        (favorites)
+ *    ├─ Ana sayfa    -> devam et, yolculuk listesi, son aramalar, ruh hali, keşif
+ *    ├─ Radyo        -> son dinlenen istasyonlar + Türkiye / Almanya / favori
+ *    ├─ Favoriler    -> beğenilenler, listeler, son çalınanlar, akıllı listeler
+ *    └─ İndirilenler -> internetsiz çalabilen şarkılar
  */
 @OptIn(UnstableApi::class)
 @Singleton
@@ -34,7 +34,8 @@ class LibraryTree @Inject constructor(
     private val downloads: DownloadTracker,
     private val youtube: com.novay.sound.data.youtube.YouTubeRepository,
     private val smart: SmartPlaylists,
-    private val radio: RadioRepository
+    private val radio: RadioRepository,
+    private val recents: AutoRecents
 ) {
     companion object {
         const val ROOT = "root"
@@ -56,35 +57,60 @@ class LibraryTree @Inject constructor(
         const val MOOD_PREFIX = "mood:"
         const val RESUME = "action:resume"
         const val SHUFFLE_FAV = "action:shuffle_fav"
+        const val TAB_HOME = "tab_home"
+        const val TAB_RADIO = "tab_radio"
+        const val RECENT_SEARCHES = "recent_searches"
+        const val TRIP_PREFIX = "action:trip:"
+        const val SEARCH_PREFIX = "action:search:"
+        const val ARTIST_PREFIX = "action:artist:"
+        const val GROUP_HINT = "android.media.browse.CONTENT_STYLE_GROUP_TITLE_HINT"
     }
 
     val root: MediaItem = folder(ROOT, "Novay Sound")
 
     /** Android Auto kökte en fazla 4 sekme gösterir. */
     private val categories = listOf(
-        folder(TAB_DISCOVER, "Keşfet", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
-        folder(TAB_LIBRARY, "Kitaplık", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
-        folder(PLAYLISTS, "Listeler", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS, gridChildren = true),
-        folder(OFFLINE, "Çevrimdışı", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+        folder(TAB_HOME, "Ana sayfa", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
+        folder(TAB_RADIO, "Radyo", MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS),
+        folder(TAB_LIBRARY, "Favoriler", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
+        folder(OFFLINE, "İndirilenler", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
     )
 
     private val discoverFolders = listOf(
-        folder(CONTINUE, "▶ Devam et"),
+        folder(RECENT_SEARCHES, "Son aramalar"),
         folder(MOODS, "Ruh hali", gridChildren = true),
         folder(FOR_YOU, "Senin için (radyo)"),
         folder(SMART_PREFIX + SmartList.DISCOVER.name, SmartList.DISCOVER.title),
-        folder(TRENDING, "Türkiye'de trend"),
+        folder(TRENDING, "Türkiye'de trend")
+    ).map { it.withGroup("Keşfet") }
+
+    private val radioFolders = listOf(
         folder(RADIO_FAV, "Favori radyolar"),
-        folder(RADIO_TR, "Radyo: Türkiye", gridChildren = false),
-        folder(RADIO_DE, "Radyo: Almanya", gridChildren = false)
-    )
+        folder(RADIO_TR, "Türkiye", gridChildren = false),
+        folder(RADIO_DE, "Almanya", gridChildren = false)
+    ).map { it.withGroup("Tüm istasyonlar") }
 
     private val libraryFolders = listOf(
-        folder(FAVORITES, "Favoriler"),
+        folder(FAVORITES, "Beğenilen şarkılar"),
+        folder(PLAYLISTS, "Çalma listeleri", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS, gridChildren = true),
         folder(RECENT, "Son çalınanlar"),
         folder(SMART_PREFIX + SmartList.MONTH_TOP.name, SmartList.MONTH_TOP.title),
         folder(SMART_PREFIX + SmartList.FORGOTTEN.name, SmartList.FORGOTTEN.title)
     )
+
+    /** Ana sayfa sekmesi: hızlı başlatma + yolculuk listesi + keşif klasörleri. */
+    private suspend fun homeItems(resumeTitle: String?): List<MediaItem> = buildList {
+        if (resumeTitle != null) add(action(RESUME, "Kaldığın yerden devam", resumeTitle).withGroup("Hızlı başlat"))
+        add(action(SHUFFLE_FAV, "Favorileri karıştır", "Beğendiğin şarkılar karışık").withGroup("Hızlı başlat"))
+        listOf(30 to "30 dakika", 60 to "1 saat", 120 to "2 saat").forEach { (m, label) ->
+            add(action(TRIP_PREFIX + m, "Yolculuk: $label", "Yol süresine göre karışık liste").withGroup("Yolculuk listesi"))
+        }
+        addAll(discoverFolders)
+    }
+
+    /** Radyo sekmesi: son dinlenen istasyonlar en üstte. */
+    private fun radioItems(): List<MediaItem> =
+        recents.radios().take(6).map { it.toMediaItem(parent = TAB_RADIO).withGroup("Son dinlenenler") } + radioFolders
 
     @Volatile private var forYouCache: Pair<Long, List<Song>>? = null
 
@@ -120,10 +146,13 @@ class LibraryTree @Inject constructor(
 
     suspend fun children(parentId: String): List<MediaItem> = when (parentId) {
         ROOT -> categories
+        TAB_HOME -> homeItems(resumeTitle?.invoke())
+        TAB_RADIO -> radioItems()
+        RECENT_SEARCHES -> recents.searches().map { action(SEARCH_PREFIX + it, it, "Tekrar ara ve çal") }
         CONTINUE -> continueItems(resumeTitle?.invoke())
         MOODS -> com.novay.sound.data.smart.Mood.entries.map { action(MOOD_PREFIX + it.name, "${it.emoji} ${it.label}", null) }
         TAB_DISCOVER -> discoverFolders
-        TAB_LIBRARY -> libraryFolders
+        TAB_LIBRARY -> listOf(action(SHUFFLE_FAV, "Favorileri karıştır", "Beğendiğin şarkılar karışık")) + libraryFolders
         PLAYLISTS -> library.getPlaylists().map {
             folder(
                 id = PLAYLIST_PREFIX + it.playlist.id,
@@ -146,6 +175,7 @@ class LibraryTree @Inject constructor(
         parentId == RADIO_TR -> runCatching { radio.top(RadioCountry.TR).take(100) }.getOrDefault(emptyList())
         parentId == RADIO_DE -> runCatching { radio.top(RadioCountry.DE).take(100) }.getOrDefault(emptyList())
         parentId == RADIO_FAV -> radio.favorites.value
+        parentId == TAB_RADIO -> recents.radios().take(6)
         parentId.startsWith(SMART_PREFIX) ->
             runCatching { smart.songs(SmartList.valueOf(parentId.removePrefix(SMART_PREFIX))) }.getOrDefault(emptyList())
         parentId.startsWith(PLAYLIST_PREFIX) ->
@@ -155,7 +185,7 @@ class LibraryTree @Inject constructor(
     }
 
     suspend fun item(mediaId: String): MediaItem? {
-        (categories + discoverFolders + libraryFolders + root).firstOrNull { it.mediaId == mediaId }?.let { return it }
+        (categories + discoverFolders + radioFolders + libraryFolders + root).firstOrNull { it.mediaId == mediaId }?.let { return it }
         return library.getSong(mediaId.substringAfterLast('/'))?.toMediaItem()
     }
 
@@ -174,7 +204,7 @@ class LibraryTree @Inject constructor(
     }
 
     /** Dokununca hemen çalan öğe (klasör değil). */
-    private fun action(id: String, title: String, subtitle: String?) = MediaItem.Builder()
+    fun action(id: String, title: String, subtitle: String?) = MediaItem.Builder()
         .setMediaId(id)
         .setMediaMetadata(
             MediaMetadata.Builder()
@@ -212,4 +242,12 @@ class LibraryTree @Inject constructor(
                 .build()
         )
         .build()
+}
+
+/** Auto'da öğeleri başlık altında gruplar (ör. "Son dinlenenler"). */
+fun MediaItem.withGroup(title: String): MediaItem {
+    val extras = android.os.Bundle(mediaMetadata.extras ?: android.os.Bundle()).apply {
+        putString(LibraryTree.GROUP_HINT, title)
+    }
+    return buildUpon().setMediaMetadata(mediaMetadata.buildUpon().setExtras(extras).build()).build()
 }
