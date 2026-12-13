@@ -120,6 +120,10 @@ class PlaybackService : MediaLibraryService() {
     private val radioCommand = SessionCommand(CMD_RADIO, Bundle.EMPTY)
     private val autoControllers = mutableSetOf<MediaSession.ControllerInfo>()
     private var lastCarAutoPlay = 0L
+    /** Otomatik başlatma (Bluetooth / araba) veya Android Auto bağlantısı zamanı. */
+    private var autoWindowAt = 0L
+    private var autoResumes = 0
+    private fun openAutoWindow() { autoWindowAt = System.currentTimeMillis(); autoResumes = 0 }
     private var closing = false
     private var currentLiked = false
     private val dismissedCommand = SessionCommand(androidx.media3.session.MediaNotification.NOTIFICATION_DISMISSED_EVENT_KEY, Bundle.EMPTY)
@@ -237,6 +241,7 @@ class PlaybackService : MediaLibraryService() {
             return START_NOT_STICKY
         }
         if (intent?.action == ACTION_AUTOPLAY) {
+            openAutoWindow()
             startTempForeground("Novay Sound", "Bluetooth bağlandı, müzik başlıyor…")
             if (player.mediaItemCount == 0) restoreQueue()
             scope.launch {
@@ -413,6 +418,13 @@ class PlaybackService : MediaLibraryService() {
     /** Android Auto bağlandı: araba ses ayarı + (isteğe bağlı) kaldığın yerden çal. */
     private fun onCarConnected() {
         effects.carMode.value = true
+        // Auto bağlanırken ses yolu değişir; o sırada duran müzik birkaç sn içinde kendiliğinden devam etsin
+        val pausedBySwitch = System.currentTimeMillis() - lastSwitchPauseAt < 30_000
+        openAutoWindow()
+        if (pausedBySwitch && !player.playWhenReady && player.mediaItemCount > 0) {
+            scope.launch { delay(2_000); if (!closing && !player.playWhenReady) { player.prepare(); player.play() } }
+            return
+        }
         if (!flags.on(Toggle.AUTO_PLAY_CAR) || player.isPlaying) return
         if (System.currentTimeMillis() - lastCarAutoPlay < 10 * 60_000) return
         lastCarAutoPlay = System.currentTimeMillis()
@@ -583,7 +595,30 @@ class PlaybackService : MediaLibraryService() {
 
     // ======================= Oynatıcı olayları =======================
 
+    private var lastSwitchPauseAt = 0L
+
     private inner class PlayerListener : Player.Listener {
+        /**
+         * Araba Bluetooth'u / Android Auto bağlanırken ses telefondan arabaya geçer. Bu geçişte sistem
+         * "ses yolu değişti" ya da "ses odağı kaybedildi" diyerek müziği durdurur. Otomatik başlatmadan
+         * ya da Auto bağlantısından sonraki 30 sn içinde böyle durursa (kullanıcı basmadıysa) devam ettir.
+         */
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (playWhenReady || closing) return
+            val bySwitch = reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY ||
+                reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
+            if (!bySwitch) return
+            lastSwitchPauseAt = System.currentTimeMillis()
+            val inWindow = System.currentTimeMillis() - autoWindowAt < 30_000
+            if (!inWindow || autoResumes >= 3) return
+            autoResumes++
+            CrashLogger.log("Araba bağlantısında müzik durdu, devam ettiriliyor (neden=$reason)", Exception("otomatik devam"))
+            scope.launch {
+                delay(2_500)
+                if (!closing && !player.playWhenReady && player.mediaItemCount > 0) { player.prepare(); player.play() }
+            }
+        }
+
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = updateLayout()
         override fun onRepeatModeChanged(repeatMode: Int) = updateLayout()
