@@ -1,4 +1,4 @@
-package com.novay.sound.car
+package com.novay.speed
 
 import android.content.Intent
 import androidx.car.app.CarAppService

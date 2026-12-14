@@ -4,12 +4,6 @@
 
     <!-- Ağ -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Android Auto hız göstergesi: GPS hızı ve haritada çizim -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
-    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
-    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Arka plan oynatma (ekran kilitliyken kesintisiz) -->
@@ -129,18 +123,6 @@
         <!-- ===== Oynatma servisi (Media3 MediaLibraryService) =====
              Hem Media3 hem de eski MediaBrowserService intent'i: Android Auto
              ve Bluetooth/araç ekranları bu servise bağlanır. -->
-        <!-- Android Auto: "Novay Hız" hız göstergesi (navigasyon türü ekran) -->
-        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
-        <service
-            android:name=".car.SpeedCarAppService"
-            android:exported="true"
-            android:label="Novay Hız"
-            android:icon="@mipmap/ic_launcher">
-            <intent-filter>
-                <action android:name="androidx.car.app.CarAppService" />
-                <category android:name="androidx.car.app.category.NAVIGATION" />
-            </intent-filter>
-        </service>
         <service android:name=".playback.TaskWatcherService" android:exported="false" android:stopWithTask="false" />
         <service
             android:name=".playback.PlaybackService"

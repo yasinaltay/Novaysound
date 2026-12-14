@@ -1,4 +1,4 @@
-package com.novay.sound.car
+package com.novay.speed
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -32,9 +32,6 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
-import com.novay.sound.R
-import com.novay.sound.playback.PlaybackService
-import com.novay.sound.util.CrashLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,6 +40,9 @@ import kotlinx.coroutines.withContext
  * Android Auto "Novay Hız" ekranı: GPS hızı, OpenStreetMap hız sınırı ve Novay Sound'da çalan.
  * Düğmeler (önceki / çal-durdur / sonraki / uyarı sesi) üstteki eylem şeridinde.
  */
+/** Müzik kontrolleri için bağlanılan uygulama. */
+const val NOVAY_SOUND = "com.novay.sound"
+
 class SpeedScreen(carContext: CarContext) : Screen(carContext), DefaultLifecycleObserver {
     private val renderer = SpeedRenderer()
     private val prefs = carContext.getSharedPreferences("speedo", Context.MODE_PRIVATE)
@@ -118,7 +118,7 @@ class SpeedScreen(carContext: CarContext) : Screen(carContext), DefaultLifecycle
                 ContextCompat.checkSelfPermission(carContext, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             ) LocationManager.GPS_PROVIDER else LocationManager.FUSED_PROVIDER.takeIf { android.os.Build.VERSION.SDK_INT >= 31 } ?: LocationManager.NETWORK_PROVIDER
             lm.requestLocationUpdates(provider, 1_000L, 0f, locationListener, Looper.getMainLooper())
-        }.onFailure { CrashLogger.log("Hız göstergesi: GPS başlatılamadı", it) }
+        }.onFailure { android.util.Log.w("NovayHiz", "GPS başlatılamadı", it) }
         // Son bilinen konumla sınırı hemen sorgula
         runCatching { lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) }.getOrNull()?.let { queryLimit(it) }
     }
@@ -177,7 +177,7 @@ class SpeedScreen(carContext: CarContext) : Screen(carContext), DefaultLifecycle
     // ---------------- Novay Sound ----------------
 
     private fun connectPlayer() {
-        val token = SessionToken(carContext, ComponentName(carContext, PlaybackService::class.java))
+        val token = SessionToken(carContext, ComponentName(NOVAY_SOUND, "$NOVAY_SOUND.playback.PlaybackService"))
         val f = MediaController.Builder(carContext, token).buildAsync()
         controllerFuture = f
         f.addListener({

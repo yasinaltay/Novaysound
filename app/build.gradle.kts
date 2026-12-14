@@ -15,8 +15,8 @@ android {
         applicationId = "com.novay.sound"
         minSdk = 26
         targetSdk = 35
-        versionCode = 40
-        versionName = "0.17.0"
+        versionCode = 41
+        versionName = "0.17.1"
         vectorDrawables { useSupportLibrary = true }
         // Sadece 64-bit ARM (tüm güncel telefonlar): ML Kit'in diğer işlemci kütüphaneleri APK'yı ~70 MB yapıyordu
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }  // armeabi-v7a: Fire TV (32 bit)
@@ -114,7 +114,6 @@ dependencies {
     // Media3 (ExoPlayer + MediaLibraryService + SimpleCache)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
-    implementation(libs.androidx.car.app)  // Android Auto hız göstergesi (Novay Hız)
     implementation(libs.media3.datasource)
     implementation(libs.media3.datasource.okhttp)
     implementation(libs.media3.database)

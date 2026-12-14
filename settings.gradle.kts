@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "NovaySound"
 include(":app")
+include(":speedo")

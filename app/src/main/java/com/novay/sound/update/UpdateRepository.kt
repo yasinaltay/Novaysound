@@ -70,7 +70,9 @@ class UpdateRepository @Inject constructor(
         }
         val rel = json.decodeFromString(GhRelease.serializer(), body)
         val version = rel.tag_name.removePrefix("v")
-        val apk = rel.assets.firstOrNull { it.name.endsWith(".apk") } ?: return null
+        // Release'te Novay Hız APK'sı da var: Novay Sound'unkini seç
+        val apk = rel.assets.firstOrNull { it.name.startsWith("NovaySound") && it.name.endsWith(".apk") }
+            ?: rel.assets.firstOrNull { it.name.endsWith(".apk") } ?: return null
         return if (Versions.isNewer(version, BuildConfig.VERSION_NAME)) UpdateInfo(version, rel.body.orEmpty(), apk.browser_download_url, apk.size)
         else null
     }

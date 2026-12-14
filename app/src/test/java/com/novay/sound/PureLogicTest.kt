@@ -163,17 +163,3 @@ class ArtworkUrlsTest {
     }
 }
 
-class SpeedLimitsTest {
-    private val p = com.novay.sound.car.SpeedLimits
-
-    @Test fun sayi() { assertEquals(50, p.parse("50")); assertEquals(120, p.parse(" 120 ")) }
-    @Test fun mil() = assertEquals(48, p.parse("30 mph"))
-    @Test fun sinirsiz() { assertEquals(p.NONE, p.parse("none")); assertEquals(p.NONE, p.parse("DE:motorway")) }
-    @Test fun ulkeKurallari() {
-        assertEquals(50, p.parse("DE:urban")); assertEquals(100, p.parse("DE:rural"))
-        assertEquals(90, p.parse("TR:rural")); assertEquals(120, p.parse("TR:motorway"))
-    }
-    @Test fun bolge() = assertEquals(30, p.parse("DE:zone30"))
-    @Test fun cokluDeger() = assertEquals(70, p.parse("70;50"))
-    @Test fun bilinmeyen() { assertNull(p.parse("signals")); assertNull(p.parse("")); assertNull(p.parse(null)) }
-}
