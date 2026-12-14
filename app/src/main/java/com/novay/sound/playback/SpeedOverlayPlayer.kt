@@ -18,6 +18,15 @@ class SpeedOverlayPlayer(player: Player) : ForwardingPlayer(player) {
     private val listeners = CopyOnWriteArraySet<Player.Listener>()
     private var overlay: String? = null
 
+    init {
+        // Şarkı değişince ya da radyo başlığı gelince yeni bilgiler eki ezer: eki hemen yeniden gönder
+        player.addListener(object : Player.Listener {
+            override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
+                if (overlay != null) android.os.Handler(player.applicationLooper).post { notifyChanged() }
+            }
+        })
+    }
+
     override fun addListener(listener: Player.Listener) {
         super.addListener(listener)
         listeners += listener
@@ -31,9 +40,11 @@ class SpeedOverlayPlayer(player: Player) : ForwardingPlayer(player) {
     override fun getMediaMetadata(): MediaMetadata {
         val base = super.getMediaMetadata()
         val extra = overlay ?: return base
-        val artist = base.artist?.toString()?.takeIf { it.isNotBlank() }
+        // Auto alt satırda "subtitle" alanını, yoksa "artist"i gösteriyor: ikisine de yaz
+        fun join(v: CharSequence?) = v?.toString()?.takeIf { it.isNotBlank() }?.let { "$extra · $it" } ?: extra
         return base.buildUpon()
-            .setArtist(if (artist != null) "$extra · $artist" else extra)
+            .setArtist(join(base.artist))
+            .setSubtitle(join(base.subtitle ?: base.artist))
             .build()
     }
 
@@ -41,6 +52,10 @@ class SpeedOverlayPlayer(player: Player) : ForwardingPlayer(player) {
     fun setOverlay(text: String?) {
         if (text == overlay) return
         overlay = text
+        notifyChanged()
+    }
+
+    private fun notifyChanged() {
         val meta = mediaMetadata
         val events = Player.Events(FlagSet.Builder().add(Player.EVENT_MEDIA_METADATA_CHANGED).build())
         listeners.forEach {

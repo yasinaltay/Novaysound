@@ -56,6 +56,7 @@ class SpeedTracker(
         runCatching { m.requestLocationUpdates(provider, 1_000L, 0f, listener, Looper.getMainLooper()) }
             .onFailure { CrashLogger.log("Hız: konum başlatılamadı", it); return }
         lm = m
+        CrashLogger.log("Hız göstergesi başladı (konum=$provider, hassas=$fine)", Exception("bilgi"))
         ticker = scope.launch {
             while (isActive) {
                 delay(1_000)
