@@ -30,7 +30,8 @@ import javax.inject.Singleton
 class Prefetcher @Inject constructor(
     private val sources: AudioDataSourceFactory,
     @PlaybackCache private val cache: SimpleCache,
-    @DownloadCache private val downloadCache: SimpleCache
+    @DownloadCache private val downloadCache: SimpleCache,
+    private val youtube: com.novay.sound.data.youtube.YouTubeRepository
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
@@ -48,9 +49,32 @@ class Prefetcher @Inject constructor(
         job = scope.launch {
             for (s in songs) {
                 if (isReady(s.id)) continue
-                runCatching { download(s.id) }
-                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; CrashLogger.log("Önden indirme başarısız (${s.title})", it) }
+                fetchWithRetry(s)
                 _ready.value = songs.count { isReady(it.id) }
+            }
+        }
+    }
+
+    /**
+     * 403/410: YouTube bağlantısının süresi dolmuş, yeni bağlantıyla bir kez daha dene.
+     * Bağlantı koptuysa (tünel) 15 sn bekleyip bir kez daha dene; yine olmazsa sessizce geç,
+     * şarkı çalma sırası gelince normal yoldan yüklenir.
+     */
+    private suspend fun fetchWithRetry(s: Song) {
+        repeat(2) { attempt ->
+            val err = runCatching { download(s.id) }.exceptionOrNull() ?: return
+            if (err is kotlinx.coroutines.CancellationException) throw err
+            val code = generateSequence(err) { it.cause }
+                .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
+                .firstOrNull()?.responseCode
+            val network = generateSequence(err) { it.cause }.any { it is java.net.SocketException || it is java.net.UnknownHostException || it is java.net.SocketTimeoutException }
+            when {
+                attempt == 0 && (code == 403 || code == 410) -> youtube.invalidate(s.id)
+                attempt == 0 && network -> kotlinx.coroutines.delay(15_000)
+                else -> {
+                    if (!network) CrashLogger.log("Önden indirme başarısız (${s.title})", err)
+                    return
+                }
             }
         }
     }
