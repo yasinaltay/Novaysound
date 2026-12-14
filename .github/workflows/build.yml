@@ -31,6 +31,12 @@ jobs:
             echo "::warning::KEYSTORE_BASE64 secret yok, geçici debug anahtarı kullanılıyor (güncellemeler üstüne kurulamaz)"
           fi
       # Testler geçmezse yayın yapılmaz
+      # Robolectric'in indirdiği Android jar'ları sakla (Maven Central bazen bağlantıyı kesiyor)
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
       - run: gradle testReleaseUnitTest assembleRelease --no-daemon
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
