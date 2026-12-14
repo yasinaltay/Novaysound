@@ -77,14 +77,25 @@ class SpeedScreen(carContext: CarContext) : Screen(carContext), DefaultLifecycle
 
     init { lifecycle.addObserver(this) }
 
-    private fun hasPermission() =
-        ContextCompat.checkSelfPermission(carContext, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    /** Hassas ya da yaklaşık konum izni (yaklaşık izinde de GPS hızı gelir). */
+    private fun hasPermission() = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        .any { ContextCompat.checkSelfPermission(carContext, it) == PackageManager.PERMISSION_GRANTED }
 
     override fun onCreate(owner: LifecycleOwner) {
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(surfaceCallback)
         renderer.model = renderer.model.copy(needsPermission = !hasPermission())
         startLocation()
         connectPlayer()
+        // GPS 5 sn sinyal vermezse (tünel) eski hızı ekranda bırakma
+        lifecycleScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(1_000)
+                if (renderer.model.hasFix && SystemClock.elapsedRealtime() - lastFixAt > 5_000) {
+                    renderer.model = renderer.model.copy(hasFix = false, speedKmh = 0)
+                    beepedThisEpisode = false
+                }
+            }
+        }
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
@@ -103,7 +114,10 @@ class SpeedScreen(carContext: CarContext) : Screen(carContext), DefaultLifecycle
         val lm = carContext.getSystemService(LocationManager::class.java) ?: return
         location = lm
         runCatching {
-            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000L, 0f, locationListener, Looper.getMainLooper())
+            val provider = if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER) &&
+                ContextCompat.checkSelfPermission(carContext, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            ) LocationManager.GPS_PROVIDER else LocationManager.FUSED_PROVIDER.takeIf { android.os.Build.VERSION.SDK_INT >= 31 } ?: LocationManager.NETWORK_PROVIDER
+            lm.requestLocationUpdates(provider, 1_000L, 0f, locationListener, Looper.getMainLooper())
         }.onFailure { CrashLogger.log("Hız göstergesi: GPS başlatılamadı", it) }
         // Son bilinen konumla sınırı hemen sorgula
         runCatching { lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) }.getOrNull()?.let { queryLimit(it) }
@@ -200,8 +214,11 @@ class SpeedScreen(carContext: CarContext) : Screen(carContext), DefaultLifecycle
         if (!hasPermission()) {
             strip.addAction(
                 Action.Builder().setTitle("İzin ver").setOnClickListener {
-                    carContext.requestPermissions(listOf(Manifest.permission.ACCESS_FINE_LOCATION)) { granted, _ ->
-                        if (granted.isNotEmpty()) {
+                    // Android 12+: hassas ve yaklaşık konum birlikte istenmeli, yoksa pencere hiç açılmaz
+                    carContext.requestPermissions(
+                        listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                    ) { _, _ ->
+                        if (hasPermission()) {
                             renderer.model = renderer.model.copy(needsPermission = false)
                             startLocation()
                             invalidate()

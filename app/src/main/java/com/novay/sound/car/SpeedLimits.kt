@@ -40,7 +40,7 @@ object SpeedLimits {
         val elements = JSONObject(json).optJSONArray("elements") ?: return null
         val values = (0 until elements.length()).mapNotNull { i ->
             val tags = elements.optJSONObject(i)?.optJSONObject("tags") ?: return@mapNotNull null
-            parse(tags.optString("maxspeed:forward").ifBlank { tags.optString("maxspeed") })
+            parse(tags.optString("maxspeed"))
         }
         return values.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
     }
