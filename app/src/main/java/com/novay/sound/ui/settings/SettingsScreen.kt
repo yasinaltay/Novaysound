@@ -220,6 +220,7 @@ fun SettingsScreen(
         SettingsCard("Android Auto") {
             listOf(Toggle.AUTO_PLAY_CAR, Toggle.CAR_SOUND)
                 .forEach { t -> SwitchRow(t.title, t.subtitle, s.on(t)) { vm.setToggle(t, it) } }
+            SpeedToggleRow(s.on(Toggle.AUTO_SPEED)) { vm.setToggle(Toggle.AUTO_SPEED, it) }
         }
 
         SettingsCard("Bluetooth") { BluetoothSection(s, vm) }
@@ -516,4 +517,45 @@ private fun TelegramSection(s: AppSettings, vm: SettingsViewModel) {
         if (s.telegramToken.isNotBlank()) TextButton(onClick = { token = ""; chat = ""; vm.saveTelegram("", "") }) { Text("Kapat") }
     }
     result?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+}
+
+/** "Çalıyor ekranında hız": açarken konum izni ister. */
+@Composable
+private fun SpeedToggleRow(on: Boolean, onChange: (Boolean) -> Unit) {
+    val ctx = LocalContext.current
+    val fine = android.Manifest.permission.ACCESS_FINE_LOCATION
+    val coarse = android.Manifest.permission.ACCESS_COARSE_LOCATION
+    val bg = android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
+    val needsBg = android.os.Build.VERSION.SDK_INT >= 29
+    fun has(p: String) = androidx.core.content.ContextCompat.checkSelfPermission(ctx, p) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    var tick by remember { mutableStateOf(0) }
+    val bgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
+    val fgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        tick++
+        if (res.values.any { it }) {
+            onChange(true)
+            if (needsBg && !has(bg)) runCatching { bgLauncher.launch(bg) }
+        }
+    }
+    SwitchRow(Toggle.AUTO_SPEED.title, Toggle.AUTO_SPEED.subtitle, on) { want ->
+        when {
+            !want -> onChange(false)
+            has(fine) || has(coarse) -> {
+                onChange(true)
+                if (needsBg && !has(bg)) runCatching { bgLauncher.launch(bg) }
+            }
+            else -> fgLauncher.launch(arrayOf(fine, coarse))
+        }
+    }
+    if (on) {
+        // tick: izin penceresinden dönünce yeniden kontrol için
+        val ok = tick >= 0 && (has(fine) || has(coarse)) && (!needsBg || has(bg))
+        Text(
+            if (ok) "✓ Konum izni tamam" else "Telefon kilitliyken de çalışması için konum iznini \"Her zaman izin ver\" yap (Ayarlar → Uygulamalar → Novay Sound → İzinler → Konum)",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(bottom = 6.dp)
+        )
+    }
 }

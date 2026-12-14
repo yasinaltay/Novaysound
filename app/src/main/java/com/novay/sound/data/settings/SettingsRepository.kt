@@ -37,7 +37,8 @@ enum class Toggle(val key: String, val default: Boolean, val title: String, val 
     SKIP_SILENCE("f_skip_silence", false, "Sessizliği atla", "Şarkı başı/sonundaki uzun sessiz kısımları atla"),
     AUTO_DL_LIKED("f_auto_dl_liked", false, "Beğenilenleri otomatik indir", "Beğendiğin şarkılar Wi-Fi'dayken çevrimdışına iner"),
     AUTO_PLAY_CAR("f_auto_play_car", false, "Arabaya binince çal", "Android Auto bağlanınca kaldığın şarkıdan devam et"),
-    CAR_SOUND("f_car_sound", true, "Araba ses ayarı", "Android Auto'dayken bas/tiz güçlendirme ve ses dengeleme (cihaza özel profil yoksa)")
+    CAR_SOUND("f_car_sound", true, "Araba ses ayarı", "Android Auto'dayken bas/tiz güçlendirme ve ses dengeleme (cihaza özel profil yoksa)"),
+    AUTO_SPEED("f_auto_speed", false, "Çalıyor ekranında hız", "Android Auto'da şarkının altında hız ve hız sınırı, ör. 87 km/h · Sınır 100")
 }
 
 enum class AudioQuality(val label: String) { AUTO("Otomatik"), HIGH("Yüksek"), LOW("Düşük") }

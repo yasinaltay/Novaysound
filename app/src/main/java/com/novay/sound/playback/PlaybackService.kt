@@ -47,6 +47,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -202,7 +203,15 @@ class PlaybackService : MediaLibraryService() {
             )
         }
 
-        session = MediaLibrarySession.Builder(this, player, LibraryCallback())
+        speedOverlay = SpeedOverlayPlayer(player)
+        // Arabadayken çalıyor ekranında hız (ayarlardan açılır)
+        speedTracker = SpeedTracker(this, scope) { text -> speedOverlay.setOverlay(text) }
+        scope.launch {
+            kotlinx.coroutines.flow.combine(effects.carMode, settings.settings) { car, s -> car && s.on(Toggle.AUTO_SPEED) }
+                .distinctUntilChanged()
+                .collect { on -> if (on) speedTracker.start() else speedTracker.stop() }
+        }
+        session = MediaLibrarySession.Builder(this, speedOverlay, LibraryCallback())
             .apply { openApp?.let { setSessionActivity(it) } }
             .setCustomLayout(layout())
             .build()
@@ -231,7 +240,7 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         // Chromecast: oturum açılınca MediaSession'ın oynatıcısı CastPlayer olur
-        cast = CastController(this, scope, youtube, player) { p -> session?.player = p }.also { it.init() }
+        cast = CastController(this, scope, youtube, player) { p -> session?.player = if (p === player) speedOverlay else p }.also { it.init() }
 
         // Kaldığın yerden devam: her şey hazır olduktan sonra (aksi halde açılışta çökme)
         restoreQueue()
@@ -335,6 +344,7 @@ class PlaybackService : MediaLibraryService() {
         crossfader.release()
         cast?.release()
         effects.release()
+        if (::speedTracker.isInitialized) runCatching { speedTracker.stop() }
         scope.cancel()
         session?.run {
             player.release()
@@ -463,7 +473,7 @@ class PlaybackService : MediaLibraryService() {
         saveQueue(sync = true)
         flushListen()
         crossfader.cancel()
-        session?.player?.let { if (it !== player) { it.pause(); it.stop() } }
+        session?.player?.let { if (it !== player && it !== speedOverlay) { it.pause(); it.stop() } }
         player.pause()
         player.stop()
         player.playWhenReady = false
@@ -620,6 +630,8 @@ class PlaybackService : MediaLibraryService() {
     // ======================= Oynatıcı olayları =======================
 
     private var lastSwitchPauseAt = 0L
+    private lateinit var speedOverlay: SpeedOverlayPlayer
+    private lateinit var speedTracker: SpeedTracker
 
     // ======================= Arabada ses odağı =======================
     // Navigasyon konuşunca müzik durmasın, kısılsın. Telefon görüşmesinde durur, bitince devam eder.

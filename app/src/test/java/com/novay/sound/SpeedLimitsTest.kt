@@ -1,11 +1,11 @@
-package com.novay.speed
+package com.novay.sound
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SpeedLimitsTest {
-    private val p = com.novay.speed.SpeedLimits
+    private val p = com.novay.sound.util.SpeedLimits
 
     @Test fun sayi() { assertEquals(50, p.parse("50")); assertEquals(120, p.parse(" 120 ")) }
     @Test fun mil() = assertEquals(48, p.parse("30 mph"))

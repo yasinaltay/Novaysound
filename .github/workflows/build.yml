@@ -41,31 +41,21 @@ jobs:
           V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           echo "version=$V" >> "$GITHUB_OUTPUT"
           cp app/build/outputs/apk/release/*.apk "NovaySound-v$V.apk"
-          H=$(grep -oP 'versionName = "\K[^"]+' speedo/build.gradle.kts)
-          echo "speedo=$H" >> "$GITHUB_OUTPUT"
-          cp speedo/build/outputs/apk/release/*.apk "NovayHiz-v$H.apk"
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: test-raporu
-          path: |
-            app/build/reports/tests/
-            speedo/build/reports/tests/
+          path: app/build/reports/tests/
       - uses: actions/upload-artifact@v4
         with:
           name: NovaySound-apk
-          path: |
-            NovaySound-v*.apk
-            NovayHiz-v*.apk
+          path: NovaySound-v*.apk
 
       # Aynı sürüm numarasıyla tekrar derlenirse release'teki APK güncellenir
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
           name: Novay Sound v${{ steps.ver.outputs.version }}
-          # Novay Sound önce: eski sürümlerin güncelleyicisi ilk APK'yı indiriyor
-          files: |
-            NovaySound-v${{ steps.ver.outputs.version }}.apk
-            NovayHiz-v${{ steps.ver.outputs.speedo }}.apk
+          files: NovaySound-v${{ steps.ver.outputs.version }}.apk
           make_latest: true
