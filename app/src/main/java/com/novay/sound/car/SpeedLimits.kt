@@ -1,0 +1,67 @@
+package com.novay.sound.car
+
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.Locale
+
+/** Hız sınırı: km/h. [NONE] = sınırsız (Almanya otoyolu), null = bilinmiyor. */
+object SpeedLimits {
+    const val NONE = -1
+
+    /** OpenStreetMap "maxspeed" değerini km/h'ye çevirir. */
+    fun parse(raw: String?): Int? {
+        val v = raw?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: return null
+        // "50;30" gibi birden çok değer: ilkini al
+        val first = v.split(';').first().trim()
+        Regex("""^(\d{1,3})\s*(mph)?$""").find(first)?.let { m ->
+            val n = m.groupValues[1].toInt()
+            return if (m.groupValues[2] == "mph") Math.round(n * 1.609f) else n
+        }
+        if (first == "none") return NONE
+        Regex("""zone:?(\d{2})""").find(first)?.let { return it.groupValues[1].toInt() }
+        return when (first) {
+            "de:motorway" -> NONE
+            "de:urban", "tr:urban", "at:urban", "nl:urban" -> 50
+            "de:rural", "at:rural" -> 100
+            "tr:rural" -> 90
+            "tr:motorway" -> 120
+            "tr:trunk" -> 110
+            "at:motorway", "nl:motorway" -> 130
+            "de:living_street", "tr:living_street", "walk" -> 7
+            "de:bicycle_road" -> 30
+            else -> null
+        }
+    }
+
+    /** Overpass yanıtındaki yollardan hız sınırını seçer (en çok tekrar eden değer). */
+    fun pick(json: String): Int? {
+        val elements = JSONObject(json).optJSONArray("elements") ?: return null
+        val values = (0 until elements.length()).mapNotNull { i ->
+            val tags = elements.optJSONObject(i)?.optJSONObject("tags") ?: return@mapNotNull null
+            parse(tags.optString("maxspeed:forward").ifBlank { tags.optString("maxspeed") })
+        }
+        return values.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+    }
+
+    /** Konumun 20 m yakınındaki yolların hız sınırı (OpenStreetMap / Overpass). Ağ hatasında istisna atar. */
+    fun fetch(lat: Double, lon: Double): Int? {
+        val q = "[out:json][timeout:8];way(around:20,%.6f,%.6f)[highway][maxspeed];out tags;"
+            .format(Locale.ROOT, lat, lon)
+        val conn = URL("https://overpass-api.de/api/interpreter").openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 8_000
+            conn.readTimeout = 10_000
+            conn.doOutput = true
+            conn.setRequestProperty("User-Agent", "NovaySound (Android Auto speedometer)")
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            conn.outputStream.use { it.write(("data=" + URLEncoder.encode(q, "UTF-8")).toByteArray()) }
+            if (conn.responseCode != 200) throw java.io.IOException("Overpass ${conn.responseCode}")
+            return pick(conn.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            conn.disconnect()
+        }
+    }
+}
