@@ -21,6 +21,7 @@ object SpeedLimits {
         }
         if (first == "none") return NONE
         Regex("""zone:?(\d{2})""").find(first)?.let { return it.groupValues[1].toInt() }
+        Regex("""^[a-z]{2}:(\d{1,3})$""").find(first)?.let { return it.groupValues[1].toInt() }
         return when (first) {
             "de:motorway" -> NONE
             "de:urban", "tr:urban", "at:urban", "nl:urban" -> 50
@@ -35,19 +36,26 @@ object SpeedLimits {
         }
     }
 
+    /** Bir yolun etiketlerinden hız sınırı: maxspeed, yoksa bölge / tip etiketleri (ör. 30'luk bölge). */
+    fun fromTags(tags: Map<String, String>): Int? =
+        listOf("maxspeed", "zone:maxspeed", "maxspeed:type", "source:maxspeed")
+            .firstNotNullOfOrNull { parse(tags[it]) }
+
     /** Overpass yanıtındaki yollardan hız sınırını seçer (en çok tekrar eden değer). */
     fun pick(json: String): Int? {
         val elements = JSONObject(json).optJSONArray("elements") ?: return null
         val values = (0 until elements.length()).mapNotNull { i ->
-            val tags = elements.optJSONObject(i)?.optJSONObject("tags") ?: return@mapNotNull null
-            parse(tags.optString("maxspeed"))
+            val t = elements.optJSONObject(i)?.optJSONObject("tags") ?: return@mapNotNull null
+            fromTags(t.keys().asSequence().associateWith { t.optString(it) })
         }
         return values.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
     }
 
     /** Konumun 20 m yakınındaki yolların hız sınırı (OpenStreetMap / Overpass). Ağ hatasında istisna atar. */
     fun fetch(lat: Double, lon: Double): Int? {
-        val q = "[out:json][timeout:8];way(around:20,%.6f,%.6f)[highway][maxspeed];out tags;"
+        // Sadece araç yolları; sınır etiketi yoksa da gelsin (bölge etiketinden çıkarılır)
+        val q = ("[out:json][timeout:8];way(around:20,%.6f,%.6f)[highway~\"^(motorway|trunk|primary|secondary|tertiary|" +
+            "unclassified|residential|living_street|service|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$\"];out tags;")
             .format(Locale.ROOT, lat, lon)
         val conn = URL("https://overpass-api.de/api/interpreter").openConnection() as HttpURLConnection
         try {

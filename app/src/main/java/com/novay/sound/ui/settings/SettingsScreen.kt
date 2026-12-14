@@ -221,6 +221,10 @@ fun SettingsScreen(
             listOf(Toggle.AUTO_PLAY_CAR, Toggle.CAR_SOUND)
                 .forEach { t -> SwitchRow(t.title, t.subtitle, s.on(t)) { vm.setToggle(t, it) } }
             SpeedToggleRow(s.on(Toggle.AUTO_SPEED)) { vm.setToggle(Toggle.AUTO_SPEED, it) }
+            if (s.on(Toggle.AUTO_SPEED)) {
+                ChipRow("Hız nerede görünsün", listOf(2, 1, 0), s.autoSpeedStyle,
+                    { when (it) { 2 -> "Kapakta (büyük)"; 1 -> "Başlık satırında"; else -> "Alt satırda" } }) { vm.setInt("auto_speed_style", it) }
+            }
         }
 
         SettingsCard("Bluetooth") { BluetoothSection(s, vm) }

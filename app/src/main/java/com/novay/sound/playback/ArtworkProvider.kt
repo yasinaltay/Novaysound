@@ -27,6 +27,9 @@ class ArtworkProvider : ContentProvider() {
     override fun onCreate() = true
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
+        uri.getQueryParameter("spd")?.toIntOrNull()?.let { spd ->
+            return badged(uri.getQueryParameter("u"), spd, uri.getQueryParameter("lim")?.toIntOrNull() ?: 0)
+        }
         val source = uri.getQueryParameter("u") ?: return null
         val file = File(dir, md5(source) + ".jpg")
         if (!file.exists() || file.length() == 0L) {
@@ -54,6 +57,24 @@ class ArtworkProvider : ContentProvider() {
         val tmp = File(out.parentFile, out.name + ".tmp")
         tmp.outputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, 90, it) }
         tmp.renameTo(out)
+    }
+
+    /** Kapak + Google Haritalar tarzı hız rozeti (Android Auto çalıyor ekranı için). */
+    private fun badged(source: String?, spd: Int, lim: Int): ParcelFileDescriptor? {
+        val out = File(dir, "speed_" + md5("$source|$spd|$lim") + ".jpg")
+        if (!out.exists() || out.length() == 0L) {
+            val base = source?.let { src ->
+                val f = File(dir, md5(src) + ".jpg")
+                synchronized(lock(f.name)) { if (!f.exists() || f.length() == 0L) build(src, f) }
+                f.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+            }
+            val bmp = SpeedBadge.draw(base, spd, lim)
+            val tmp = File(dir, out.name + ".tmp")
+            tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+            tmp.renameTo(out)
+        }
+        trim()
+        return ParcelFileDescriptor.open(out, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
     /** Önbellek 40 MB'ı geçerse en eski dosyaları sil. */

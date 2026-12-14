@@ -205,7 +205,8 @@ class PlaybackService : MediaLibraryService() {
 
         speedOverlay = SpeedOverlayPlayer(player)
         // Arabadayken çalıyor ekranında hız (ayarlardan açılır)
-        speedTracker = SpeedTracker(this, scope) { text -> speedOverlay.setOverlay(text) }
+        speedTracker = SpeedTracker(this, scope) { info -> speedOverlay.setInfo(info) }
+        scope.launch { settings.settings.collect { speedOverlay.style = it.autoSpeedStyle } }
         scope.launch {
             kotlinx.coroutines.flow.combine(effects.carMode, settings.settings) { car, s -> car && s.on(Toggle.AUTO_SPEED) }
                 .distinctUntilChanged()

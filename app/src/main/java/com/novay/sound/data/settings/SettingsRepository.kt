@@ -62,6 +62,7 @@ data class AppSettings(
     val backupFolder: String? = null,     // SAF klasör Uri'si
     val toggles: Map<Toggle, Boolean> = emptyMap(),
     val autoSleepHour: Int = 23,
+    val autoSpeedStyle: Int = 2,           // Auto'da hız: 0 alt satır, 1 başlık satırı, 2 kapak üstünde
     val autoSleepMinutes: Int = 30,
     val alarmHour: Int = 7,
     val alarmMinute: Int = 30,
@@ -119,6 +120,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             backupFolder = p[Keys.BACKUP_FOLDER],
             toggles = Toggle.entries.associateWith { t -> p[booleanPreferencesKey(t.key)] ?: t.default },
             autoSleepHour = p[intKey("auto_sleep_hour")] ?: 23,
+            autoSpeedStyle = p[intKey("auto_speed_style")] ?: 2,
             autoSleepMinutes = p[intKey("auto_sleep_minutes")] ?: 30,
             alarmHour = p[intKey("alarm_hour")] ?: 7,
             alarmMinute = p[intKey("alarm_minute")] ?: 30,

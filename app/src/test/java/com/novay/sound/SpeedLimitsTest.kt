@@ -18,3 +18,11 @@ class SpeedLimitsTest {
     @Test fun cokluDeger() = assertEquals(70, p.parse("70;50"))
     @Test fun bilinmeyen() { assertNull(p.parse("signals")); assertNull(p.parse("")); assertNull(p.parse(null)) }
 }
+
+class SpeedLimitTagsTest {
+    private val p = com.novay.sound.util.SpeedLimits
+    @Test fun bolgeEtiketi() = assertEquals(30, p.fromTags(mapOf("highway" to "residential", "zone:maxspeed" to "DE:30")))
+    @Test fun tipEtiketi() = assertEquals(50, p.fromTags(mapOf("maxspeed:type" to "DE:urban")))
+    @Test fun oncelikMaxspeed() = assertEquals(70, p.fromTags(mapOf("maxspeed" to "70", "zone:maxspeed" to "DE:30")))
+    @Test fun etiketYok() = assertNull(p.fromTags(mapOf("highway" to "residential")))
+}
