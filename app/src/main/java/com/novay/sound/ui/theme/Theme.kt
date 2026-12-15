@@ -24,9 +24,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.palette.graphics.Palette
 import coil3.imageLoader
 import coil3.request.ImageRequest
@@ -36,15 +33,13 @@ import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// ---- Marka renkleri: elektrik mavisi → mor (NOVAY) ----
-val BrandSky = Color(0xFF3FA9FF)
-val BrandBlue = Color(0xFF2F6BFF)
-val BrandViolet = Color(0xFF7A3CF0)
-val BrandGradient = Brush.linearGradient(listOf(BrandSky, BrandBlue, BrandViolet))
-/** Koyu lacivert zemin (görseldeki gece mavisi). */
-val Night = Color(0xFF050814)
+// ---- Marka renkleri (logo gradyanı) ----
+val BrandOrange = Color(0xFFFFB000)
+val BrandPink = Color(0xFFFF3D77)
+val BrandViolet = Color(0xFF8E2DE2)
+val BrandGradient = Brush.linearGradient(listOf(BrandOrange, BrandPink, BrandViolet))
 
-fun defaultAccent(dark: Boolean): Color = if (dark) Color(0xFF3D7BFF) else Color(0xFF1F5BE0)
+fun defaultAccent(dark: Boolean): Color = if (dark) Color(0xFFFF6A8A) else Color(0xFFD81B60)
 
 /** Vurgu rengini temaya göre okunur hale getir. */
 fun adaptAccent(c: Color, dark: Boolean): Color = when {
@@ -54,7 +49,7 @@ fun adaptAccent(c: Color, dark: Boolean): Color = when {
 }
 
 private fun darkScheme(accent: Color, pureBlack: Boolean): ColorScheme {
-    val bg = if (pureBlack) Color(0xFF02040A) else Night
+    val bg = if (pureBlack) Color.Black else Color(0xFF0E0F13)
     val tint = { a: Float -> accent.copy(alpha = a).compositeOver(bg) }
     val onAccent = if (accent.luminance() > 0.5f) Color.Black else Color.White
     return darkColorScheme(
@@ -65,19 +60,18 @@ private fun darkScheme(accent: Color, pureBlack: Boolean): ColorScheme {
         tertiary = BrandViolet,
         background = bg, onBackground = Color.White,
         surface = bg, onSurface = Color.White,
-        // Lacivert yüzeyler (mavi tonlu kartlar)
-        surfaceVariant = Color(0xFF151C33), onSurfaceVariant = Color(0xFFAAB4D4),
+        surfaceVariant = Color(0xFF1C1D22), onSurfaceVariant = Color(0xFFB4B6BE),
         surfaceContainerLowest = bg,
-        surfaceContainerLow = if (pureBlack) Color(0xFF070B17) else Color(0xFF0A0F20),
-        surfaceContainer = if (pureBlack) Color(0xFF0C1222) else Color(0xFF0F1630),
-        surfaceContainerHigh = if (pureBlack) Color(0xFF121A30) else Color(0xFF151D3A),
-        surfaceContainerHighest = if (pureBlack) Color(0xFF19223D) else Color(0xFF1C2647),
-        outline = Color(0xFF2E3A63), outlineVariant = Color(0xFF1B2444)
+        surfaceContainerLow = if (pureBlack) Color(0xFF0A0A0B) else Color(0xFF131419),
+        surfaceContainer = if (pureBlack) Color(0xFF101012) else Color(0xFF17181E),
+        surfaceContainerHigh = if (pureBlack) Color(0xFF18181B) else Color(0xFF1E1F26),
+        surfaceContainerHighest = if (pureBlack) Color(0xFF222226) else Color(0xFF282A32),
+        outline = Color(0xFF3B3D45), outlineVariant = Color(0xFF26272D)
     )
 }
 
 private fun lightScheme(accent: Color): ColorScheme {
-    val bg = Color(0xFFF3F6FD)
+    val bg = Color(0xFFF6F7FB)
     val tint = { a: Float -> accent.copy(alpha = a).compositeOver(Color.White) }
     return lightColorScheme(
         primary = accent, onPrimary = Color.White,
@@ -124,38 +118,25 @@ private val Poppins = androidx.compose.ui.text.font.FontFamily(
     androidx.compose.ui.text.font.Font(com.novay.sound.R.font.poppins_bold, FontWeight.Bold)
 )
 
-/** Logo: mavi oynat/N işareti + "NOV" ana renkte, "AY" mavi (Poppins Bold, eğik). */
+/** Logo yazısı: "Novay" ana metin renginde, "Sound" marka cyan'ında (Poppins Bold, boşluksuz). */
 @Composable
-fun BrandTitle(
-    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
-    fontSize: androidx.compose.ui.unit.TextUnit = 24.sp,
-    showMark: Boolean = true
-) {
+fun BrandTitle(modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier, fontSize: androidx.compose.ui.unit.TextUnit = 24.sp) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val main = if (dark) Color.White else Color(0xFF0B1230)
-    val accent = if (dark) Color(0xFF3D8BFF) else Color(0xFF1F5BE0)
-    androidx.compose.foundation.layout.Row(modifier, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        if (showMark) {
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(com.novay.sound.R.drawable.logo_mark), null,
-                androidx.compose.ui.Modifier.size((fontSize.value * 1.35f).dp)
-            )
-            androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width((fontSize.value * 0.3f).dp))
-        }
-        androidx.compose.material3.Text(
-            text = androidx.compose.ui.text.buildAnnotatedString {
-                pushStyle(androidx.compose.ui.text.SpanStyle(color = main)); append("NOV"); pop()
-                pushStyle(androidx.compose.ui.text.SpanStyle(color = accent)); append("AY"); pop()
-            },
-            fontFamily = Poppins,
-            fontWeight = FontWeight.Bold,
-            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-            fontSize = fontSize,
-            letterSpacing = (fontSize.value * 0.02f).sp,
-            maxLines = 1,
-            softWrap = false
-        )
-    }
+    val main = if (dark) Color.White else Color(0xFF111318)
+    val accent = if (dark) Color(0xFFFF6A8A) else Color(0xFFD81B60)
+    androidx.compose.material3.Text(
+        text = androidx.compose.ui.text.buildAnnotatedString {
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = main)); append("Novay"); pop()
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = accent)); append("Sound"); pop()
+        },
+        fontFamily = Poppins,
+        fontWeight = FontWeight.Bold,
+        fontSize = fontSize,
+        maxLines = 1,
+        softWrap = false,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = modifier
+    )
 }
 
 /**
@@ -165,7 +146,7 @@ fun BrandTitle(
 @Composable
 fun brandTitleStyle(): TextStyle {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val colors = if (dark) listOf(Color(0xFF6FC3FF), Color(0xFF8E7BFF)) else listOf(Color(0xFF1F5BE0), Color(0xFF5A2BC8))
+    val colors = if (dark) listOf(Color(0xFF6FF3FF), Color(0xFFB9A4FF)) else listOf(Color(0xFF00788C), Color(0xFF4B2BC8))
     return TextStyle(
         brush = Brush.linearGradient(colors),
         fontWeight = FontWeight.ExtraBold,

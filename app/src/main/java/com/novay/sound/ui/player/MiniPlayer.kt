@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,7 +49,8 @@ fun MiniPlayer(
     onOpen: () -> Unit,
     onToggle: () -> Unit,
     onNext: () -> Unit,
-    onPrevious: () -> Unit = {}
+    onPrevious: () -> Unit = {},
+    onClose: () -> Unit = {}
 ) {
     val song = state.song ?: return
     val progress = if (state.durationMs > 0) state.positionMs.toFloat() / state.durationMs else 0f
@@ -101,6 +103,7 @@ fun MiniPlayer(
                         if (state.isPlaying) "Duraklat" else "Oynat", Modifier.size(30.dp))
                 }
                 IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, "Sonraki") }
+                IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Kapat", tint = scheme.onSurfaceVariant) }
             }
             Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 6.dp)) {
                 LinearProgressIndicator(

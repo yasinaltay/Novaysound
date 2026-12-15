@@ -49,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -119,7 +118,6 @@ fun HomeScreen(
     onOpenSmart: (SmartList) -> Unit,
     onOpenCar: () -> Unit,
     onMood: (Mood) -> Unit,
-    onOpenRadio: () -> Unit = {},
     tools: HomeTools = HomeTools(),
     vm: HomeViewModel = hiltViewModel()
 ) {
@@ -138,17 +136,14 @@ fun HomeScreen(
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                BrandTitle(Modifier.weight(1f), fontSize = 26.sp)
+                Image(painterResource(R.drawable.logo_mark), null, Modifier.size(34.dp))
+                Spacer(Modifier.width(10.dp))
+                BrandTitle(Modifier.weight(1f))
                 IconButton(onClick = onOpenCar) { Icon(Icons.Default.DirectionsCar, "Araç modu") }
                 CastButton()
                 IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Ayarlar") }
             }
         }
-
-        // Kayan büyük bant: trend + hızlı seçimlerden öne çıkanlar
-        val featured = (trending.take(3) + quick.take(2)).distinctBy { it.id }
-        if (featured.isNotEmpty()) item(key = "hero") { HeroBanner(featured, onPlay = { actions.play(featured, it) }, onExplore = onOpenSearch) }
-        item(key = "tabs") { HomeTabs(onExplore = onOpenSearch, onRadio = onOpenRadio) }
 
         if (recent.isEmpty() && favorites.isEmpty()) {
             item {
@@ -164,30 +159,40 @@ fun HomeScreen(
             item { SmartListCards(onOpenSmart) }
         }
 
+        item { SectionTitle("Araçlar") }
+        item {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { AssistChip(onClick = tools.onLyricsSearch, label = { Text("🎤  Sözden şarkı bul") }) }
+                item { AssistChip(onClick = { durationDialog = true }, label = { Text("⏱  Süreye göre liste") }) }
+                item { AssistChip(onClick = { artistDialog = true }, label = { Text("📻  Çoklu sanatçı radyosu") }) }
+            }
+        }
 
+        if (s.on(Toggle.SHOW_MOODS)) {
+            item { SectionTitle("Ruh haline göre") }
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(Mood.entries.toList()) { m ->
+                        AssistChip(onClick = { onMood(m) }, label = { Text("${m.emoji}  ${m.label}") })
+                    }
+                }
+            }
+        }
 
         if (s.on(Toggle.SHOW_QUICK) && quick.isNotEmpty()) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionTitle("Senin İçin Önerilenler", Modifier.weight(1f))
+                    SectionTitle("Hızlı seçimler", Modifier.weight(1f))
                     IconButton(onClick = { vm.refreshQuickPicks(force = true) }, modifier = Modifier.padding(top = 12.dp, end = 4.dp)) {
                         Icon(Icons.Default.Refresh, "Yenile")
                     }
                 }
             }
-            item(key = "quickRow") {
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    itemsIndexed(quick, key = { _, s -> "q" + s.id }) { i, song ->
-                        SongCard(song, onClick = { actions.play(quick, i) })
-                    }
-                }
+            itemsIndexed(quick, key = { _, s -> "q" + s.id }) { i, song ->
+                SongRow(song, song.id == currentId, actions, onClick = { actions.play(quick, i) })
             }
         }
 
-        if (s.on(Toggle.SHOW_MOODS)) {
-            item { SectionTitle("Popüler Çalma Listeleri") }
-            item { MoodCards(onMood) }
-        }
         if (s.on(Toggle.SHOW_TRENDING)) horizontalSection("Türkiye'de trend", trending, actions)
         horizontalSection("Son çalınanlar", recent, actions)
         horizontalSection("Favoriler", favorites, actions)
@@ -198,18 +203,8 @@ fun HomeScreen(
                 SongRow(song, song.id == currentId, actions, onClick = { actions.play(mostPlayed, i) })
             }
         }
-        item { SectionTitle("Araçlar") }
-        item {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { AssistChip(onClick = tools.onLyricsSearch, label = { Text("🎤  Sözden şarkı bul") }) }
-                item { AssistChip(onClick = { durationDialog = true }, label = { Text("⏱  Süreye göre liste") }) }
-                item { AssistChip(onClick = { artistDialog = true }, label = { Text("📻  Çoklu sanatçı radyosu") }) }
-            }
-        }
-
     }
 
-    // (Araçlar en altta)
     if (durationDialog) DurationDialog(onDismiss = { durationDialog = false }, onCreate = { durationDialog = false; tools.onDuration(it) })
     if (artistDialog) MultiArtistDialog(tools.loadArtists, onDismiss = { artistDialog = false },
         onStart = { artistDialog = false; tools.onMultiArtist(it) })

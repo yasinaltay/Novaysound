@@ -156,6 +156,9 @@ class PlayerConnection @Inject constructor(
     }
 
     fun pause() = withController { it.pause() }
+
+    /** Mini oynatıcıdaki ✕: müziği durdurur, sırayı boşaltır (mini oynatıcı kaybolur). */
+    fun close() = withController { it.pause(); it.stop(); it.clearMediaItems() }
     fun resume() = withController { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() }
     fun next() = withController { it.seekToNext() }
     fun previous() = withController { it.seekToPrevious() }

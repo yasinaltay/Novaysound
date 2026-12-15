@@ -46,7 +46,7 @@ import com.novay.sound.ui.MainViewModel
 import com.novay.sound.ui.UpdateUi
 import com.novay.sound.ui.settings.SettingsViewModel
 
-private val Pink = Color(0xFF2F6BFF)
+private val Pink = Color(0xFFFF3D77)
 
 /** TV'de kumandayla kullanılan ayarlar. */
 @Composable

@@ -141,7 +141,7 @@ open class BaseNovayWidget(private val style: WidgetStyle) : GlanceAppWidget() {
                 }
             }
             Row(GlanceModifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("♥  Favorileri karıştır", style = TextStyle(color = ColorProvider(Color(0xFF6FA8FF)), fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                Text("♥  Favorileri karıştır", style = TextStyle(color = ColorProvider(Color(0xFFFF6A8A)), fontSize = 13.sp, fontWeight = FontWeight.Bold),
                     modifier = GlanceModifier.padding(6.dp).clickable(actionRunCallback<ShuffleFavoritesAction>()))
             }
         }
