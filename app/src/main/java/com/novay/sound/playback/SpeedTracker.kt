@@ -55,6 +55,7 @@ class SpeedTracker(
     private var lastQueryAt = 0L
     private var inFlight = false
     private var loggedLimitError = false
+    private var failures = 0
     val running get() = lm != null
 
     private val listener = LocationListener { onLocation(it) }
@@ -73,7 +74,6 @@ class SpeedTracker(
         runCatching { m.requestLocationUpdates(provider, 1_000L, 0f, listener, Looper.getMainLooper()) }
             .onFailure { CrashLogger.log("Hız: konum başlatılamadı", it); return }
         lm = m
-        CrashLogger.log("Hız göstergesi başladı (konum=$provider, hassas=$fine)", Exception("bilgi"))
         ticker = scope.launch {
             while (isActive) {
                 delay(1_000)
@@ -117,7 +117,9 @@ class SpeedTracker(
         lastQueryAt = now
         scope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { SpeedLimits.fetch(loc.latitude, loc.longitude) } }
-            r.exceptionOrNull()?.let { if (!loggedLimitError) { loggedLimitError = true; CrashLogger.log("Hız sınırı alınamadı (OpenStreetMap)", it) } }
+            // Tüm sunucular art arda 5 kez başarısız olursa bir kez kaydet (kısa kesintiler kayda yazılmaz)
+            if (r.isFailure) failures++ else failures = 0
+            if (failures >= 5 && !loggedLimitError) { loggedLimitError = true; CrashLogger.log("Hız sınırı uzun süredir alınamıyor (OpenStreetMap)", r.exceptionOrNull()!!) }
             val l = r.getOrNull()
             inFlight = false
             if (l != null) { limit = l; limitFoundAt = SystemClock.elapsedRealtime(); publish() }

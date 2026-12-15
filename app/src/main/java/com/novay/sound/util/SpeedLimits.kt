@@ -57,11 +57,33 @@ object SpeedLimits {
         val q = ("[out:json][timeout:8];way(around:20,%.6f,%.6f)[highway~\"^(motorway|trunk|primary|secondary|tertiary|" +
             "unclassified|residential|living_street|service|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$\"];out tags;")
             .format(Locale.ROOT, lat, lon)
-        val conn = URL("https://overpass-api.de/api/interpreter").openConnection() as HttpURLConnection
+        // Ücretsiz sunucular yoğunlukta 502 / zaman aşımı veriyor: son çalışandan başlayıp sırayla dene
+        var last: Exception? = null
+        for (n in MIRRORS.indices) {
+            val i = (preferred + n) % MIRRORS.size
+            try {
+                return query(MIRRORS[i], q).also { preferred = i }
+            } catch (e: Exception) {
+                last = e
+            }
+        }
+        throw last ?: java.io.IOException("Overpass yok")
+    }
+
+    private val MIRRORS = listOf(
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+    )
+    @Volatile private var preferred = 0
+
+    private fun query(endpoint: String, q: String): Int? {
+        val conn = URL(endpoint).openConnection() as HttpURLConnection
         try {
             conn.requestMethod = "POST"
-            conn.connectTimeout = 8_000
-            conn.readTimeout = 10_000
+            conn.connectTimeout = 5_000
+            conn.readTimeout = 7_000
             conn.doOutput = true
             conn.setRequestProperty("User-Agent", "NovaySound (Android Auto speedometer)")
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")

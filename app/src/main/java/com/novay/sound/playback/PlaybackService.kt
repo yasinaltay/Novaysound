@@ -332,8 +332,6 @@ class PlaybackService : MediaLibraryService() {
         val keepSetting = flags.on(Toggle.KEEP_PLAYING)
         val keep = keepSetting && player.playWhenReady && player.mediaItemCount > 0 &&
             player.playbackState != Player.STATE_ENDED
-        CrashLogger.log("Uygulama kapatıldı ($from): çalmaya devam ayarı=${if (keepSetting) "AÇIK" else "kapalı"}",
-            Exception(if (keep) "müzik devam ediyor" else "müzik durduruldu"))
         if (keep || closing) return
         closePlayback()
     }
