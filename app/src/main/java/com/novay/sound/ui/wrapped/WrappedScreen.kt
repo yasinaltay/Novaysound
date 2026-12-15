@@ -71,10 +71,10 @@ class WrappedViewModel @Inject constructor(library: LibraryRepository) : ViewMod
 }
 
 private val pageColors = listOf(
-    listOf(Color(0xFFFFB000), Color(0xFFFF3D77)),
-    listOf(Color(0xFFFF3D77), Color(0xFF8E2DE2)),
-    listOf(Color(0xFF8E2DE2), Color(0xFF2D1B69)),
-    listOf(Color(0xFF1A1A2E), Color(0xFFFF3D77))
+    listOf(Color(0xFF3FA9FF), Color(0xFF2F6BFF)),
+    listOf(Color(0xFF2F6BFF), Color(0xFF7A3CF0)),
+    listOf(Color(0xFF7A3CF0), Color(0xFF2D1B69)),
+    listOf(Color(0xFF1A1A2E), Color(0xFF2F6BFF))
 )
 
 /** Yıllık özet: hikâye tarzı 4 sayfa, her sayfa görsel olarak paylaşılabilir. */

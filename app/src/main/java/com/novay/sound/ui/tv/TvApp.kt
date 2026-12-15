@@ -116,7 +116,7 @@ private enum class TvTab(val label: String, val icon: ImageVector) {
     SETTINGS("Ayarlar", Icons.Default.Settings)
 }
 
-private val Brand = Brush.linearGradient(listOf(Color(0xFFFFB000), Color(0xFFFF3D77), Color(0xFF8E2DE2)))
+private val Brand = Brush.linearGradient(listOf(Color(0xFF3FA9FF), Color(0xFF2F6BFF), Color(0xFF7A3CF0)))
 
 @Composable
 fun TvApp(vm: MainViewModel) {
@@ -174,7 +174,7 @@ fun TvApp(vm: MainViewModel) {
                     TvFocusable(onClick = { if (state.song != null && state.isPlaying) showExit = true else exitApp() },
                         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { focused ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.PowerSettingsNew, null, tint = if (focused) Color(0xFFFF6A8A) else Color.White.copy(alpha = 0.6f))
+                            Icon(Icons.Default.PowerSettingsNew, null, tint = if (focused) Color(0xFF6FA8FF) else Color.White.copy(alpha = 0.6f))
                             Spacer(Modifier.width(14.dp))
                             Text("Çıkış", color = if (focused) Color.White else Color.White.copy(alpha = 0.7f), fontSize = 18.sp)
                         }
@@ -466,7 +466,7 @@ private fun TvChip(label: String, selected: Boolean, onClick: () -> Unit) {
             color = if (focused) Color.Black else Color.White,
             fontSize = 17.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             modifier = Modifier
-                .background(when { focused -> Color.White; selected -> Color(0xFFFF3D77); else -> Color.White.copy(alpha = 0.12f) })
+                .background(when { focused -> Color.White; selected -> Color(0xFF2F6BFF); else -> Color.White.copy(alpha = 0.12f) })
                 .padding(horizontal = 20.dp, vertical = 11.dp)
         )
     }
@@ -527,7 +527,7 @@ private fun TvNowPlaying(vm: MainViewModel, state: PlayerState, rvm: RadioViewMo
                     LinearProgressIndicator(
                         progress = { (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) },
                         modifier = Modifier.width(cover + 60.dp).height(5.dp).clip(RoundedCornerShape(3.dp)),
-                        color = Color(0xFFFF3D77), trackColor = Color.White.copy(alpha = 0.2f)
+                        color = Color(0xFF2F6BFF), trackColor = Color.White.copy(alpha = 0.2f)
                     )
                     Spacer(Modifier.height(6.dp))
                     Row(Modifier.width(cover + 60.dp)) {
@@ -536,7 +536,7 @@ private fun TvNowPlaying(vm: MainViewModel, state: PlayerState, rvm: RadioViewMo
                         Text(fmt(state.durationMs), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
                     }
                 } else if (song.isRadio) {
-                    Text("● CANLI", color = Color(0xFFFF3D77), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("● CANLI", color = Color(0xFF2F6BFF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(10.dp))
                 // 1. sıra: önceki / çal / sonraki (sol kolon dar olsa da sığsın diye iki sıra)
@@ -604,11 +604,11 @@ private fun RoundBtn(
     TvFocusable(onClick = onClick, modifier = modifier, shape = CircleShape, focusScale = 1.12f) { focused ->
         Box(
             Modifier.size(if (big) 64.dp else if (small) 44.dp else 52.dp)
-                .background(when { focused -> Color.White; big -> Color(0xFFFF3D77); else -> Color.White.copy(alpha = 0.12f) }),
+                .background(when { focused -> Color.White; big -> Color(0xFF2F6BFF); else -> Color.White.copy(alpha = 0.12f) }),
             contentAlignment = Alignment.Center
         ) {
             Icon(icon, desc, Modifier.size(if (big) 36.dp else if (small) 22.dp else 28.dp),
-                tint = when { focused -> Color.Black; active -> Color(0xFFFF6A8A); else -> Color.White })
+                tint = when { focused -> Color.Black; active -> Color(0xFF6FA8FF); else -> Color.White })
         }
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -249,23 +250,30 @@ fun SongCard(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier) {
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Box {
-            Artwork(song.thumbnailUrl, Modifier.fillMaxWidth().aspectRatio(1f), corner = 10.dp, large = true)
+        // Resimli kart: başlık ve sanatçı kapağın üstünde, altta koyu geçiş (yeni tema)
+        Box(Modifier.fillMaxWidth().aspectRatio(0.92f).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))) {
+            Artwork(song.thumbnailUrl, Modifier.fillMaxSize(), corner = 0.dp, large = true)
             Box(
-                Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp)
+                Modifier.fillMaxSize().background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0.45f to androidx.compose.ui.graphics.Color.Transparent,
+                        1f to androidx.compose.ui.graphics.Color(0xE6050814)
+                    )
+                )
+            )
+            if (current) Box(
+                Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp)
                     .clip(androidx.compose.foundation.shape.CircleShape)
                     .background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center
-            ) {
-                if (current) EqualizerBars(Modifier.size(16.dp), color = MaterialTheme.colorScheme.onPrimary, animate = now.playing)
-                else Icon(Icons.Default.PlayArrow, "Çal", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(22.dp))
+            ) { EqualizerBars(Modifier.size(14.dp), color = MaterialTheme.colorScheme.onPrimary, animate = now.playing) }
+            Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                Text(song.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
+                    color = androidx.compose.ui.graphics.Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(song.artist, style = MaterialTheme.typography.bodySmall,
+                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Text(song.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            song.artist, style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis
-        )
     }
 }
 

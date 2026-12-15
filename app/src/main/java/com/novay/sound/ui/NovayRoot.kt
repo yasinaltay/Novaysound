@@ -139,6 +139,7 @@ fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
                             onOpenSmart = { nav.navigate("smart/${it.name}") },
                             onOpenCar = { nav.navigate("car") },
                             onMood = vm::playMood,
+                            onOpenRadio = { nav.navigateTab("radio") },
                             tools = HomeTools(
                                 onLyricsSearch = vm::openLyricsSearch,
                                 onDuration = vm::makeDurationPlaylist,
@@ -250,7 +251,7 @@ fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
 private fun BottomBar(nav: NavHostController) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
         TABS.forEach { tab ->
             val owner = when {
                 route == null -> "home"
@@ -264,7 +265,13 @@ private fun BottomBar(nav: NavHostController) {
                 selected = selected,
                 onClick = { nav.navigateTab(tab.route) },
                 icon = { Icon(tab.icon, null) },
-                label = { Text(tab.label, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                label = { Text(tab.label, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                // Seçili sekme mavi (yeni tema)
+                colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                )
             )
         }
     }
