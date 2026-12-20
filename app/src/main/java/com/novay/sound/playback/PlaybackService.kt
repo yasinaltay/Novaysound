@@ -207,6 +207,12 @@ class PlaybackService : MediaLibraryService() {
         // Arabadayken çalıyor ekranında hız (ayarlardan açılır)
         speedTracker = SpeedTracker(this, scope) { info -> speedOverlay.setInfo(info) }
         scope.launch { settings.settings.collect { speedOverlay.style = it.autoSpeedStyle } }
+        // Araba bağlanınca / ayar değişince sözleri başlat ya da kaldır
+        scope.launch {
+            kotlinx.coroutines.flow.combine(effects.carMode, settings.settings) { car, st -> car && st.on(Toggle.AUTO_LYRICS) }
+                .distinctUntilChanged()
+                .collect { startCarLyrics() }
+        }
         scope.launch {
             kotlinx.coroutines.flow.combine(effects.carMode, settings.settings) { car, s -> car && s.on(Toggle.AUTO_SPEED) }
                 .distinctUntilChanged()
@@ -553,8 +559,35 @@ class PlaybackService : MediaLibraryService() {
 
     // ======================= Kilit ekranı sözleri (deneysel) =======================
 
+    // ======================= Android Auto şarkı sözü =======================
+    private var carLyricJob: kotlinx.coroutines.Job? = null
+
+    /** Arabadayken ve ayar açıkken çalan şarkının senkron sözünü çalıyor ekranına yazar. */
+    private fun startCarLyrics() {
+        carLyricJob?.cancel()
+        speedOverlay.setLyric(null)
+        val song = player.currentMediaItem?.toSongOrNull() ?: return
+        if (song.isRadio || !effects.carMode.value || !flags.on(Toggle.AUTO_LYRICS)) return
+        carLyricJob = scope.launch {
+            val lyrics = runCatching { lyricsRepo.get(song) }.getOrNull()?.takeIf { it.isSynced } ?: return@launch
+            var last = -2
+            while (isActive && player.currentMediaItem?.videoId == song.id && effects.carMode.value && flags.on(Toggle.AUTO_LYRICS)) {
+                val idx = lyrics.synced.indexOfLast { it.timeMs <= player.currentPosition + 300 }
+                if (idx != last) {
+                    last = idx
+                    // Şarkı başlamadan (ilk satırdan önce) söz gösterme
+                    speedOverlay.setLyric(if (idx < 0) null else lyrics.synced[idx].text.ifBlank { "♪" }.removePrefix("♪ ").trim().ifEmpty { "…" })
+                }
+                delay(300)
+            }
+            speedOverlay.setLyric(null)
+        }
+    }
+
     private fun startLockLyrics(song: Song) {
         lyricJob?.cancel()
+        // Arabada söz Auto ekranında ayrıca gösteriliyor; ikisi üst üste binmesin
+        if (effects.carMode.value && flags.on(Toggle.AUTO_LYRICS)) return
         if (!flags.on(Toggle.LOCK_LYRICS)) return
         lyricJob = scope.launch {
             val lyrics = runCatching { lyricsRepo.get(song) }.getOrNull()?.takeIf { it.isSynced } ?: return@launch
@@ -765,6 +798,7 @@ class PlaybackService : MediaLibraryService() {
                 loadSegments(s.id)
                 startLockLyrics(s)
             }
+            startCarLyrics() // radyoda eski sözü de temizler
             maybeExtendRadio()
             widget.update(song, player.isPlaying, upcoming())
             saveQueue()

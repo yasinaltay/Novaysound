@@ -29,6 +29,8 @@ class SpeedOverlayPlayer(player: Player) : ForwardingPlayer(player) {
 
     private val listeners = CopyOnWriteArraySet<Player.Listener>()
     private var info: SpeedInfo? = null
+    /** Arabada çalıyor ekranında gösterilen o anki şarkı sözü satırı. */
+    private var lyric: String? = null
     var style = STYLE_COVER
         set(value) { if (field != value) { field = value; notifyChanged() } }
 
@@ -40,7 +42,7 @@ class SpeedOverlayPlayer(player: Player) : ForwardingPlayer(player) {
         // Şarkı değişince ya da radyo başlığı gelince yeni bilgiler eki ezer: eki hemen yeniden gönder
         player.addListener(object : Player.Listener {
             override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
-                if (info != null) android.os.Handler(player.applicationLooper).post { notifyChanged() }
+                if (info != null || lyric != null) android.os.Handler(player.applicationLooper).post { notifyChanged() }
             }
         })
     }
@@ -57,18 +59,24 @@ class SpeedOverlayPlayer(player: Player) : ForwardingPlayer(player) {
 
     override fun getMediaMetadata(): MediaMetadata {
         val base = super.getMediaMetadata()
-        val i = info ?: return base
-        val extra = i.text()
-        fun join(v: CharSequence?) = v?.toString()?.takeIf { it.isNotBlank() }?.let { "$extra · $it" } ?: extra
+        val i = info
+        val l = lyric
+        if (i == null && l == null) return base
+        val speedText = i?.text()
+        val lyricText = l?.let { "♪ $it" }
         val b = base.buildUpon()
-        when (style) {
-            STYLE_TITLE -> {
-                val song = listOfNotNull(base.title?.toString(), base.artist?.toString()).filter { it.isNotBlank() }.joinToString(" · ")
-                b.setTitle(extra).setDisplayTitle(extra).setSubtitle(song).setArtist(song)
-            }
-            else -> b.setArtist(join(base.artist)).setSubtitle(join(base.subtitle ?: base.artist))
+        if (i != null && style == STYLE_TITLE) {
+            // Hız büyük başlıkta; alt satırda söz (varsa) ve şarkı
+            val song = listOfNotNull(base.title?.toString(), base.artist?.toString()).filter { it.isNotBlank() }.joinToString(" · ")
+            val sub = listOfNotNull(lyricText, song.takeIf { it.isNotBlank() }).joinToString(" · ")
+            b.setTitle(speedText).setDisplayTitle(speedText).setSubtitle(sub).setArtist(sub)
+        } else {
+            // Alt satır: [hız] · [♪ söz] · sanatçı  (söz öndeyse uzun satırda sanatçı kısalır)
+            val prefix = listOfNotNull(speedText.takeIf { style == STYLE_SUBTITLE || style == STYLE_COVER }, lyricText).joinToString(" · ")
+            fun join(v: CharSequence?) = v?.toString()?.takeIf { it.isNotBlank() }?.let { "$prefix · $it" } ?: prefix
+            b.setArtist(join(base.artist)).setSubtitle(join(base.subtitle ?: base.artist))
         }
-        if (style == STYLE_COVER) badgeUri(base.artworkUri, artInfo ?: i)?.let { b.setArtworkUri(it).setArtworkData(null, null) }
+        if (i != null && style == STYLE_COVER) badgeUri(base.artworkUri, artInfo ?: i)?.let { b.setArtworkUri(it).setArtworkData(null, null) }
         return b.build()
     }
 
@@ -82,6 +90,13 @@ class SpeedOverlayPlayer(player: Player) : ForwardingPlayer(player) {
             .appendQueryParameter("spd", if (i.hasFix) i.speed.toString() else "-1")
             .appendQueryParameter("lim", (i.limit ?: 0).toString())
             .build()
+    }
+
+    /** Şarkı sözü satırı (null: gösterme). */
+    fun setLyric(text: String?) {
+        if (text == lyric) return
+        lyric = text
+        notifyChanged()
     }
 
     /** null: ek yok. Aynı bilgi tekrar gelirse kimseye haber verilmez. */

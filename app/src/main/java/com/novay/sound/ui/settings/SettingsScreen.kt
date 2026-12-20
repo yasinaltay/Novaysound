@@ -223,6 +223,7 @@ fun SettingsScreen(
         SettingsCard("Android Auto") {
             listOf(Toggle.AUTO_PLAY_CAR, Toggle.CAR_SOUND)
                 .forEach { t -> SwitchRow(t.title, t.subtitle, s.on(t)) { vm.setToggle(t, it) } }
+            SwitchRow(Toggle.AUTO_LYRICS.title, Toggle.AUTO_LYRICS.subtitle, s.on(Toggle.AUTO_LYRICS)) { vm.setToggle(Toggle.AUTO_LYRICS, it) }
             SpeedToggleRow(s.on(Toggle.AUTO_SPEED)) { vm.setToggle(Toggle.AUTO_SPEED, it) }
             if (s.on(Toggle.AUTO_SPEED)) {
                 ChipRow("Hız nerede görünsün", listOf(2, 1, 0), s.autoSpeedStyle,
