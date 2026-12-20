@@ -221,7 +221,7 @@ fun SettingsScreen(
         }
 
         SettingsCard("Android Auto") {
-            listOf(Toggle.AUTO_PLAY_CAR, Toggle.CAR_SOUND)
+            listOf(Toggle.AUTO_PLAY_CAR, Toggle.CAR_SOUND, Toggle.AUTO_SEARCH_PLAY)
                 .forEach { t -> SwitchRow(t.title, t.subtitle, s.on(t)) { vm.setToggle(t, it) } }
             SwitchRow(Toggle.AUTO_LYRICS.title, Toggle.AUTO_LYRICS.subtitle, s.on(Toggle.AUTO_LYRICS)) { vm.setToggle(Toggle.AUTO_LYRICS, it) }
             if (s.on(Toggle.AUTO_LYRICS)) {

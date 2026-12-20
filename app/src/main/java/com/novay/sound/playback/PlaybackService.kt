@@ -1003,6 +1003,20 @@ class PlaybackService : MediaLibraryService() {
         ): ListenableFuture<LibraryResult<Void>> = scope.future {
             recents.addSearch(query)
             session.notifySearchResultChanged(browser, query, 20, params)
+            // Auto'da 🔍 ile söylenen komut: listeyi göstermenin yanında en iyi sonucu hemen çal
+            if (browser.packageName == AUTO_PACKAGE && flags.on(Toggle.AUTO_SEARCH_PLAY) && query.isNotBlank()) {
+                scope.launch {
+                    runCatching {
+                        val r = playFromSearch(query)
+                        if (r.mediaItems.isNotEmpty()) {
+                            offline.reset()
+                            player.setMediaItems(r.mediaItems, r.startIndex, r.startPositionMs)
+                            player.prepare()
+                            player.play()
+                        }
+                    }.onFailure { CrashLogger.log("Sesli arama çalınamadı: $query", it) }
+                }
+            }
             LibraryResult.ofVoid()
         }
 
@@ -1150,6 +1164,13 @@ class PlaybackService : MediaLibraryService() {
         if (VoiceCommand.isResume(q)) actionItems(LibraryTree.RESUME)?.let { return it }
 
         VoiceCommand.mood(q)?.let { mood -> tree.moodSongs(mood).takeIf { it.isNotEmpty() }?.let { return list(it) } }
+
+        // "Tarkan'ın şarkılarını çal": sanatçının şarkıları, karışık
+        VoiceCommand.artist(q)?.let { names ->
+            val found = searchSongs(names.first())
+            val own = found.filter { s -> names.any { s.artist.lowercase(tr).contains(it) || s.title.lowercase(tr).startsWith(it) } }
+            (own.ifEmpty { found }).takeIf { it.isNotEmpty() }?.let { return list(it.shuffled()) }
+        }
 
         library.getPlaylists().firstOrNull { q == it.playlist.name.lowercase(tr) || (it.playlist.name.length > 3 && q.contains(it.playlist.name.lowercase(tr))) }
             ?.let { p -> library.getPlaylistSongs(p.playlist.id).takeIf { it.isNotEmpty() }?.let { return list(it) } }

@@ -37,6 +37,19 @@ object VoiceCommand {
         return moodWords.entries.firstOrNull { (_, r) -> r.matches(stripped) }?.key
     }
 
+    private val artistSongs = Regex("(?U)^(.+?)(?:['’]\\w+)?\\s+(?:şarkı|parça)\\w*$")
+    private val genitive = Regex("(?U)(n?[ıiuü]n)$")
+
+    /**
+     * "tarkan'ın şarkılarını" / "müslüm gürses şarkıları" -> sanatçı adı adayları
+     * (kesme işaretsiz "tarkanın" için ek atılmış hali de denenir). Şarkı adı ise null.
+     */
+    fun artist(q: String): List<String>? {
+        val name = artistSongs.find(q)?.groupValues?.get(1)?.trim()?.takeIf { it.length >= 2 } ?: return null
+        val bare = name.replace(genitive, "").trim()
+        return listOf(name, bare).filter { it.length >= 2 }.distinct()
+    }
+
     fun isRadio(q: String) = radioWord.containsMatchIn(q)
     /** "trt fm radyosu" -> "trt fm" (istasyon araması için). */
     fun stationQuery(q: String) = q.replace(stationWord, " ").replace(spaces, " ").trim().ifEmpty { q }

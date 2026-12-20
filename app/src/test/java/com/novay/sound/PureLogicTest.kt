@@ -129,6 +129,12 @@ class ConcertParseTest {
 class VoiceCommandTest {
     private fun n(s: String) = com.novay.sound.playback.VoiceCommand.normalize(s)
     private val V = com.novay.sound.playback.VoiceCommand
+    @org.junit.Test fun sanatciSarkilari() {
+        org.junit.Assert.assertEquals(listOf("tarkan"), V.artist(n("Tarkan'ın şarkılarını çal")))
+        org.junit.Assert.assertEquals(listOf("müslüm gürses"), V.artist(n("Müslüm Gürses şarkıları")))
+        org.junit.Assert.assertEquals(listOf("tarkanın", "tarka"), V.artist(n("tarkanın şarkıları")))
+        org.junit.Assert.assertNull(V.artist(n("kuzu kuzu çal")))
+    }
     @org.junit.Test fun ruhHali() {
         org.junit.Assert.assertEquals(com.novay.sound.data.smart.Mood.TURKU, V.mood(n("türkü çal")))
         org.junit.Assert.assertEquals(com.novay.sound.data.smart.Mood.TURKU, V.mood(n("Türküler")))
