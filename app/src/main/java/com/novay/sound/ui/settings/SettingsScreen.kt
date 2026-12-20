@@ -22,6 +22,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BrightnessAuto
@@ -372,18 +375,17 @@ private fun CrashLogDialog(onDismiss: () -> Unit) {
                 Text(log.ifBlank { "Kayıtlı hata yok 🎉" }, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
             }
         },
-        confirmButton = {
-            Row {
-                if (log.isNotBlank()) {
-                    TextButton(onClick = {
-                        context.startActivity(Intent.createChooser(
-                            Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, log), "Hata kaydını paylaş"
-                        ))
-                    }) { Text("Paylaş") }
-                    TextButton(onClick = { clipboard.setText(AnnotatedString(log)) }) { Text("Kopyala") }
-                    TextButton(onClick = { CrashLogger.clear(); log = "" }) { Text("Temizle") }
-                }
-                TextButton(onClick = onDismiss) { Text("Kapat") }
+        // Dört yazılı düğme sığmıyordu: paylaş/kopyala/temizle simge, "Kapat" ayrı
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Kapat") } },
+        dismissButton = {
+            if (log.isNotBlank()) Row {
+                IconButton(onClick = {
+                    context.startActivity(Intent.createChooser(
+                        Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, log), "Hata kaydını paylaş"
+                    ))
+                }) { Icon(Icons.Default.Share, "Paylaş") }
+                IconButton(onClick = { clipboard.setText(AnnotatedString(log)) }) { Icon(Icons.Default.ContentCopy, "Kopyala") }
+                IconButton(onClick = { CrashLogger.clear(); log = "" }) { Icon(Icons.Default.DeleteOutline, "Temizle") }
             }
         }
     )

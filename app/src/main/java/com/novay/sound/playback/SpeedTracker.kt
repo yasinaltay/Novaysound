@@ -119,7 +119,7 @@ class SpeedTracker(
             val r = withContext(Dispatchers.IO) { runCatching { SpeedLimits.fetch(loc.latitude, loc.longitude) } }
             // Tüm sunucular art arda 5 kez başarısız olursa bir kez kaydet (kısa kesintiler kayda yazılmaz)
             if (r.isFailure) failures++ else failures = 0
-            if (failures >= 5 && !loggedLimitError) { loggedLimitError = true; CrashLogger.log("Hız sınırı uzun süredir alınamıyor (OpenStreetMap)", r.exceptionOrNull()!!) }
+            // Sunucular yoğunken alınamaması normal: kayda yazılmaz, sınır bir sonraki denemede gelir
             val l = r.getOrNull()
             inFlight = false
             if (l != null) { limit = l; limitFoundAt = SystemClock.elapsedRealtime(); publish() }

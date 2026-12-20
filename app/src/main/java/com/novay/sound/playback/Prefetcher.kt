@@ -72,7 +72,6 @@ class Prefetcher @Inject constructor(
                 attempt == 0 && (code == 403 || code == 410) -> youtube.invalidate(s.id)
                 attempt == 0 && network -> kotlinx.coroutines.delay(15_000)
                 else -> {
-                    if (!network) CrashLogger.log("Önden indirme başarısız (${s.title})", err)
                     return
                 }
             }

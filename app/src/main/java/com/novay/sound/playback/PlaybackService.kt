@@ -287,9 +287,11 @@ class PlaybackService : MediaLibraryService() {
             .setContentText(text)
             .setOngoing(true)
             .build()
-        androidx.core.app.ServiceCompat.startForeground(
-            this, ALARM_NOTIFICATION, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-        )
+        runCatching {
+            androidx.core.app.ServiceCompat.startForeground(
+                this, ALARM_NOTIFICATION, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            )
+        }.onFailure { CrashLogger.log("Ön plana geçilemedi (otomatik çalma)", it) }
         alarmPending = true // çalma başlayınca bu bildirim kaldırılır
     }
 
@@ -318,7 +320,10 @@ class PlaybackService : MediaLibraryService() {
      * (Servis ön planda kaldıkça Android kartı kaydırmaya izin vermez.)
      */
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
-        val active = !closing && session.player.mediaItemCount > 0 && session.player.playbackState != Player.STATE_IDLE
+        // Sadece çalarken ön planda kal. Duraklatılmışken arka plandan ön plana zorlamak
+        // Android'in "startForeground zamanında çağrılmadı" çökmesine yol açıyordu.
+        val active = !closing && session.player.playWhenReady && session.player.mediaItemCount > 0 &&
+            session.player.playbackState != Player.STATE_IDLE
         super.onUpdateNotification(session, startInForegroundRequired || active)
     }
 
