@@ -224,6 +224,10 @@ fun SettingsScreen(
             listOf(Toggle.AUTO_PLAY_CAR, Toggle.CAR_SOUND)
                 .forEach { t -> SwitchRow(t.title, t.subtitle, s.on(t)) { vm.setToggle(t, it) } }
             SwitchRow(Toggle.AUTO_LYRICS.title, Toggle.AUTO_LYRICS.subtitle, s.on(Toggle.AUTO_LYRICS)) { vm.setToggle(Toggle.AUTO_LYRICS, it) }
+            if (s.on(Toggle.AUTO_LYRICS)) {
+                ChipRow("Söz nerede görünsün", listOf(1, 0), s.autoLyricsStyle,
+                    { if (it == 1) "Başlık satırında (büyük)" else "Alt satırda" }) { vm.setInt("auto_lyrics_style", it) }
+            }
             SpeedToggleRow(s.on(Toggle.AUTO_SPEED)) { vm.setToggle(Toggle.AUTO_SPEED, it) }
             if (s.on(Toggle.AUTO_SPEED)) {
                 ChipRow("Hız nerede görünsün", listOf(2, 1, 0), s.autoSpeedStyle,

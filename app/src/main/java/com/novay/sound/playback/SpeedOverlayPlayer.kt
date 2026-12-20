@@ -33,6 +33,9 @@ class SpeedOverlayPlayer(player: Player) : ForwardingPlayer(player) {
     private var lyric: String? = null
     var style = STYLE_COVER
         set(value) { if (field != value) { field = value; notifyChanged() } }
+    /** true: söz büyük başlık satırında (şarkı adı alt satıra iner). */
+    var lyricsInTitle = true
+        set(value) { if (field != value) { field = value; notifyChanged() } }
 
     // Kapaktaki değer: Auto resmi her değişimde yeniden yüklediği için seyrek güncellenir
     private var artInfo: SpeedInfo? = null
@@ -65,7 +68,12 @@ class SpeedOverlayPlayer(player: Player) : ForwardingPlayer(player) {
         val speedText = i?.text()
         val lyricText = l?.let { "♪ $it" }
         val b = base.buildUpon()
-        if (i != null && style == STYLE_TITLE) {
+        if (lyricText != null && lyricsInTitle) {
+            // Söz büyük başlıkta; alt satırda [hız] · şarkı · sanatçı (hız kapakta da gösterilir)
+            val song = listOfNotNull(base.title?.toString(), base.artist?.toString()).filter { it.isNotBlank() }.joinToString(" · ")
+            val sub = listOfNotNull(speedText.takeIf { i != null && style != STYLE_COVER }, song.takeIf { it.isNotBlank() }).joinToString(" · ")
+            b.setTitle(lyricText).setDisplayTitle(lyricText).setSubtitle(sub).setArtist(sub)
+        } else if (i != null && style == STYLE_TITLE) {
             // Hız büyük başlıkta; alt satırda söz (varsa) ve şarkı
             val song = listOfNotNull(base.title?.toString(), base.artist?.toString()).filter { it.isNotBlank() }.joinToString(" · ")
             val sub = listOfNotNull(lyricText, song.takeIf { it.isNotBlank() }).joinToString(" · ")

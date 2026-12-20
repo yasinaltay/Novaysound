@@ -206,7 +206,7 @@ class PlaybackService : MediaLibraryService() {
         speedOverlay = SpeedOverlayPlayer(player)
         // Arabadayken çalıyor ekranında hız (ayarlardan açılır)
         speedTracker = SpeedTracker(this, scope) { info -> speedOverlay.setInfo(info) }
-        scope.launch { settings.settings.collect { speedOverlay.style = it.autoSpeedStyle } }
+        scope.launch { settings.settings.collect { speedOverlay.style = it.autoSpeedStyle; speedOverlay.lyricsInTitle = it.autoLyricsStyle == 1 } }
         // Araba bağlanınca / ayar değişince sözleri başlat ya da kaldır
         scope.launch {
             kotlinx.coroutines.flow.combine(effects.carMode, settings.settings) { car, st -> car && st.on(Toggle.AUTO_LYRICS) }
