@@ -5,22 +5,27 @@ import java.util.Locale
 
 /**
  * Sesli komut ayrıştırma (Android Auto / Google Asistan). Saf mantık: test edilebilir.
- * (?U): Türkçe harfler (ş, ı, ğ, ü, ö, ç) kelime karakteri sayılsın.
+ * Not: Android'in regex motoru (ICU) "(?U)" bayrağını desteklemiyor (çöküyor). Kelime sınırı ve
+ * harf sınıfı bu yüzden \p{L} ile elle yazılıyor; Türkçe harfler (ş, ı, ğ, ü, ö, ç) hem telefonda
+ * hem JVM testlerinde aynı çalışır.
  */
 object VoiceCommand {
     private val tr = Locale.forLanguageTag("tr")
-    private val filler = Regex("(?U)\\b(çal|oynat|aç|dinle|başlat|novay|sound|novaysound|da|de|'da|'de|lütfen)\\b")
+    private const val W = "[\\p{L}\\p{N}_]"          // kelime harfi
+    private const val B0 = "(?<![\\p{L}\\p{N}_])"      // kelime başı
+    private const val B1 = "(?![\\p{L}\\p{N}_])"       // kelime sonu
+    private val filler = Regex("$B0(?:çal|oynat|aç|dinle|başlat|novay|sound|novaysound|da|de|lütfen)$B1|['’](?:da|de|ta|te)$B1")
     private val spaces = Regex("\\s+")
-    private val radioWord = Regex("(?U)\\b(radyo|radyosu|radio|fm)\\b")
-    private val stationWord = Regex("(?U)\\b(radyosu|radyo)\\b")
-    private val genericWords = Regex("(?U)\\b(şarkı\\w*|müzi\\w*|liste\\w*|karışık|türkçe)\\b")
+    private val radioWord = Regex("$B0(?:radyo|radyosu|radio|fm)$B1")
+    private val stationWord = Regex("$B0(?:radyosu|radyo)$B1")
+    private val genericWords = Regex("$B0(?:şarkı$W*|müzi$W*|liste$W*|karışık|türkçe)$B1")
 
     private val moodWords = mapOf(
         Mood.TURKU to "türkü|halk|bağlama", Mood.KARADENIZ to "karadeniz|horon|kemençe",
         Mood.SPORT to "spor|antrenman|koşu", Mood.FOCUS to "odak|çalışma|ders|lofi",
         Mood.ROAD to "yol|yolculuk|araba", Mood.CALM to "sakin|rahat", Mood.PARTY to "parti|eğlence|hareketli",
         Mood.ROMANTIC to "romantik|aşk", Mood.SAD to "hüzün|hüzünlü|duygusal|acıklı", Mood.RAP to "rap|hip hop"
-    ).mapValues { (_, w) -> Regex("(?U)^($w)\\w*$") }
+    ).mapValues { (_, w) -> Regex("^($w)$W*$") }
 
     fun normalize(query: String): String =
         query.lowercase(tr).replace(filler, " ").replace(spaces, " ").trim()
@@ -37,8 +42,8 @@ object VoiceCommand {
         return moodWords.entries.firstOrNull { (_, r) -> r.matches(stripped) }?.key
     }
 
-    private val artistSongs = Regex("(?U)^(.+?)(?:['’]\\w+)?\\s+(?:şarkı|parça)\\w*$")
-    private val genitive = Regex("(?U)(n?[ıiuü]n)$")
+    private val artistSongs = Regex("^(.+?)(?:['’]$W+)?\\s+(?:şarkı|parça)$W*$")
+    private val genitive = Regex("(n?[ıiuü]n)$")
 
     /**
      * "tarkan'ın şarkılarını" / "müslüm gürses şarkıları" -> sanatçı adı adayları

@@ -563,7 +563,9 @@ class PlaybackService : MediaLibraryService() {
     private var carLyricJob: kotlinx.coroutines.Job? = null
 
     /** Arabadayken ve ayar açıkken çalan şarkının senkron sözünü çalıyor ekranına yazar. */
-    private fun startCarLyrics() {
+    private var searchPlayJob: kotlinx.coroutines.Job? = null
+
+        private fun startCarLyrics() {
         carLyricJob?.cancel()
         speedOverlay.setLyric(null)
         val song = player.currentMediaItem?.toSongOrNull() ?: return
@@ -1005,7 +1007,10 @@ class PlaybackService : MediaLibraryService() {
             session.notifySearchResultChanged(browser, query, 20, params)
             // Auto'da 🔍 ile söylenen komut: listeyi göstermenin yanında en iyi sonucu hemen çal
             if (browser.packageName == AUTO_PACKAGE && flags.on(Toggle.AUTO_SEARCH_PLAY) && query.isNotBlank()) {
-                scope.launch {
+                // Klavyeyle yazarken her harfte arama gelir: yazma bitene kadar (1,5 sn) bekle, sadece sonuncusunu çal
+                searchPlayJob?.cancel()
+                searchPlayJob = scope.launch {
+                    delay(1_500)
                     runCatching {
                         val r = playFromSearch(query)
                         if (r.mediaItems.isNotEmpty()) {
@@ -1014,7 +1019,7 @@ class PlaybackService : MediaLibraryService() {
                             player.prepare()
                             player.play()
                         }
-                    }.onFailure { CrashLogger.log("Sesli arama çalınamadı: $query", it) }
+                    }.onFailure { if (it !is kotlinx.coroutines.CancellationException) CrashLogger.log("Sesli arama çalınamadı: $query", it) }
                 }
             }
             LibraryResult.ofVoid()
