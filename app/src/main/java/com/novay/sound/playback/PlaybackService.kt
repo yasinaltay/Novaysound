@@ -578,7 +578,9 @@ class PlaybackService : MediaLibraryService() {
                 if (idx != last) {
                     last = idx
                     // Şarkı başlamadan (ilk satırdan önce) söz gösterme
-                    speedOverlay.setLyric(if (idx < 0) null else lyrics.synced[idx].text.ifBlank { "♪" }.removePrefix("♪ ").trim().ifEmpty { "…" })
+                    // Sözsüz kısımda (boş satır, sadece ♪) başlıkta şarkı adı görünsün
+                    val text = if (idx < 0) null else lyrics.synced[idx].text.replace("♪", "").trim().takeIf { it.isNotEmpty() }
+                    speedOverlay.setLyric(text)
                 }
                 delay(300)
             }
