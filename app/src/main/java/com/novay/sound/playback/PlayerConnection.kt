@@ -157,6 +157,18 @@ class PlayerConnection @Inject constructor(
 
     fun pause() = withController { it.pause() }
 
+    /** Sesli asistan: cümleyi müzik servisine gönderir (Auto ile aynı komut motoru çözer ve çalar). */
+    fun playQuery(query: String) = withController {
+        it.setMediaItem(
+            androidx.media3.common.MediaItem.Builder()
+                .setMediaId("")
+                .setRequestMetadata(androidx.media3.common.MediaItem.RequestMetadata.Builder().setSearchQuery(query).build())
+                .build()
+        )
+        it.prepare()
+        it.play()
+    }
+
     /** Mini oynatıcıdaki ✕: müziği durdurur, sırayı boşaltır (mini oynatıcı kaybolur). */
     fun close() = withController { it.pause(); it.stop(); it.clearMediaItems() }
     fun resume() = withController { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() }

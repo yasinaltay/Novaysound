@@ -329,8 +329,10 @@ class MainViewModel @Inject constructor(
             if (favs.isNotEmpty()) player.play(favs) else msg("Kitaplık boş")
             return@launch
         }
-        val songs = runCatching { youtube.search(query).songs }.getOrElse { library.searchLocal(query) }
-        songs.firstOrNull()?.let(player::startRadio) ?: msg("\"$query\" bulunamadı")
+        // Komutu servisteki ortak motor çözer: "türkü çal", "Kral FM aç", "90'lardan hareketli türkçe pop" ...
+        player.playQuery(query)
+        val understood = com.novay.sound.playback.SmartQuery.parse(query)?.description()
+        msg(if (understood != null) "🎙 Anladım: $understood" else "🎙 \"$query\" çalınıyor")
     }
 
     fun msg(text: String) { _messages.tryEmit(text) }

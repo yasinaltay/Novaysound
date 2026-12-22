@@ -15,9 +15,11 @@ android {
         applicationId = "com.novay.sound"
         minSdk = 26
         targetSdk = 35
-        versionCode = 53
-        versionName = "0.18.7"
+        versionCode = 54
+        versionName = "0.19.0"
         vectorDrawables { useSupportLibrary = true }
+        // Sanal telefonda (emülatör) çalışan testler: app/src/androidTest
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Sadece 64-bit ARM (tüm güncel telefonlar): ML Kit'in diğer işlemci kütüphaneleri APK'yı ~70 MB yapıyordu
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }  // armeabi-v7a: Fire TV (32 bit)
     }
@@ -48,6 +50,8 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
+            // CI'daki sanal telefon x86_64: debug sürümü orada da kurulabilsin
+            ndk { abiFilters += "x86_64" }
         }
     }
 
@@ -135,6 +139,8 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 
     // Room
     implementation(libs.room.runtime)

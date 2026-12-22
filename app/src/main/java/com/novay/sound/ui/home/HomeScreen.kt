@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -118,6 +119,7 @@ fun HomeScreen(
     onOpenSmart: (SmartList) -> Unit,
     onOpenCar: () -> Unit,
     onMood: (Mood) -> Unit,
+    onVoice: (String) -> Unit = {},
     tools: HomeTools = HomeTools(),
     vm: HomeViewModel = hiltViewModel()
 ) {
@@ -139,6 +141,20 @@ fun HomeScreen(
                 Image(painterResource(R.drawable.logo_mark), null, Modifier.size(34.dp))
                 Spacer(Modifier.width(10.dp))
                 BrandTitle(Modifier.weight(1f))
+                // Sesli asistan: "90'lardan hareketli Türkçe pop çal", "Tarkan gibi şarkılar"...
+                val voiceLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+                ) { r -> r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(onVoice) }
+                IconButton(onClick = {
+                    runCatching {
+                        voiceLauncher.launch(
+                            android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
+                                .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Ne dinlemek istersin? Ör. \"90'lardan hareketli Türkçe pop\"")
+                        )
+                    }
+                }) { Icon(Icons.Default.Mic, "Sesli asistan") }
                 IconButton(onClick = onOpenCar) { Icon(Icons.Default.DirectionsCar, "Araç modu") }
                 CastButton()
                 IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Ayarlar") }

@@ -1170,6 +1170,18 @@ class PlaybackService : MediaLibraryService() {
 
         VoiceCommand.mood(q)?.let { mood -> tree.moodSongs(mood).takeIf { it.isNotEmpty() }?.let { return list(it) } }
 
+        // Sesli asistan: "bana 90'lardan hareketli türkçe pop çal", "tarkan gibi şarkılar"
+        SmartQuery.parse(query)?.let { req ->
+            val sim = req.similarTo
+            if (sim != null) {
+                val seed = searchSongs(sim).firstOrNull()
+                if (seed != null) return list(listOf(seed) + runCatching { youtube.radio(seed.id) }.getOrDefault(emptyList()))
+            } else {
+                val songs = searchSongs(req.searchQuery())
+                if (songs.isNotEmpty()) return list(songs.shuffled())
+            }
+        }
+
         // "Tarkan'ın şarkılarını çal": sanatçının şarkıları, karışık
         VoiceCommand.artist(q)?.let { names ->
             val found = searchSongs(names.first())

@@ -34,13 +34,37 @@ object CrashLogger {
         if (!::file.isInitialized) return
         val trace = StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString()
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
-        val entry = buildString {
-            append("===== $time | $tag\n")
-            append("Sürüm ${BuildConfig.VERSION_NAME} | Android ${Build.VERSION.RELEASE} | ${Build.MANUFACTURER} ${Build.MODEL}\n")
-            append(trace.lines().take(40).joinToString("\n"))
-            append("\n\n")
+        val device = "Sürüm ${BuildConfig.VERSION_NAME} | Android ${Build.VERSION.RELEASE} | ${Build.MANUFACTURER} ${Build.MODEL}"
+        val old = if (file.exists()) file.readText() else ""
+        file.writeText(compose(old, time, tag, device, trace.lines().take(40)).take(MAX_BYTES))
+    }
+
+    private val countSuffix = Regex(""" ×(\d+) \(ilk (.+?)\)$""")
+
+    /**
+     * Yeni kaydı en üste ekler. En üstteki kayıt aynı hataysa (aynı başlık, ":" öncesi, ve aynı ilk hata
+     * satırı) yeni kayıt eklemez; üstteki kaydın başlığını "×N (ilk ...)" diye günceller.
+     * Saf fonksiyon: JVM ve telefon testleri doğrudan çağırır.
+     */
+    fun compose(existing: String, time: String, tag: String, device: String, trace: List<String>): String {
+        val firstLine = trace.firstOrNull().orEmpty()
+        if (existing.startsWith("===== ")) {
+            val end = existing.indexOf("\n===== ", 1).let { if (it < 0) existing.length else it + 1 }
+            val top = existing.substring(0, end)
+            val lines = top.lines()
+            val header = lines[0]
+            val topTag = header.substringAfter(" | ", "")
+            val topFirstLine = lines.getOrNull(2).orEmpty()
+            val m = countSuffix.find(topTag)
+            val baseTag = if (m != null) topTag.removeSuffix(m.value) else topTag
+            if (baseTag.substringBefore(':') == tag.substringBefore(':') && topFirstLine == firstLine) {
+                val count = (m?.groupValues?.get(1)?.toIntOrNull() ?: 1) + 1
+                val firstTime = m?.groupValues?.get(2) ?: header.removePrefix("===== ").substringBefore(" | ")
+                val newHeader = "===== $time | $tag ×$count (ilk $firstTime)"
+                return newHeader + "\n" + device + "\n" + lines.drop(2).joinToString("\n") + existing.substring(end)
+            }
         }
-        val text = (entry + (if (file.exists()) file.readText() else "")).take(MAX_BYTES) // en yeni üstte
-        file.writeText(text)
+        val entry = "===== $time | $tag\n$device\n" + trace.joinToString("\n") + "\n\n"
+        return entry + existing
     }
 }

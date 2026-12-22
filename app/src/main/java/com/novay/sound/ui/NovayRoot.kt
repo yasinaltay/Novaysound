@@ -140,6 +140,7 @@ fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
                             onOpenSmart = { nav.navigate("smart/${it.name}") },
                             onOpenCar = { nav.navigate("car") },
                             onMood = vm::playMood,
+                            onVoice = vm::playFromSearch,
                             tools = HomeTools(
                                 onLyricsSearch = vm::openLyricsSearch,
                                 onDuration = vm::makeDurationPlaylist,
