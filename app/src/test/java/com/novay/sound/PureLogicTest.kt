@@ -141,6 +141,8 @@ class VoiceCommandTest {
         org.junit.Assert.assertEquals(com.novay.sound.data.smart.Mood.KARADENIZ, V.mood(n("Karadeniz şarkıları çal")))
         org.junit.Assert.assertNull(V.mood(n("aşk olsun")))
         org.junit.Assert.assertNull(V.mood(n("Tarkan")))
+        for (q in listOf("Raphael", "Partizan", "Halka", "Dersim"))
+            org.junit.Assert.assertNull(q, V.mood(n(q)))
     }
     @org.junit.Test fun digerleri() {
         org.junit.Assert.assertTrue(V.isFavorites(n("favorilerimi çal")))

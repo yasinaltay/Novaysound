@@ -13,6 +13,7 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.ContentMetadata
+import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.novay.sound.data.youtube.NewPipeDownloader
@@ -57,6 +58,25 @@ class AudioDataSourceFactory @Inject constructor(
         return spec.buildUpon().setUri(Uri.parse(source.url)).setKey(id).build()
     }
 
+    /**
+     * Yarım inmiş şarkı aynı kalitede tamamlanır. Aksi halde (sinyal değişince) yüksek ve düşük
+     * kaliteli parçalar aynı kayıtta karışıp sesi bozuyordu.
+     */
+    private fun resolveForCache(spec: DataSpec, id: String): DataSpec {
+        val saved = cache.getContentMetadata(id).get(META_LOW, -1L)
+        var partial = cache.getCachedSpans(id).isNotEmpty()
+        // Eski sürümden kalan, kalitesi bilinmeyen yarım kayıt: baştan indir
+        if (partial && saved < 0 && spec.position == 0L) { cache.removeResource(id); partial = false }
+        val low = if (partial) saved == 1L else quality.preferLow()
+        val resolved = resolve(spec, id, low)
+        // YouTube aynı kalite için başka bir dosya verdiyse eski parçalar kullanılamaz
+        val size = resolved.uri.getQueryParameter("clen")?.toLongOrNull()
+        val known = cache.contentLength(id)
+        if (partial && spec.position == 0L && size != null && known > 0 && size != known) cache.removeResource(id)
+        cache.applyContentMetadataMutations(id, ContentMetadataMutations().set(META_LOW, if (low) 1L else 0L))
+        return resolved
+    }
+
     /** İndirme yöneticisi için: sadece URL çözümü (önbelleğe DownloadManager yazar). */
     fun downloadUpstream(): DataSource.Factory =
         ResolvingDataSource.Factory(httpFactory) { spec -> resolve(spec, videoIdOf(spec)) }
@@ -74,7 +94,7 @@ class AudioDataSourceFactory @Inject constructor(
                 else -> cache.contentLength(id).let { if (it > 0) it - spec.position else -1L }
             }
             if (remaining > 0 && cache.isCached(id, spec.position, remaining)) spec.buildUpon().setKey(id).build()
-            else resolve(spec, id, quality.preferLow())
+            else resolveForCache(spec, id)
         }
         // Salt okunur: indirme önbelleği
         val offline = CacheDataSource.Factory()
@@ -92,6 +112,8 @@ class AudioDataSourceFactory @Inject constructor(
         }
     }
 }
+
+private const val META_LOW = "novay_low"
 
 /** open() anında şarkı indirilmişse çevrimdışı, değilse çevrimiçi kaynağı kullanır. */
 @OptIn(UnstableApi::class)

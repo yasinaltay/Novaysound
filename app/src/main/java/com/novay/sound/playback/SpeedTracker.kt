@@ -11,6 +11,10 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.novay.sound.util.CrashLogger
+import com.novay.sound.util.Road
+import com.novay.sound.util.RoadMatcher
+import com.novay.sound.util.RoadTile
+import com.novay.sound.util.RoadTileStore
 import com.novay.sound.util.SpeedLimits
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,10 +24,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Arabadayken GPS hızını ve OpenStreetMap hız sınırını takip eder,
- * Auto'nun çalıyor ekranı için "87 km/h · Sınır 100" yazısı üretir.
- */
 /** Ekranda gösterilecek hız bilgisi. limit: null bilinmiyor, SpeedLimits.NONE sınırsız. */
 data class SpeedInfo(
     val speed: Int = 0,
@@ -40,6 +40,10 @@ data class SpeedInfo(
     ).joinToString(" · ")
 }
 
+/**
+ * Arabadayken GPS hızını takip eder. Hız sınırı, telefona indirilen harita karesinden
+ * (yaklaşık 2 x 2 km) gidiş yönüne göre bulunur: sunucuya tam konum gönderilmez.
+ */
 class SpeedTracker(
     private val context: Context,
     private val scope: CoroutineScope,
@@ -51,11 +55,13 @@ class SpeedTracker(
     private var lastFixAt = 0L
     private var limit: Int? = null
     private var limitFoundAt = 0L
-    private var lastQuery: Location? = null
-    private var lastQueryAt = 0L
-    private var inFlight = false
-    private var loggedLimitError = false
-    private var failures = 0
+    private var roadId: Long? = null
+    private var loading: Job? = null
+    private val store = RoadTileStore(java.io.File(context.cacheDir, "roads"))
+    /** Son kullanılan kareler bellekte (en fazla 6). */
+    private val tiles = LinkedHashMap<RoadTile, List<Road>>()
+    /** İndirilemeyen kare: (deneme sayısı, bir sonraki deneme zamanı). */
+    private val failed = HashMap<RoadTile, Pair<Int, Long>>()
     val running get() = lm != null
 
     private val listener = LocationListener { onLocation(it) }
@@ -88,6 +94,9 @@ class SpeedTracker(
         lm = null
         ticker?.cancel()
         ticker = null
+        loading?.cancel()
+        limit = null
+        roadId = null
         onInfo(null)
     }
 
@@ -95,34 +104,54 @@ class SpeedTracker(
         lastFixAt = SystemClock.elapsedRealtime()
         val kmh = if (loc.hasSpeed()) loc.speed * 3.6f else 0f
         speed = if (kmh < 3f) 0 else Math.round(kmh)
-        queryLimit(loc)
+        updateLimit(loc, kmh)
         publish()
     }
 
     private fun publish() {
         val now = SystemClock.elapsedRealtime()
-        if (limit != null && now - limitFoundAt > 90_000) limit = null
         onInfo(SpeedInfo(speed = speed, limit = limit, hasFix = now - lastFixAt <= 5_000))
     }
 
-    /** En fazla 8 sn'de bir; 150 m gitmediyse 20 sn'de bir. */
-    private fun queryLimit(loc: Location) {
-        if (inFlight) return
+    private fun updateLimit(loc: Location, kmh: Float) {
+        val here = RoadTile.of(loc.latitude, loc.longitude)
+        val moving = kmh >= 10f
+        val bearing = if (moving && loc.hasBearing()) loc.bearing else null
+        // Kareden çıkmadan sıradakini hazırla: 40 sn (en az 500 m) ilerisi
+        val ahead = bearing?.let {
+            val d = maxOf(500.0, loc.speed * 40.0) / 111_320.0
+            val r = Math.toRadians(it.toDouble())
+            RoadTile.of(loc.latitude + d * Math.cos(r), loc.longitude + d * Math.sin(r) / Math.cos(Math.toRadians(loc.latitude)))
+        }
+        load(here, ahead)
+
+        // Dururken GPS yönü güvenilmez: bulunan sınır korunur
+        if (!moving && limit != null) return
         val now = SystemClock.elapsedRealtime()
-        val prev = lastQuery
-        if (prev != null && now - lastQueryAt < 8_000) return
-        if (prev != null && prev.distanceTo(loc) < 150f && now - lastQueryAt < 20_000) return
-        inFlight = true
-        lastQuery = loc
-        lastQueryAt = now
-        scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { SpeedLimits.fetch(loc.latitude, loc.longitude) } }
-            // Tüm sunucular art arda 5 kez başarısız olursa bir kez kaydet (kısa kesintiler kayda yazılmaz)
-            if (r.isFailure) failures++ else failures = 0
-            // Sunucular yoğunken alınamaması normal: kayda yazılmaz, sınır bir sonraki denemede gelir
-            val l = r.getOrNull()
-            inFlight = false
-            if (l != null) { limit = l; limitFoundAt = SystemClock.elapsedRealtime(); publish() }
+        val m = tiles[here]?.let { RoadMatcher.match(it, loc.latitude, loc.longitude, bearing, roadId) }
+        when {
+            m?.limit != null -> { limit = m.limit; limitFoundAt = now; roadId = m.roadId }
+            // Yol belli ama sınırı haritada yok: eski yolun sınırını gösterme
+            m != null -> { roadId = m.roadId; if (now - limitFoundAt > 5_000) limit = null }
+            now - limitFoundAt > 20_000 -> { limit = null; roadId = null }
+        }
+    }
+
+    private fun load(vararg wanted: RoadTile?) {
+        if (loading?.isActive == true) return
+        val now = SystemClock.elapsedRealtime()
+        val t = wanted.firstOrNull { it != null && it !in tiles && (failed[it]?.second ?: 0L) <= now } ?: return
+        loading = scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { store.load(t) } }
+            r.onSuccess {
+                failed.remove(t)
+                tiles[t] = it
+                while (tiles.size > 6) tiles.remove(tiles.keys.first())
+            }.onFailure {
+                // Sunucular yoğun olabilir: 30 sn, 1 dk, 2 dk, en fazla 5 dk arayla dene
+                val n = (failed[t]?.first ?: 0) + 1
+                failed[t] = n to SystemClock.elapsedRealtime() + minOf(300_000L, 30_000L shl (n - 1).coerceAtMost(4))
+            }
         }
     }
 }

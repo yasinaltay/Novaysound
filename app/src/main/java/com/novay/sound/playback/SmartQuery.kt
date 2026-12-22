@@ -37,7 +37,8 @@ object SmartQuery {
         )).joinToString(" · ")
     }
 
-    private fun rx(words: String) = Regex("$B0(?:$words)$W*")
+    private fun rx(words: String) = Regex("$B0(?:$words)${VoiceCommand.SUFFIX}")
+    private fun exact(words: String) = Regex("$B0(?:$words)$B1")
 
     // ---- Dönem: "90'lar", "1990'lardan", "doksanlar", "2000'ler", "iki binler" ----
     private val decadeNumber = Regex("$B0(?:19)?([5-9]0|20[0-2]0)['’]?l[ae]r$W*")
@@ -57,8 +58,8 @@ object SmartQuery {
 
     private val genres = listOf(
         "pop" to "pop", "rock|rok" to "rock", "rap|hip ?hop" to "rap", "arabesk" to "arabesk",
-        "fantezi" to "fantezi", "türkü|halk müzi" to "türkü", "türk sanat|sanat müzi" to "türk sanat müziği",
-        "caz|jazz" to "jazz", "klasik müzi|klasik" to "klasik müzik", "elektronik|edm|house|tekno" to "elektronik",
+        "fantezi" to "fantezi", "türkü|halk müzi$W*" to "türkü", "türk sanat müzi$W*|türk sanat|sanat müzi$W*" to "türk sanat müziği",
+        "caz|jazz" to "jazz", "klasik müzi$W*|klasik" to "klasik müzik", "elektronik|edm|house|tekno" to "elektronik",
         "metal" to "metal", "özgün" to "özgün müzik", "reggaeton" to "reggaeton", "slow" to "slow",
         "çocuk şarkı" to "çocuk şarkıları", "ninni" to "ninni"
     ).map { (w, label) -> rx(w) to label }
@@ -68,8 +69,11 @@ object SmartQuery {
         "kürtçe" to "kürtçe", "arapça" to "arapça", "fransızca" to "fransızca", "ispanyolca" to "ispanyolca"
     ).map { (w, label) -> rx(w) to label }
 
-    private val newestWords = rx("yeni|son çıkan|güncel|bu yıl")
+    private val newestWords = exact("yeni|yeni çıkan$W*|son çıkan$W*|güncel|bu yıl")
     private val popularWords = rx("popüler|hit|en çok dinlenen|en iyi|meşhur|ünlü")
+    /** Adı tarif gibi duran sanatçı: "Yeni Türkü" (ama "yeni türküler" bir tariftir). */
+    private val properName = Regex("^yeni türkü(?!l[ae]r)(?:['’]?$W*)?(?:\\s+(?:şarkı|parça)$W*)?$")
+    private val generic = Regex("$B0(?:şarkı|müzi|parça|liste|şey)$W*")
     // "tarkan gibi şarkılar", "tarkan tarzı bir şey": sonda sadece şarkı/müzik kelimesi olabilir
     // ("deli gibi sevdim" gibi şarkı adları buna girmez)
     private val similar = Regex("^(.+?)(?:['’]$W+)?\\s+(?:gibi|tarzı|tarzında|benzeri)(?:\\s+(?:bir\\s+)?(?:şarkı|müzi|parça|şey)$W*)?$")
@@ -91,6 +95,7 @@ object SmartQuery {
         if (q.isEmpty()) return null
 
         val noCmd = q.replace(command, " ").replace(spaces, " ").trim()
+        if (properName.matches(noCmd)) return null
         similar.find(noCmd)?.groupValues?.get(1)?.let { name ->
             val clean = name.replace(filler, " ").replace(spaces, " ").trim()
             if (clean.length >= 2) return Request(similarTo = clean)
@@ -119,6 +124,8 @@ object SmartQuery {
         // ("kuzu kuzu" gibi şarkı adları normal aramaya gitsin)
         if (found == 0) return null
         if (leftover.isNotEmpty() && found < 2) return null
+        // Tek başına "aşk", "dans", "hit" bir şarkı adı da olabilir: "aşk şarkıları" denirse tariftir
+        if (found == 1 && (mood != null || newest || popular) && !generic.containsMatchIn(q)) return null
         return Request(decade, mood, genre, language, null, newest, popular)
     }
 }

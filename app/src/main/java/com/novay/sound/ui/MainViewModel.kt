@@ -104,6 +104,7 @@ class MainViewModel @Inject constructor(
     )
 
     init {
+        viewModelScope.launch { com.novay.sound.playback.VoiceFeedback.messages.collect { msg(it) } }
         viewModelScope.launch {
             if (settingsRepo.current().autoUpdateCheck) checkUpdate(manual = false)
         }
@@ -332,7 +333,7 @@ class MainViewModel @Inject constructor(
         // Komutu servisteki ortak motor çözer: "türkü çal", "Kral FM aç", "90'lardan hareketli türkçe pop" ...
         player.playQuery(query)
         val understood = com.novay.sound.playback.SmartQuery.parse(query)?.description()
-        msg(if (understood != null) "🎙 Anladım: $understood" else "🎙 \"$query\" çalınıyor")
+        msg(if (understood != null) "🎙 Anladım: $understood" else "🎙 \"$query\" aranıyor…")
     }
 
     fun msg(text: String) { _messages.tryEmit(text) }

@@ -5,8 +5,11 @@ import com.novay.sound.data.smart.Mood
 import com.novay.sound.playback.SmartQuery
 import com.novay.sound.playback.VoiceCommand
 import com.novay.sound.util.CrashLogger
+import com.novay.sound.util.RoadMatcher
+import com.novay.sound.util.RoadTileStore
 import com.novay.sound.util.SpeedLimits
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,14 +38,36 @@ class DeviceLogicTest {
         assertEquals("tarkan", SmartQuery.parse("Tarkan gibi şarkılar çal")?.similarTo)
         assertEquals("türkü", SmartQuery.parse("hüzünlü türküler")?.genre)
         assertNull(SmartQuery.parse("kuzu kuzu"))
+        assertNull(SmartQuery.parse("Metallica çal"))
+        assertNull(SmartQuery.parse("Yeni Türkü çal"))
     }
 
     @Test fun hizSiniriJson() {
         // org.json telefonda gerçek (JVM testlerinde yok)
-        val json = """{"elements":[{"tags":{"highway":"residential","zone:maxspeed":"DE:30"}},
-            {"tags":{"highway":"residential","maxspeed":"30"}},{"tags":{"highway":"primary","maxspeed":"50"}}]}"""
-        assertEquals(30, SpeedLimits.pick(json))
+        val json = """{"elements":[
+            {"type":"way","id":7,"tags":{"highway":"residential","zone:maxspeed":"DE:30"},
+             "geometry":[{"lat":51.7300,"lon":10.2500},{"lat":51.7320,"lon":10.2500}]},
+            {"type":"way","id":8,"tags":{"highway":"primary","maxspeed":"100","maxspeed:backward":"70"},
+             "geometry":[{"lat":51.7310,"lon":10.2520},{"lat":51.7310,"lon":10.2560}]}]}"""
+        val roads = RoadTileStore.parse(json)
+        assertEquals(30, RoadMatcher.match(roads, 51.7311, 10.25002, 0f)?.limit)
+        assertEquals(100, RoadMatcher.match(roads, 51.7310, 10.2540, 90f)?.limit)
+        assertEquals(70, RoadMatcher.match(roads, 51.7310, 10.2540, 270f)?.limit)
         assertEquals(SpeedLimits.NONE, SpeedLimits.parse("DE:motorway"))
+    }
+
+    @Test fun sifresizRadyoIzni() {
+        val p = android.security.NetworkSecurityPolicy.getInstance()
+        assertTrue(p.isCleartextTrafficPermitted("stream.ornek-radyo.com"))
+        assertFalse(p.isCleartextTrafficPermitted("rr1.googlevideo.com"))
+        assertFalse(p.isCleartextTrafficPermitted("api.github.com"))
+    }
+
+    @Test fun alarmSesiAcilir() {
+        val ctx = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val mp = android.media.MediaPlayer.create(ctx, R.raw.alarm_chime)
+        assertTrue(mp.duration in 2_000..3_000)
+        mp.release()
     }
 
     @Test fun hataKaydiOzeti() {

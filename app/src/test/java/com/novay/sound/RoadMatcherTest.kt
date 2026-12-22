@@ -1,0 +1,77 @@
+package com.novay.sound
+
+import com.novay.sound.playback.RetryPolicy
+import com.novay.sound.util.Road
+import com.novay.sound.util.RoadMatcher
+import com.novay.sound.util.RoadTile
+import com.novay.sound.util.RoadTileStore
+import com.novay.sound.util.SpeedLimits
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RoadMatcherTest {
+    private fun road(id: Long, f: Int?, b: Int? = f, oneway: Boolean = false, vararg p: Pair<Double, Double>) =
+        Road(id, f, b, oneway, DoubleArray(p.size) { p[it].first }, DoubleArray(p.size) { p[it].second })
+
+    private val north = road(1, 100, 70, false, 51.70 to 10.25, 51.71 to 10.25)
+    private val crossing = road(2, 30, 30, false, 51.705 to 10.24, 51.705 to 10.26)
+    private val roads = listOf(north, crossing)
+
+    @Test fun kavsaktaGidilenYol() {
+        assertEquals(1L, RoadMatcher.match(roads, 51.70501, 10.25003, 2f)?.roadId)
+        assertEquals(2L, RoadMatcher.match(roads, 51.70501, 10.25003, 91f)?.roadId)
+    }
+    @Test fun yoneGoreSinir() {
+        assertEquals(100, RoadMatcher.match(roads, 51.702, 10.25, 358f)?.limit)
+        assertEquals(70, RoadMatcher.match(roads, 51.702, 10.25, 180f)?.limit)
+        assertNull("dururken yön bilinmez", RoadMatcher.match(roads, 51.702, 10.25, null)?.limit)
+    }
+    @Test fun uzakYolSayilmaz() = assertNull(RoadMatcher.match(roads, 51.702, 10.251, 0f))
+    @Test fun otoyoldaKarsiSerit() {
+        // İki şerit ~15 m arayla; GPS karşı şeride 6 m, kendi şeridine 9 m yakın
+        val up = road(3, SpeedLimits.NONE, SpeedLimits.NONE, true, 51.70 to 10.2500, 51.71 to 10.2500)
+        val down = road(4, 80, 80, true, 51.71 to 10.24978, 51.70 to 10.24978)
+        val lon = 10.24978 + 6 / 69_000.0
+        assertEquals(3L, RoadMatcher.match(listOf(up, down), 51.705, lon, 0f)?.roadId)
+        assertEquals(4L, RoadMatcher.match(listOf(up, down), 51.705, lon, 180f)?.roadId)
+    }
+    @Test fun yolaDevam() {
+        val a = road(5, 50, 50, false, 51.70 to 10.25, 51.71 to 10.25)
+        val b = road(6, 30, 30, false, 51.70 to 10.25010, 51.71 to 10.25010)
+        val lon = 10.25006
+        assertEquals(6L, RoadMatcher.match(listOf(a, b), 51.705, lon, 0f)?.roadId)
+        assertEquals(5L, RoadMatcher.match(listOf(a, b), 51.705, lon, 0f, previousId = 5)?.roadId)
+    }
+    @Test fun karodaTamKonumYok() {
+        val t = RoadTile.of(51.72934, 10.25271)
+        assertEquals(t, RoadTile.of(51.7211, 10.2409))
+        assertTrue(t.south <= 51.72934 && t.north > 51.72934 && t.west <= 10.25271 && t.east > 10.25271)
+        assertEquals(RoadTile(-1, -1), RoadTile.of(-0.001, -0.001))
+        val q = RoadTileStore.query(t)
+        assertTrue(q, q.contains("(51.7200,10.2300,51.7400,10.2600)"))
+        assertFalse(q.contains("51.729"))
+    }
+    @Test fun kayitGidisDonus() {
+        val r = RoadTileStore.decode(RoadTileStore.encode(listOf(north, road(9, null, SpeedLimits.NONE, true, 1.0 to 2.0, 3.0 to 4.0))))
+        assertEquals(2, r.size)
+        assertEquals(70, r[0].backward); assertNull(r[1].forward)
+        assertEquals(SpeedLimits.NONE, r[1].backward); assertTrue(r[1].oneway); assertEquals(4.0, r[1].lons[1], 0.0)
+        assertTrue(RoadTileStore.decode("").isEmpty())
+    }
+}
+
+class RetryPolicyTest {
+    @Test fun geciciHatalar() {
+        assertTrue(RetryPolicy.isTemporary(java.io.IOException(java.net.UnknownHostException("x")), null))
+        assertTrue(RetryPolicy.isTemporary(java.net.SocketTimeoutException(), null))
+        assertTrue(RetryPolicy.isTemporary(null, 503))
+    }
+    @Test fun kaliciHatalar() {
+        assertFalse(RetryPolicy.isTemporary(java.net.SocketException(), 403))
+        assertFalse(RetryPolicy.isTemporary(java.io.IOException("Video yok"), null))
+    }
+    @Test fun beklemeArtar() = assertEquals(listOf(2_000L, 4_000L, 8_000L, 8_000L), (0..3).map { RetryPolicy.delayMs(it) })
+}

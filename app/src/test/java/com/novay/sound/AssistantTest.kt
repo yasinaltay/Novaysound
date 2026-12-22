@@ -33,6 +33,19 @@ class SmartQueryTest {
         assertNull(SmartQuery.parse("deli gibi sevdim"))
         assertNull(SmartQuery.parse("tarkan"))
     }
+    @Test fun sanatciAdiTurSanilmaz() {
+        for (q in listOf("Metallica çal", "Yeni Türkü çal", "Yeni Türkü şarkıları", "Raphael", "Popeye", "Rocky", "Yeniden", "aşk"))
+            assertNull(q, SmartQuery.parse(q))
+    }
+    @Test fun tariflerHalaCalisir() {
+        val r = SmartQuery.parse("yeni türküler çal")!!
+        assertTrue(r.newest); assertEquals("türkü", r.genre)
+        assertEquals("metal", SmartQuery.parse("metal müzik çal")?.genre)
+        assertEquals("rap", SmartQuery.parse("rapler")?.genre)
+        assertEquals("türkü", SmartQuery.parse("halk müziği çal")?.genre)
+        assertEquals("türk sanat müziği", SmartQuery.parse("türk sanat müziği")?.genre)
+        assertEquals("romantik", SmartQuery.parse("aşk şarkıları")?.mood)
+    }
     @Test fun yeniVePopuler() {
         val r = SmartQuery.parse("yeni çıkan popüler rap şarkıları")!!
         assertTrue(r.newest); assertTrue(r.popular); assertEquals("rap", r.genre)

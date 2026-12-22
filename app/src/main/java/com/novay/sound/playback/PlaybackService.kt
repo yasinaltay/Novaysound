@@ -146,7 +146,8 @@ class PlaybackService : MediaLibraryService() {
             delay(100)
             if (closing || player.mediaItemCount == 0) return@launch
             // YouTube Music gibi: kaydırılıp silinen kartı hemen yeniden göster
-            session?.let { runCatching { onUpdateNotification(it, true) }.onFailure { e -> CrashLogger.log("Bildirim yeniden gösterilemedi", e) } }
+            // Duraklatılmışken ön plana zorlama: Android arka planda buna izin vermeyip uygulamayı çökertiyor
+            session?.let { runCatching { onUpdateNotification(it, player.playWhenReady) }.onFailure { e -> CrashLogger.log("Bildirim yeniden gösterilemedi", e) } }
         }
     }
 
@@ -154,8 +155,8 @@ class PlaybackService : MediaLibraryService() {
     private fun watchNotification() = scope.launch {
         val nm = getSystemService(android.app.NotificationManager::class.java)
         while (true) {
-            delay(1_000)
-            if (closing || player.mediaItemCount == 0 || player.playbackState == Player.STATE_IDLE) continue
+            delay(2_000)
+            if (closing || !player.isPlaying) continue
             val shown = runCatching {
                 nm.activeNotifications.any {
                     it.id == androidx.media3.session.DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID ||
@@ -301,22 +302,60 @@ class PlaybackService : MediaLibraryService() {
         alarmPending = true // çalma başlayınca bu bildirim kaldırılır
     }
 
+    private var alarmJob: Job? = null
+
     private fun startAlarm() {
         startTempForeground("Günaydın ☀️", "Novay Sound alarmı başlıyor…")
-        scope.launch {
+        // Medya sesi kapalı/çok kısık kaldıysa alarm duyulmazdı: en az %40 yap
+        runCatching {
+            val am = getSystemService(android.media.AudioManager::class.java)
+            val min = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC) * 2 / 5
+            if (am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) < min)
+                am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, min, 0)
+        }
+        alarmJob?.cancel()
+        alarmJob = scope.launch {
+            // Müzik 25 sn içinde başlamazsa (internet yok, şarkı açılmıyor) uygulamadaki alarm sesi çalar
+            var started = false
+            launch {
+                delay(25_000)
+                // started ve playWhenReady=false ise kullanıcı alarmı durdurmuştur
+                if (!closing && !player.isPlaying && (player.playWhenReady || !started)) playChime()
+            }
             val s = flags.current
-            val songs = (if (s.alarmSource == "DISCOVER") runCatching { smart.songs(SmartList.DISCOVER) }.getOrDefault(emptyList())
-            else library.getFavorites().shuffled())
+            val ready = if (offline.isOnline()) emptyList() else tree.songsOf(LibraryTree.OFFLINE).shuffled()
+            val songs = ready.ifEmpty { if (s.alarmSource == "DISCOVER") runCatching { smart.songs(SmartList.DISCOVER) }.getOrDefault(emptyList())
+            else library.getFavorites().shuffled() }
                 .ifEmpty { library.getRecent() }
                 .ifEmpty { runCatching { youtube.trending() }.getOrDefault(emptyList()) }
-            if (songs.isEmpty()) { stopForeground(STOP_FOREGROUND_REMOVE); return@launch }
+            if (songs.isEmpty()) { playChime(); return@launch }
             player.volume = 0.1f
             player.setMediaItems(songs.take(60).map { it.toMediaItem() })
             player.prepare()
             player.play()
+            started = true
             // Sesi 60 sn'de yavaşça aç
-            for (i in 1..30) { delay(2000); player.volume = 0.1f + 0.9f * i / 30f }
+            for (i in 1..30) {
+                delay(2000)
+                if (!player.playWhenReady) break
+                player.volume = 0.1f + 0.9f * i / 30f
+            }
+            player.volume = 1f
         }
+    }
+
+    /** İnternetsiz de çalan alarm sesi (uygulamanın içinde), yaklaşık 10 dakika. */
+    private fun playChime() {
+        val item = MediaItem.Builder()
+            .setMediaId("local:alarm")
+            .setUri("android.resource://$packageName/${R.raw.alarm_chime}")
+            // Başlık bilerek yok: geçmişe ve kayıtlı sıraya yazılmasın
+            .setMediaMetadata(MediaMetadata.Builder().setDisplayTitle("Alarm").setArtist("Novay Sound alarmı").build())
+            .build()
+        player.repeatMode = Player.REPEAT_MODE_OFF
+        player.setMediaItems(List(240) { item })
+        player.prepare()
+        player.play()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
@@ -391,6 +430,7 @@ class PlaybackService : MediaLibraryService() {
             index = player.currentMediaItemIndex,
             positionMs = player.currentPosition
         )
+        if (q.songs.isEmpty()) return
         if (sync) queueStore.save(q) else scope.launch(Dispatchers.IO) { queueStore.save(q) }
     }
 
@@ -480,6 +520,8 @@ class PlaybackService : MediaLibraryService() {
     /** Müziği durdur, bildirimi ve medya kartını kaldır, servisi kapat (sıra kaydedilir, sonra kaldığın yerden açılır). */
     fun closePlayback() {
         closing = true
+        if (alarmJob?.isActive == true) { alarmJob?.cancel(); player.volume = 1f }
+        searchPlayJob?.cancel()
         saveQueue(sync = true)
         flushListen()
         crossfader.cancel()
@@ -561,11 +603,11 @@ class PlaybackService : MediaLibraryService() {
 
     // ======================= Android Auto şarkı sözü =======================
     private var carLyricJob: kotlinx.coroutines.Job? = null
+    private var searchPlayJob: kotlinx.coroutines.Job? = null
+    private var searchSaveJob: kotlinx.coroutines.Job? = null
 
     /** Arabadayken ve ayar açıkken çalan şarkının senkron sözünü çalıyor ekranına yazar. */
-    private var searchPlayJob: kotlinx.coroutines.Job? = null
-
-        private fun startCarLyrics() {
+    private fun startCarLyrics() {
         carLyricJob?.cancel()
         speedOverlay.setLyric(null)
         val song = player.currentMediaItem?.toSongOrNull() ?: return
@@ -708,14 +750,21 @@ class PlaybackService : MediaLibraryService() {
             .setWillPauseWhenDucked(false)
             .setOnAudioFocusChangeListener({ onCarFocusChange(it) }, android.os.Handler(mainLooper))
             .build().also { carFocus = it }
-        am.requestAudioFocus(req)
+        // Odak bize verildiyse navigasyon susmuştur: ses kısık kalmasın
+        if (am.requestAudioFocus(req) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED) unduck()
+    }
+
+    private fun unduck() {
+        if (!ducked) return
+        ducked = false
+        crossfader.master = 1f
     }
 
     private fun abandonCarFocus() {
         val am = getSystemService(android.media.AudioManager::class.java) ?: return
         carFocus?.let { am.abandonAudioFocusRequest(it) }
         carFocus = null
-        if (ducked) { ducked = false; player.volume = 1f }
+        unduck()
     }
 
     private fun onCarFocusChange(change: Int) {
@@ -727,12 +776,13 @@ class PlaybackService : MediaLibraryService() {
         )
         when (change) {
             android.media.AudioManager.AUDIOFOCUS_GAIN -> {
-                if (ducked) { ducked = false; player.volume = 1f }
+                unduck()
                 if (resumeAfterCall) { resumeAfterCall = false; player.play() }
             }
             android.media.AudioManager.AUDIOFOCUS_LOSS -> {
                 // Başka bir müzik uygulaması başladı
                 player.pause()
+                unduck()
                 carFocus = null
             }
             android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
@@ -742,7 +792,7 @@ class PlaybackService : MediaLibraryService() {
                 } else if (!ducked) {
                     // Navigasyon / sesli asistan: durdurma, kıs
                     ducked = true
-                    player.volume = 0.25f
+                    crossfader.master = 0.25f
                 }
             }
         }
@@ -778,6 +828,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             applySkipSilence()
             radioRetries = 0
+            networkTries = 0
             // Kilit ekranı sözleri için yapılan meta güncellemesi: şarkı değişmedi
             if (replacingForLyrics || (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED &&
                     mediaItem != null && mediaItem.videoId == currentId.value)) return
@@ -813,7 +864,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (isPlaying) closing = false
+            if (isPlaying) { closing = false; networkTries = 0; skipsInRow = 0 }
             if (isPlaying) {
                 maybeAutoSleep()
                 if (alarmPending) {
@@ -856,9 +907,7 @@ class PlaybackService : MediaLibraryService() {
             // İnternet yok: indirilen / önbellekteki şarkılara geç (internet gelince geri döner)
             if (!offline.isOnline() && !offline.active) {
                 scope.launch {
-                    if (!offline.switchToOffline(player) && player.hasNextMediaItem()) {
-                        player.seekToNextMediaItem(); player.prepare(); player.play()
-                    }
+                    if (!offline.switchToOffline(player)) waitForNetwork(id)
                 }
                 return
             }
@@ -867,6 +916,14 @@ class PlaybackService : MediaLibraryService() {
                 .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
 
             when {
+                // Kısa kopma / zaman aşımı: şarkıyı atlama, kaldığı yerden yeniden dene
+                networkTries < RetryPolicy.MAX_NETWORK_TRIES && RetryPolicy.isTemporary(error.cause, http?.responseCode) -> {
+                    val wait = RetryPolicy.delayMs(networkTries++)
+                    scope.launch {
+                        delay(wait)
+                        if (canRetry(id)) player.prepare()
+                    }
+                }
                 // Süresi dolmuş/engellenmiş URL -> yeniden çöz ve kaldığı yerden devam
                 tries < 2 && (http?.responseCode == 403 || http?.responseCode == 410) -> {
                     retryCount[id] = tries + 1
@@ -875,12 +932,29 @@ class PlaybackService : MediaLibraryService() {
                     player.play()
                 }
                 // Çözülemeyen şarkıyı atla
-                player.hasNextMediaItem() -> {
+                player.hasNextMediaItem() && skipsInRow < RetryPolicy.MAX_SKIPS_IN_ROW -> {
+                    skipsInRow++
                     player.seekToNextMediaItem()
                     player.prepare()
                     player.play()
                 }
             }
+        }
+    }
+
+    private var networkTries = 0
+    private var skipsInRow = 0
+
+    /** Şarkı hâlâ aynı, kullanıcı durdurmadı ve oynatıcı hatada bekliyor mu? */
+    private fun canRetry(id: String) = !closing && player.playWhenReady &&
+        player.playbackState == Player.STATE_IDLE && player.currentMediaItem?.videoId == id
+
+    /** İnternet yok, indirilmiş şarkı da yok: bağlantı gelince kaldığı yerden devam et (en fazla 10 dk). */
+    private suspend fun waitForNetwork(id: String) {
+        repeat(200) {
+            delay(3_000)
+            if (!canRetry(id)) return
+            if (offline.isOnline()) { player.prepare(); return }
         }
     }
 
@@ -1005,7 +1079,9 @@ class PlaybackService : MediaLibraryService() {
             query: String,
             params: LibraryParams?
         ): ListenableFuture<LibraryResult<Void>> = scope.future {
-            recents.addSearch(query)
+            // Yazarken her harfte arama gelir: sadece son hali kaydedilsin
+            searchSaveJob?.cancel()
+            searchSaveJob = scope.launch { delay(1_500); recents.addSearch(query) }
             session.notifySearchResultChanged(browser, query, 20, params)
             // Auto'da 🔍 ile söylenen komut: listeyi göstermenin yanında en iyi sonucu hemen çal
             if (browser.packageName == AUTO_PACKAGE && flags.on(Toggle.AUTO_SEARCH_PLAY) && query.isNotBlank()) {
@@ -1065,13 +1141,14 @@ class PlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long
         ): ListenableFuture<MediaItemsWithStartPosition> = scope.future {
+            searchPlayJob?.cancel() // listeden seçilen şarkıyı sesli aramanın otomatik çalması ezmesin
             offline.reset() // kullanıcı yeni bir şey seçti: çevrimdışı moddan eski sıraya dönme
             val single = mediaItems.singleOrNull()
             if (single != null) {
                 // Sesli komut: "Ok Google, Novay Sound'da Sezen Aksu çal"
                 val query = single.requestMetadata.searchQuery
                 if (query != null || single.mediaId.isEmpty()) {
-                    return@future playFromSearch(query.orEmpty())
+                    return@future playOrKeep(query.orEmpty())
                 }
                 actionItems(single.mediaId)?.let { return@future it }
                 // Android Auto'da listeden şarkı seçildi -> tüm listeyi kuyruğa al
@@ -1152,6 +1229,17 @@ class PlaybackService : MediaLibraryService() {
         if (fav.isNotEmpty()) return fav
         return runCatching { radio.search(com.novay.sound.data.radio.RadioCountry.TR, query) }.getOrDefault(emptyList())
             .ifEmpty { runCatching { radio.search(com.novay.sound.data.radio.RadioCountry.DE, query) }.getOrDefault(emptyList()) }
+    }
+
+    private suspend fun playOrKeep(query: String): MediaItemsWithStartPosition {
+        val found = playFromSearch(query)
+        if (found.mediaItems.isNotEmpty()) return found
+        VoiceFeedback.messages.tryEmit("\"$query\" bulunamadı")
+        // Sonuç yoksa çalan sıra silinmesin
+        return MediaItemsWithStartPosition(
+            (0 until player.mediaItemCount).map { player.getMediaItemAt(it) },
+            player.currentMediaItemIndex, player.currentPosition
+        )
     }
 
     /**

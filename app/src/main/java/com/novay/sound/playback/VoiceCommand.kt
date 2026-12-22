@@ -14,6 +14,8 @@ object VoiceCommand {
     private const val W = "[\\p{L}\\p{N}_]"          // kelime harfi
     private const val B0 = "(?<![\\p{L}\\p{N}_])"      // kelime başı
     private const val B1 = "(?![\\p{L}\\p{N}_])"       // kelime sonu
+    /** Türkçe ek (ler, lerden, sü, leri...): "rap" "rapler"i tanısın ama "Raphael"i tanımasın. */
+    const val SUFFIX = "(?:s[ıiuü])?(?:l[ae]r)?(?:[ıiuü]m?n?[ıiuü]?)?(?:d[ae]n?|n?[ae]|y[ıiuü]|n[ıiuü]n)?$B1"
     private val filler = Regex("$B0(?:çal|oynat|aç|dinle|başlat|novay|sound|novaysound|da|de|lütfen)$B1|['’](?:da|de|ta|te)$B1")
     private val spaces = Regex("\\s+")
     private val radioWord = Regex("$B0(?:radyo|radyosu|radio|fm)$B1")
@@ -21,11 +23,11 @@ object VoiceCommand {
     private val genericWords = Regex("$B0(?:şarkı$W*|müzi$W*|liste$W*|karışık|türkçe)$B1")
 
     private val moodWords = mapOf(
-        Mood.TURKU to "türkü|halk|bağlama", Mood.KARADENIZ to "karadeniz|horon|kemençe",
-        Mood.SPORT to "spor|antrenman|koşu", Mood.FOCUS to "odak|çalışma|ders|lofi",
-        Mood.ROAD to "yol|yolculuk|araba", Mood.CALM to "sakin|rahat", Mood.PARTY to "parti|eğlence|hareketli",
+        Mood.TURKU to "türkü|halk$B1|bağlama", Mood.KARADENIZ to "karadeniz|horon|kemençe",
+        Mood.SPORT to "spor|antrenman|koşu", Mood.FOCUS to "odak|çalışma|ders$B1|dersler|lofi",
+        Mood.ROAD to "yol|yolculuk|araba", Mood.CALM to "sakin|sakinleştirici|rahat|rahatlatıcı", Mood.PARTY to "parti|eğlence|eğlenceli|hareketli",
         Mood.ROMANTIC to "romantik|aşk", Mood.SAD to "hüzün|hüzünlü|duygusal|acıklı", Mood.RAP to "rap|hip hop"
-    ).mapValues { (_, w) -> Regex("^($w)$W*$") }
+    ).mapValues { (_, w) -> Regex("^(?:$w)$SUFFIX$") }
 
     fun normalize(query: String): String =
         query.lowercase(tr).replace(filler, " ").replace(spaces, " ").trim()

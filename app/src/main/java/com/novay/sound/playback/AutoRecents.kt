@@ -16,7 +16,11 @@ class AutoRecents @Inject constructor(@ApplicationContext context: Context) {
     private val ser = ListSerializer(Song.serializer())
 
     fun searches(): List<String> =
-        prefs.getString("searches", null)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+        prefs.getString("searches", null)?.split('\n')?.filter { it.isNotBlank() }.orEmpty().withoutPrefixes()
+
+    /** Eski sürümün harf harf kaydettikleri ("zi", "ziy"...) listede görünmesin. */
+    private fun List<String>.withoutPrefixes() =
+        filter { a -> none { b -> b.length > a.length && b.startsWith(a, ignoreCase = true) } }
 
     fun addSearch(query: String) {
         val q = query.trim()

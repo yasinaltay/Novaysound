@@ -28,6 +28,9 @@ class Crossfader(
     private val main: ExoPlayer
 ) {
     var seconds = 0
+    /** Genel ses düzeyi (navigasyon konuşurken 0.25). Geçiş sırasında da buna uyulur. */
+    var master = 1f
+        set(value) { field = value; if (fader == null && !handoff) main.volume = value }
     private var fader: ExoPlayer? = null
     private var rampJob: Job? = null
     private var watchJob: Job? = null
@@ -71,8 +74,8 @@ class Crossfader(
             val steps = (durationMs / 100).toInt().coerceAtLeast(1)
             for (i in 1..steps) {
                 val t = i / steps.toFloat()
-                main.volume = 1f - t
-                f.volume = t
+                main.volume = master * (1f - t)
+                f.volume = master * t
                 delay(100)
             }
         }
@@ -93,7 +96,7 @@ class Crossfader(
 
     private fun finish() {
         handoff = false
-        main.volume = 1f
+        main.volume = master
         fader?.release()
         fader = null
     }
