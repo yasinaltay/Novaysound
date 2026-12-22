@@ -23,18 +23,27 @@ class AutoMenuTest {
     @Before fun connect() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val token = SessionToken(ctx, ComponentName(ctx, PlaybackService::class.java))
-        browser = MediaBrowser.Builder(ctx, token).buildAsync().get(30, TimeUnit.SECONDS)
+        lateinit var f: com.google.common.util.concurrent.ListenableFuture<MediaBrowser>
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { f = MediaBrowser.Builder(ctx, token).buildAsync() }
+        browser = f.get(30, TimeUnit.SECONDS)
     }
 
     @After fun release() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync { browser.release() }
     }
 
+    /** Media3 komutları ana iş parçacığında çağrılmalı; sonucu test iş parçacığında bekle. */
+    private fun <T> onMain(call: () -> com.google.common.util.concurrent.ListenableFuture<T>): T {
+        lateinit var future: com.google.common.util.concurrent.ListenableFuture<T>
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { future = call() }
+        return future.get(30, TimeUnit.SECONDS)
+    }
+
     private fun children(id: String) =
-        browser.getChildren(id, 0, 50, null).get(30, TimeUnit.SECONDS).value!!
+        onMain { browser.getChildren(id, 0, 50, null) }.value!!
 
     @Test fun ustSekmeler() {
-        val root = browser.getLibraryRoot(null).get(30, TimeUnit.SECONDS).value!!
+        val root = onMain { browser.getLibraryRoot(null) }.value!!
         assertEquals(LibraryTree.ROOT, root.mediaId)
         val tabs = children(LibraryTree.ROOT).map { it.mediaMetadata.title.toString() }
         assertEquals(listOf("Ana sayfa", "Radyo", "Favoriler", "İndirilenler"), tabs)
