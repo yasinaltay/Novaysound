@@ -470,7 +470,7 @@ private fun AccentPicker(s: AppSettings, vm: SettingsViewModel) {
     Text("Vurgu rengi", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
     Text(if (s.artworkColors) "Çalan şarkının kapağından alınır" else (ACCENTS.getOrNull(s.accentColor) ?: ACCENTS[0]).label,
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         @Composable
         fun dot(brush: androidx.compose.ui.graphics.Brush, label: String, selected: Boolean, onClick: () -> Unit) =
             androidx.compose.foundation.layout.Box(

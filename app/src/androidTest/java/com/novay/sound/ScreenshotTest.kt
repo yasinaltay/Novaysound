@@ -46,6 +46,10 @@ class ScreenshotTest {
 
     @Test fun ekranlar() {
         device.executeShellCommand("mkdir -p $dir")
+        // Günümüz telefonu boyutu (411 dp genişlik)
+        device.executeShellCommand("wm size 1080x2340")
+        device.executeShellCommand("wm density 420")
+        Thread.sleep(2_000)
         device.executeShellCommand("pm grant ${ctx.packageName} android.permission.POST_NOTIFICATIONS")
         val songs = listOf(
             "Işıltılı Gece" to "Örnek Sanatçı", "Yol Şarkısı" to "Deneme Grubu", "Çok Uzun Bir Şarkı Adı Ekrana Sığmayabilir" to "Uzun İsimli Orkestra",
@@ -64,7 +68,7 @@ class ScreenshotTest {
         inst.runOnMainSync { c.setMediaItems(songs.map { it.toSong().toMediaItem() }) }
 
         ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        assertTrue(device.wait(Until.hasObject(By.text("Favorileri karıştır")), 20_000))
+        assertTrue(device.wait(Until.hasObject(By.text("Karışık favoriler")), 20_000))
         shot("1_ana_sayfa")
         device.swipe(device.displayWidth / 2, device.displayHeight * 6 / 10, device.displayWidth / 2, device.displayHeight / 5, 20)
         shot("2_ana_sayfa_alt")
@@ -81,15 +85,22 @@ class ScreenshotTest {
         shot("5_ayarlar")
         tap("Görünüm")
         shot("6_ayarlar_gorunum")
+        tap("Yeşil")
         tap("Mor")
-        tap("Açık")
-        shot("7_acik_tema_mor")
+        tap("Karanlık")
+        shot("7_koyu_tema_mor")
+        tap("Pembe")
         tap("Ana sayfa")
-        shot("8_ana_sayfa_acik")
+        shot("8_ana_sayfa_koyu")
         // Mini oynatıcıdan tam ekran oynatıcı
         device.wait(Until.findObject(By.desc("Sonraki")), 5_000).parent.click()
         assertTrue(device.wait(Until.hasObject(By.text("Sözler")), 8_000))
         shot("9_oynatici")
+        tap("Kapat")
+        tap("Radyo")
+        shot("a_radyo")
+        tap("Ara")
+        shot("b_ara")
         inst.runOnMainSync { c.release() }
     }
 }

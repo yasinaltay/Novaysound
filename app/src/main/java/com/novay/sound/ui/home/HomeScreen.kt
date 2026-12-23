@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -144,9 +145,9 @@ fun HomeScreen(
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Image(painterResource(R.drawable.logo_mark), null, Modifier.size(34.dp))
-                Spacer(Modifier.width(10.dp))
-                BrandTitle(Modifier.weight(1f))
+                Image(painterResource(R.drawable.logo_mark), null, Modifier.size(30.dp))
+                Spacer(Modifier.width(8.dp))
+                BrandTitle(Modifier.weight(1f), fontSize = 20.sp)
                 IconButton(onClick = onOpenCar) { Icon(Icons.Default.DirectionsCar, "Araç modu") }
                 CastButton()
                 IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Ayarlar") }
@@ -188,7 +189,7 @@ fun HomeScreen(
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val cells = buildList<@Composable (Modifier) -> Unit> {
                     if (favorites.isNotEmpty()) add { m ->
-                        QuickTile("Favorileri karıştır", { actions.play(favorites.shuffled(), 0) }, m, icon = Icons.Default.Shuffle)
+                        QuickTile("Karışık favoriler", { actions.play(favorites.shuffled(), 0) }, m, icon = Icons.Default.Shuffle)
                     }
                     tiles.forEachIndexed { i, song ->
                         add { m -> QuickTile(song.title, { actions.play(recent, i) }, m, artwork = song.thumbnailUrl, current = song.id == currentId) }
