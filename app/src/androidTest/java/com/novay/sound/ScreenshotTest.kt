@@ -76,6 +76,7 @@ class ScreenshotTest {
         tap("Bu şarkıyı bir daha önerme")
 
         tap("Ana sayfa")
+        device.swipe(device.displayWidth / 2, device.displayHeight / 4, device.displayWidth / 2, device.displayHeight * 8 / 10, 10)
         tap("Ayarlar")
         shot("5_ayarlar")
         tap("Görünüm")

@@ -43,6 +43,13 @@ jobs:
           name: ekranlar
           path: ekranlar/
           if-no-files-found: ignore
+      # Deneme dalında: görüntüleri incelemek için ayrı, geçici bir dala koy
+      - name: Ekran görüntülerini paylaş
+        if: always() && startsWith(github.ref, 'refs/heads/deneme/')
+        run: |
+          cd ekranlar && git init -q && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Ekran görüntüleri"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/deneme-ekranlar
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
