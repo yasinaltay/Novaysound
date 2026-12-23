@@ -8,6 +8,7 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.novay.sound.data.db.AppDatabase
@@ -17,7 +18,6 @@ import com.novay.sound.playback.PlaybackService
 import com.novay.sound.playback.toMediaItem
 import com.novay.sound.ui.MainActivity
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,11 +37,16 @@ class ScreenshotTest {
         device.executeShellCommand("screencap -p $dir/$name.png")
     }
 
+    /** Ekran geçişinde bulunan öğe eskiyebilir: konumunu alıp dokun, eskidiyse yeniden bul. */
     private fun tap(text: String) {
-        val o = device.wait(Until.findObject(By.text(text)), 8_000) ?: device.wait(Until.findObject(By.desc(text)), 4_000)
-        assertNotNull("Ekranda yok: $text", o)
-        o.click()
-        device.waitForIdle(2_000)
+        repeat(4) {
+            val at = try {
+                (device.wait(Until.findObject(By.text(text)), 5_000) ?: device.wait(Until.findObject(By.desc(text)), 3_000))?.visibleCenter
+            } catch (e: StaleObjectException) { null }
+            if (at != null) { device.click(at.x, at.y); device.waitForIdle(2_000); return }
+            Thread.sleep(500)
+        }
+        throw AssertionError("Ekranda yok: $text")
     }
 
     @Test fun ekranlar() {
@@ -97,7 +102,8 @@ class ScreenshotTest {
         device.findObjects(By.text("Işıltılı Gece")).maxBy { it.visibleBounds.top }.click()
         assertTrue(device.wait(Until.hasObject(By.text("Sözler")), 8_000))
         shot("9_oynatici")
-        tap("Kapat")
+        device.pressBack()
+        Thread.sleep(800)
         tap("Radyo")
         shot("a_radyo")
         tap("Ara")

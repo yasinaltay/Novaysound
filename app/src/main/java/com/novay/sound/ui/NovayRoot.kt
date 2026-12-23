@@ -216,11 +216,14 @@ fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
             ) {
                 val liked by remember(currentId) { vm.isLiked(currentId.orEmpty()) }
                     .collectAsStateWithLifecycle(false)
-                FullPlayer(
-                    state = state, vm = vm, accent = accent, isLiked = liked,
-                    onClose = { showPlayer = false },
-                    onOpenEqualizer = { showPlayer = false; nav.navigate("equalizer") }
-                )
+                // Scaffold dışında: renk verilmezse yazı ve simgeler koyu temada siyah kalır
+                CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+                    FullPlayer(
+                        state = state, vm = vm, accent = accent, isLiked = liked,
+                        onClose = { showPlayer = false },
+                        onOpenEqualizer = { showPlayer = false; nav.navigate("equalizer") }
+                    )
+                }
             }
         }
         }
