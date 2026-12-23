@@ -15,8 +15,8 @@ android {
         applicationId = "com.novay.sound"
         minSdk = 26
         targetSdk = 35
-        versionCode = 58
-        versionName = "0.20.0"
+        versionCode = 59
+        versionName = "0.20.1"
         vectorDrawables { useSupportLibrary = true }
         // Sanal telefonda (emülatör) çalışan testler: app/src/androidTest
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

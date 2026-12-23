@@ -543,10 +543,21 @@ class PlaybackService : MediaLibraryService() {
         flushListen()
         crossfader.cancel()
         session?.player?.let { if (it !== player && it !== speedOverlay) { it.pause(); it.stop() } }
+        // Media3 durdurulan oynatıcının kartını varsayılan olarak ekranda tutar; ✕ ile kapanınca kalmasın
+        setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER)
         player.pause()
         player.stop()
         player.playWhenReady = false
+        removeMediaCard()
+        // Kapak resmi geç yüklenirse kart sonradan yeniden çizilebilir
+        scope.launch { delay(700); if (closing) removeMediaCard() }
         stopSelf()
+    }
+
+    private fun removeMediaCard() {
+        androidx.core.app.ServiceCompat.stopForeground(this, androidx.core.app.ServiceCompat.STOP_FOREGROUND_REMOVE)
+        getSystemService(android.app.NotificationManager::class.java)
+            .cancel(androidx.media3.session.DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
     }
 
     @kotlin.OptIn(ExperimentalCoroutinesApi::class)
@@ -883,6 +894,8 @@ class PlaybackService : MediaLibraryService() {
          */
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             if (playWhenReady && effects.carMode.value) requestCarFocus()
+            // Yeniden çalınıyor: kısa kopmalarda kart ekranda kalsın
+            if (playWhenReady) setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_AFTER_STOP_OR_ERROR)
             if (playWhenReady || closing) return
             val bySwitch = reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY ||
                 reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
@@ -1282,8 +1295,11 @@ class PlaybackService : MediaLibraryService() {
         /** Bluetooth/araçta "oynat" tuşu, uygulama kapalıyken: son çalınanlardan devam. */
         override fun onPlaybackResumption(
             mediaSession: MediaSession,
-            controller: MediaSession.ControllerInfo
+            controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean
         ): ListenableFuture<MediaItemsWithStartPosition> = scope.future {
+            // Android, kapatılan uygulamanın yerine "devam et" kartı koymak için sorar: ✕ sonrası kart istenmiyor
+            if (!isForPlayback) throw UnsupportedOperationException("Devam kartı kapalı")
             queueStore.load()?.let { q ->
                 return@future MediaItemsWithStartPosition(
                     q.songs.map { it.toMediaItem() }, q.index.coerceIn(0, q.songs.lastIndex), q.positionMs
