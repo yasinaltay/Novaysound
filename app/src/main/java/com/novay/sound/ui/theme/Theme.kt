@@ -59,7 +59,7 @@ fun adaptAccent(c: Color, dark: Boolean): Color = when {
 }
 
 private fun darkScheme(accent: Color, pureBlack: Boolean): ColorScheme {
-    val bg = if (pureBlack) Color.Black else Color(0xFF130E18)
+    val bg = if (pureBlack) Color.Black else Color(0xFF121212)
     val tint = { a: Float -> accent.copy(alpha = a).compositeOver(bg) }
     val onAccent = if (accent.luminance() > 0.5f) Color.Black else Color.White
     return darkColorScheme(
@@ -70,18 +70,18 @@ private fun darkScheme(accent: Color, pureBlack: Boolean): ColorScheme {
         tertiary = BrandViolet,
         background = bg, onBackground = Color.White,
         surface = bg, onSurface = Color.White,
-        surfaceVariant = Color(0xFF241C2B), onSurfaceVariant = Color(0xFFBFB6C6),
+        surfaceVariant = Color(0xFF2A2A2A), onSurfaceVariant = Color(0xFFAEAEAE),
         surfaceContainerLowest = bg,
-        surfaceContainerLow = if (pureBlack) Color(0xFF0C090F) else Color(0xFF19131F),
-        surfaceContainer = if (pureBlack) Color(0xFF130F17) else Color(0xFF1E1725),
-        surfaceContainerHigh = if (pureBlack) Color(0xFF1B1521) else Color(0xFF261E2E),
-        surfaceContainerHighest = if (pureBlack) Color(0xFF282030) else Color(0xFF32283B),
-        outline = Color(0xFF5A4E64), outlineVariant = Color(0xFF2E2536)
+        surfaceContainerLow = if (pureBlack) Color(0xFF101010) else Color(0xFF191919),
+        surfaceContainer = if (pureBlack) Color(0xFF1D1D1D) else Color(0xFF212121),
+        surfaceContainerHigh = if (pureBlack) Color(0xFF242424) else Color(0xFF2A2A2A),
+        surfaceContainerHighest = if (pureBlack) Color(0xFF323232) else Color(0xFF383838),
+        outline = Color(0xFF555555), outlineVariant = Color(0xFF333333)
     )
 }
 
 private fun lightScheme(accent: Color): ColorScheme {
-    val bg = Color(0xFFFBF7FA)
+    val bg = Color(0xFFFFFFFF)
     val tint = { a: Float -> accent.copy(alpha = a).compositeOver(Color.White) }
     return lightColorScheme(
         primary = accent, onPrimary = Color.White,
@@ -91,13 +91,13 @@ private fun lightScheme(accent: Color): ColorScheme {
         tertiary = BrandViolet,
         background = bg, onBackground = Color(0xFF111318),
         surface = bg, onSurface = Color(0xFF111318),
-        surfaceVariant = Color(0xFFEDE5EC), onSurfaceVariant = Color(0xFF665C69),
+        surfaceVariant = Color(0xFFEDEDED), onSurfaceVariant = Color(0xFF606060),
         surfaceContainerLowest = Color.White,
-        surfaceContainerLow = Color(0xFFF6F0F5),
-        surfaceContainer = Color(0xFFF1EAF0),
-        surfaceContainerHigh = Color.White,
-        surfaceContainerHighest = Color(0xFFE8DFE7),
-        outline = Color(0xFFB9ADBA), outlineVariant = Color(0xFFE6DCE5)
+        surfaceContainerLow = Color(0xFFF7F7F7),
+        surfaceContainer = Color(0xFFF2F2F2),
+        surfaceContainerHigh = Color(0xFFF0F0F0),
+        surfaceContainerHighest = Color(0xFFE5E5E5),
+        outline = Color(0xFFB5B5B5), outlineVariant = Color(0xFFE2E2E2)
     )
 }
 
@@ -106,25 +106,25 @@ private val Poppins = androidx.compose.ui.text.font.FontFamily(
 )
 
 /** Uygulamanın yazı tipi (OFL lisanslı). Logo yazısı Poppins olarak kalır. */
-val DmSans = androidx.compose.ui.text.font.FontFamily(
-    androidx.compose.ui.text.font.Font(com.novay.sound.R.font.dm_sans_regular, FontWeight.Normal),
-    androidx.compose.ui.text.font.Font(com.novay.sound.R.font.dm_sans_medium, FontWeight.Medium),
-    androidx.compose.ui.text.font.Font(com.novay.sound.R.font.dm_sans_semibold, FontWeight.SemiBold),
-    androidx.compose.ui.text.font.Font(com.novay.sound.R.font.dm_sans_bold, FontWeight.Bold)
+val Roboto = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(com.novay.sound.R.font.roboto_regular, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(com.novay.sound.R.font.roboto_medium, FontWeight.Medium),
+    androidx.compose.ui.text.font.Font(com.novay.sound.R.font.roboto_semibold, FontWeight.SemiBold),
+    androidx.compose.ui.text.font.Font(com.novay.sound.R.font.roboto_bold, FontWeight.Bold)
 )
 
 private val NovayTypography = Typography().run {
-    fun androidx.compose.ui.text.TextStyle.dm(weight: FontWeight, spacing: Float = 0f) =
-        copy(fontFamily = DmSans, fontWeight = weight, letterSpacing = spacing.sp)
+    fun androidx.compose.ui.text.TextStyle.rb(weight: FontWeight, spacing: Float = 0f) =
+        copy(fontFamily = Roboto, fontWeight = weight, letterSpacing = spacing.sp)
     copy(
-        displayLarge = displayLarge.dm(FontWeight.Bold, -1f), displayMedium = displayMedium.dm(FontWeight.Bold, -0.8f),
-        displaySmall = displaySmall.dm(FontWeight.Bold, -0.6f),
-        headlineLarge = headlineLarge.dm(FontWeight.Bold, -0.6f), headlineMedium = headlineMedium.dm(FontWeight.Bold, -0.6f),
-        headlineSmall = headlineSmall.dm(FontWeight.Bold, -0.4f),
-        titleLarge = titleLarge.dm(FontWeight.Bold, -0.3f), titleMedium = titleMedium.dm(FontWeight.SemiBold),
-        titleSmall = titleSmall.dm(FontWeight.SemiBold),
-        bodyLarge = bodyLarge.dm(FontWeight.Normal), bodyMedium = bodyMedium.dm(FontWeight.Normal), bodySmall = bodySmall.dm(FontWeight.Normal),
-        labelLarge = labelLarge.dm(FontWeight.SemiBold), labelMedium = labelMedium.dm(FontWeight.Medium), labelSmall = labelSmall.dm(FontWeight.Medium)
+        displayLarge = displayLarge.rb(FontWeight.Bold, -1f), displayMedium = displayMedium.rb(FontWeight.Bold, -0.8f),
+        displaySmall = displaySmall.rb(FontWeight.Bold, -0.6f),
+        headlineLarge = headlineLarge.rb(FontWeight.Bold, -0.6f), headlineMedium = headlineMedium.rb(FontWeight.Bold, -0.6f),
+        headlineSmall = headlineSmall.rb(FontWeight.Bold, -0.4f),
+        titleLarge = titleLarge.rb(FontWeight.Bold, -0.3f), titleMedium = titleMedium.rb(FontWeight.SemiBold),
+        titleSmall = titleSmall.rb(FontWeight.SemiBold),
+        bodyLarge = bodyLarge.rb(FontWeight.Normal), bodyMedium = bodyMedium.rb(FontWeight.Normal), bodySmall = bodySmall.rb(FontWeight.Normal),
+        labelLarge = labelLarge.rb(FontWeight.SemiBold), labelMedium = labelMedium.rb(FontWeight.Medium), labelSmall = labelSmall.rb(FontWeight.Medium)
     )
 }
 

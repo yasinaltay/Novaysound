@@ -1,6 +1,7 @@
 package com.novay.sound.ui.player
 
 import com.novay.sound.ui.theme.Ph
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.novay.sound.playback.PlayerState
 import com.novay.sound.ui.components.Artwork
 
-/** Alt menünün üstünde yüzen, kapak rengiyle hafif renklenen oynatıcı kartı. */
+/** Alt menüye yapışık küçük oynatıcı; üst kenarı ilerleme çizgisi. */
 @Composable
 fun MiniPlayer(
     state: PlayerState,
@@ -72,43 +73,35 @@ fun MiniPlayer(
             }
         )
     }
-    Surface(
-        onClick = onOpen,
-        shape = RoundedCornerShape(16.dp),
-        color = scheme.primary.copy(alpha = 0.14f).compositeOver(scheme.surfaceContainerHigh),
-        shadowElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
-            .graphicsLayer {
-                translationX = offset.value
-                alpha = 1f - (kotlin.math.abs(offset.value) / (threshold * 3)).coerceIn(0f, 0.5f)
-            }
-            .then(swipe)
-    ) {
-        Column {
-            Row(Modifier.padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Artwork(song.thumbnailUrl, Modifier.size(44.dp), corner = 10.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(song.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(state.liveTitle ?: song.artist, style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Column(Modifier.fillMaxWidth().background(scheme.surfaceContainer)) {
+        LinearProgressIndicator(
+            progress = { progress.coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(2.dp),
+            trackColor = scheme.onSurface.copy(alpha = 0.10f),
+            gapSize = 0.dp,
+            drawStopIndicator = {}
+        )
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onOpen).then(swipe)
+                .graphicsLayer {
+                    translationX = offset.value
+                    alpha = 1f - (kotlin.math.abs(offset.value) / (threshold * 3)).coerceIn(0f, 0.5f)
                 }
-                IconButton(onClick = onToggle) {
-                    Icon(if (state.isPlaying) Ph.Pause else Ph.PlayArrow,
-                        if (state.isPlaying) "Duraklat" else "Oynat", Modifier.size(30.dp))
-                }
-                IconButton(onClick = onNext) { Icon(Ph.SkipNext, "Sonraki") }
-                IconButton(onClick = onClose) { Icon(Ph.Close, "Kapat", tint = scheme.onSurfaceVariant) }
+                .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Artwork(song.thumbnailUrl, Modifier.size(48.dp), corner = 4.dp)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(song.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(state.liveTitle ?: song.artist, style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 6.dp)) {
-                LinearProgressIndicator(
-                    progress = { progress.coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(3.dp),
-                    trackColor = scheme.onSurface.copy(alpha = 0.12f),
-                    drawStopIndicator = {}
-                )
+            IconButton(onClick = onToggle) {
+                Icon(if (state.isPlaying) Ph.Pause else Ph.PlayArrow, if (state.isPlaying) "Duraklat" else "Oynat", Modifier.size(26.dp))
             }
+            IconButton(onClick = onNext) { Icon(Ph.SkipNext, "Sonraki") }
+            IconButton(onClick = onClose) { Icon(Ph.Close, "Kapat", tint = scheme.onSurfaceVariant) }
         }
     }
 }

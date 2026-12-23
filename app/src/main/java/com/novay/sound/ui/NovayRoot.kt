@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import com.novay.sound.ui.radio.RadioScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
@@ -27,6 +26,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -92,7 +93,7 @@ private val TABS = listOf(
     Tab("home", "Ana sayfa", Ph.Home, Ph.HomeFill),
     Tab("search", "Ara", Ph.Search, Ph.SearchFill),
     Tab("radio", "Radyo", Ph.Radio, Ph.RadioFill),
-    Tab("library", "Kitaplık", Ph.LibraryMusic, Ph.LibraryFill)
+    Tab("library", "Kitaplık", Ph.Bookmark, Ph.BookmarkFill)
 )
 
 @Composable
@@ -104,6 +105,7 @@ fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
     NovayTheme(darkTheme = darkTheme, pureBlack = settings.pureBlack, accent = accent) {
         val nav = rememberNavController()
         val snackbar = remember { SnackbarHostState() }
+        var glow by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
         var showPlayer by rememberSaveable { mutableStateOf(false) }
         val actions = vm.actions
         val currentId = state.song?.id
@@ -127,8 +129,11 @@ fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
         ) {
 
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            val onHome = nav.currentBackStackEntryAsState().value?.destination?.route.let { it == null || it == "home" }
+            if (onHome) HomeGlow(accent) { glow }
             Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
+                containerColor = if (onHome) Color.Transparent else MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.onBackground,
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
                     if (nav.currentBackStackEntryAsState().value?.destination?.route !in setOf("car", "wrapped")) Column {
@@ -147,6 +152,7 @@ fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
                             onOpenCar = { nav.navigate("car") },
                             onMood = vm::playMood,
                             onVoice = vm::playFromSearch,
+                            onGlow = { glow = it },
                             tools = HomeTools(
                                 onLyricsSearch = vm::openLyricsSearch,
                                 onDuration = vm::makeDurationPlaylist,
@@ -262,10 +268,10 @@ private fun BottomBar(nav: NavHostController) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val scheme = MaterialTheme.colorScheme
-    // Dört eşit sütun: simge ve yazı her telefonda ortalı, seçili sekme dolu simge + vurgu rengi
+    // Dört eşit sütun; seçili sekme dolu simge ve parlak yazı
     Row(
-        Modifier.fillMaxWidth().background(scheme.surfaceContainerLow).navigationBarsPadding()
-            .padding(horizontal = 8.dp, vertical = 6.dp).selectableGroup()
+        Modifier.fillMaxWidth().background(scheme.surfaceContainer).navigationBarsPadding()
+            .padding(horizontal = 8.dp, vertical = 4.dp).selectableGroup()
     ) {
         TABS.forEach { tab ->
             val owner = when {
@@ -276,26 +282,38 @@ private fun BottomBar(nav: NavHostController) {
                 else -> "home" // ayarlar, istatistik, sanatçı, akıllı liste… ana sayfa sekmesine ait
             }
             val selected = owner == tab.route
-            val color by animateColorAsState(if (selected) scheme.primary else scheme.onSurfaceVariant, label = "sekme")
-            val pill by animateColorAsState(if (selected) scheme.primaryContainer else Color.Transparent, label = "zemin")
+            val color = if (selected) scheme.onSurface else scheme.onSurfaceVariant
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                     .selectable(selected = selected, role = Role.Tab, onClick = { nav.navigateTab(tab.route) })
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box(Modifier.size(width = 56.dp, height = 30.dp).background(pill, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
-                    Icon(if (selected) tab.selectedIcon else tab.icon, null, Modifier.size(24.dp),
-                        tint = if (selected) scheme.onPrimaryContainer else color)
-                }
+                Icon(if (selected) tab.selectedIcon else tab.icon, null, Modifier.size(26.dp), tint = color)
                 Text(
-                    tab.label, color = color, maxLines = 1, softWrap = false,
-                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp),
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    modifier = Modifier.padding(top = 3.dp)
+                    tab.label, color = color, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(top = 4.dp)
                 )
             }
         }
+    }
+}
+
+/** Ana sayfanın üstünde, durum çubuğunun arkasından başlayan yumuşak renk geçişi (marka moru + vurgu rengi). */
+@Composable
+private fun HomeGlow(accent: Color, strength: () -> Float) {
+    val bg = MaterialTheme.colorScheme.background
+    val dark = bg.luminance() < 0.5f
+    val a = if (dark) 0.42f else 0.20f
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(380.dp).graphicsLayer { alpha = strength() }) {
+        fun blob(c: Color, x: Float, y: Float, r: Float) = drawRect(
+            androidx.compose.ui.graphics.Brush.radialGradient(
+                listOf(c.copy(alpha = a), Color.Transparent), androidx.compose.ui.geometry.Offset(size.width * x, size.height * y), size.width * r
+            )
+        )
+        blob(com.novay.sound.ui.theme.BrandViolet, 0.15f, 0f, 0.95f)
+        blob(accent, 1f, 0.12f, 0.75f)
+        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, bg), startY = size.height * 0.45f))
     }
 }
 

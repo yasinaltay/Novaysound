@@ -57,11 +57,11 @@ import com.novay.sound.data.model.Song
 import com.novay.sound.data.repository.LibraryRepository
 import com.novay.sound.data.youtube.YouTubeRepository
 import com.novay.sound.ui.components.EmptyState
-import com.novay.sound.ui.components.QuickTile
-import com.novay.sound.ui.components.SectionTitle
+import com.novay.sound.ui.components.PlainChip
+import com.novay.sound.ui.components.SectionHeader
+import com.novay.sound.ui.components.SongPager
 import com.novay.sound.ui.components.SongActions
 import com.novay.sound.ui.components.SongCard
-import com.novay.sound.ui.components.SongRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -121,6 +121,7 @@ fun HomeScreen(
     onMood: (Mood) -> Unit,
     onVoice: (String) -> Unit = {},
     tools: HomeTools = HomeTools(),
+    onGlow: (Float) -> Unit = {},
     vm: HomeViewModel = hiltViewModel()
 ) {
     val recent by vm.recent.collectAsStateWithLifecycle()
@@ -132,37 +133,27 @@ fun HomeScreen(
     var durationDialog by rememberSaveable { mutableStateOf(false) }
     var artistDialog by rememberSaveable { mutableStateOf(false) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+    val voiceLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { r -> r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(onVoice) }
+    // Üstteki renk geçişi aşağı kaydırdıkça söner
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    androidx.compose.runtime.LaunchedEffect(list) {
+        androidx.compose.runtime.snapshotFlow {
+            if (list.firstVisibleItemIndex > 1) 0f else (1f - (list.firstVisibleItemIndex * 200 + list.firstVisibleItemScrollOffset) / 700f).coerceIn(0f, 1f)
+        }.collect(onGlow)
+    }
+
+    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp),
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Image(painterResource(R.drawable.logo_mark), null, Modifier.size(30.dp))
                 Spacer(Modifier.width(8.dp))
                 BrandTitle(Modifier.weight(1f), fontSize = 20.sp)
-                IconButton(onClick = onOpenCar) { Icon(Ph.DirectionsCar, "Araç modu") }
-                CastButton()
-                IconButton(onClick = onOpenSettings) { Icon(Ph.Settings, "Ayarlar") }
-            }
-        }
-        // Arama çubuğu: dokununca arama ekranı, mikrofonla sesli komut
-        item {
                 // Sesli asistan: "90'lardan hareketli Türkçe pop çal", "Tarkan gibi şarkılar"...
-                val voiceLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-                    androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
-                ) { r -> r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(onVoice) }
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(54.dp)
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(27.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .clickable(onClick = onOpenSearch).padding(start = 18.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Ph.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Şarkı, sanatçı veya albüm ara", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
                 IconButton(onClick = {
                     runCatching {
                         voiceLauncher.launch(
@@ -173,27 +164,15 @@ fun HomeScreen(
                         )
                     }
                 }) { Icon(Ph.Mic, "Sesli asistan") }
-                }
+                CastButton()
+                IconButton(onClick = onOpenSettings) { Icon(Ph.Settings, "Ayarlar") }
+            }
         }
-
-        // Tek dokunuşla başla: favoriler karışık + son çalınanlar
-        val tiles = recent.take(if (favorites.isEmpty()) 6 else 5)
-        if (tiles.isNotEmpty() || favorites.isNotEmpty()) item {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val cells = buildList<@Composable (Modifier) -> Unit> {
-                    if (favorites.isNotEmpty()) add { m ->
-                        QuickTile("Karışık favoriler", { actions.play(favorites.shuffled(), 0) }, m, icon = Ph.Shuffle)
-                    }
-                    tiles.forEachIndexed { i, song ->
-                        add { m -> QuickTile(song.title, { actions.play(recent, i) }, m, artwork = song.thumbnailUrl, current = song.id == currentId) }
-                    }
-                }
-                cells.chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { cell -> cell(Modifier.weight(1f)) }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
+        item {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (favorites.isNotEmpty()) item { PlainChip("Karışık favoriler") { actions.play(favorites.shuffled(), 0) } }
+                if (s.on(Toggle.SHOW_MOODS)) items(Mood.entries.toList()) { m -> PlainChip(m.label) { onMood(m) } }
+                item { PlainChip("Araç modu", onOpenCar) }
             }
         }
 
@@ -206,53 +185,36 @@ fun HomeScreen(
             }
         }
 
-        if (s.on(Toggle.SHOW_SMART) && (recent.isNotEmpty() || favorites.isNotEmpty())) {
-            item { SectionTitle("Senin için") }
-            item { SmartListCards(onOpenSmart) }
-        }
-
-        if (s.on(Toggle.SHOW_MOODS)) {
-            item { SectionTitle("Ruh haline göre") }
-            item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(Mood.entries.toList()) { m ->
-                        AssistChip(onClick = { onMood(m) }, leadingIcon = { ChipIcon(m.icon()) }, label = { Text(m.label) })
-                    }
-                }
-            }
-        }
-
         if (s.on(Toggle.SHOW_QUICK) && quick.isNotEmpty()) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionTitle("Hızlı seçimler", Modifier.weight(1f))
-                    IconButton(onClick = { vm.refreshQuickPicks(force = true) }, modifier = Modifier.padding(top = 12.dp, end = 4.dp)) {
-                        Icon(Ph.Refresh, "Yenile")
-                    }
+                SectionHeader("Hızlı seçimler", { actions.play(quick, 0) }) {
+                    IconButton(onClick = { vm.refreshQuickPicks(force = true) }) { Icon(Ph.Refresh, "Yenile", Modifier.size(20.dp)) }
                 }
             }
-            itemsIndexed(quick, key = { _, s -> "q" + s.id }) { i, song ->
-                SongRow(song, song.id == currentId, actions, onClick = { actions.play(quick, i) })
+            item { SongPager(quick, currentId, actions) }
+        }
+        pagerSection("Son çalınanlar", recent.take(20), currentId, actions)
+        if (s.on(Toggle.SHOW_SMART) && (recent.isNotEmpty() || favorites.isNotEmpty())) {
+            item { SectionHeader("Senin için") }
+            item { SmartListCards(onOpenSmart) }
+        }
+        if (s.on(Toggle.SHOW_TRENDING)) pagerSection("Türkiye'de trend", trending, currentId, actions)
+        if (favorites.isNotEmpty()) {
+            item { SectionHeader("Favoriler", { actions.play(favorites, 0) }) }
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    itemsIndexed(favorites, key = { _, x -> x.id }) { i, song -> SongCard(song, onClick = { actions.play(favorites, i) }) }
+                }
             }
         }
+        pagerSection("En çok dinlenenler", mostPlayed.take(20), currentId, actions)
 
-        if (s.on(Toggle.SHOW_TRENDING)) horizontalSection("Türkiye'de trend", trending, actions)
-        horizontalSection("Son çalınanlar", recent.drop(5), actions)
-        horizontalSection("Favoriler", favorites, actions)
-
-        if (mostPlayed.isNotEmpty()) {
-            item { SectionTitle("En çok dinlenenler") }
-            itemsIndexed(mostPlayed.take(10), key = { _, s -> "m" + s.id }) { i, song ->
-                SongRow(song, song.id == currentId, actions, onClick = { actions.play(mostPlayed, i) })
-            }
-        }
-
-        item { SectionTitle("Araçlar") }
+        item { SectionHeader("Araçlar") }
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { AssistChip(onClick = tools.onLyricsSearch, leadingIcon = { ChipIcon(Ph.Lyrics) }, label = { Text("Sözden şarkı bul") }) }
-                item { AssistChip(onClick = { durationDialog = true }, leadingIcon = { ChipIcon(Ph.Timer) }, label = { Text("Süreye göre liste") }) }
-                item { AssistChip(onClick = { artistDialog = true }, leadingIcon = { ChipIcon(Ph.Users) }, label = { Text("Çoklu sanatçı radyosu") }) }
+                item { PlainChip("Sözden şarkı bul", tools.onLyricsSearch) }
+                item { PlainChip("Süreye göre liste") { durationDialog = true } }
+                item { PlainChip("Çoklu sanatçı radyosu") { artistDialog = true } }
             }
         }
     }
@@ -262,31 +224,12 @@ fun HomeScreen(
         onStart = { artistDialog = false; tools.onMultiArtist(it) })
 }
 
-@Composable
-private fun ChipIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) =
-    Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-
-private fun Mood.icon() = when (this) {
-    Mood.SPORT -> Ph.Barbell; Mood.FOCUS -> Ph.Headphones; Mood.ROAD -> Ph.Road; Mood.CALM -> Ph.Bedtime
-    Mood.PARTY -> Ph.Confetti; Mood.ROMANTIC -> Ph.FavoriteBorder; Mood.SAD -> Ph.Rain; Mood.RAP -> Ph.Stage
-    Mood.KARADENIZ -> Ph.Waves; Mood.TURKU -> Ph.Guitar
-}
-
-private fun androidx.compose.foundation.lazy.LazyListScope.horizontalSection(
-    title: String, songs: List<Song>, actions: SongActions
+private fun androidx.compose.foundation.lazy.LazyListScope.pagerSection(
+    title: String, songs: List<Song>, currentId: String?, actions: SongActions
 ) {
     if (songs.isEmpty()) return
-    item(key = "title_$title") { SectionTitle(title) }
-    item(key = "row_$title") {
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            itemsIndexed(songs, key = { _, s -> s.id }) { i, song ->
-                SongCard(song, onClick = { actions.play(songs, i) })
-            }
-        }
-    }
+    item(key = "title_$title") { SectionHeader(title, { actions.play(songs, 0) }) }
+    item(key = "row_$title") { SongPager(songs, currentId, actions) }
 }
 
 @Composable

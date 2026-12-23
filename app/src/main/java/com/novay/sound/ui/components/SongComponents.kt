@@ -2,6 +2,7 @@ package com.novay.sound.ui.components
 
 import com.novay.sound.ui.theme.Ph
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -135,15 +135,15 @@ fun SongRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Artwork(song.thumbnailUrl, Modifier.size(56.dp), corner = 10.dp)
+            Artwork(song.thumbnailUrl, Modifier.size(56.dp), corner = 6.dp)
             if (isCurrent) {
-                Box(Modifier.size(56.dp).clip(RoundedCornerShape(10.dp))
+                Box(Modifier.size(56.dp).clip(RoundedCornerShape(6.dp))
                     .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f)))
                 EqualizerBars(Modifier.size(18.dp), animate = LocalNowPlaying.current.playing)
             }
         }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 song.title,
                 style = MaterialTheme.typography.bodyLarge,
@@ -225,27 +225,49 @@ fun SongMenu(song: Song, actions: SongActions, expanded: Boolean, onDismiss: () 
     }
 }
 
-/** Ana ekrandaki tek dokunuşluk kutu: kapak ya da simge + başlık. */
+/** Dörtlü sıralar halinde yana kayan şarkı listesi; sonraki sütunun ucu görünür. */
 @Composable
-fun QuickTile(
-    title: String, onClick: () -> Unit, modifier: Modifier = Modifier,
-    artwork: String? = null, icon: ImageVector? = null, current: Boolean = false
-) {
-    Row(
-        modifier.height(58.dp).clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically
+fun SongPager(songs: List<Song>, currentId: String?, actions: SongActions) {
+    val columns = remember(songs) { songs.chunked(4) }
+    val state = androidx.compose.foundation.lazy.rememberLazyListState()
+    androidx.compose.foundation.lazy.LazyRow(
+        state = state,
+        flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(
+            state, androidx.compose.foundation.gestures.snapping.SnapPosition.Start
+        )
     ) {
-        if (icon != null) Box(Modifier.size(58.dp).background(com.novay.sound.ui.theme.BrandGradient), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = androidx.compose.ui.graphics.Color.White)
-        } else Artwork(artwork, Modifier.size(58.dp), corner = 0.dp)
-        Text(
-            title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-            color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 10.dp)
+        items(columns.size) { c ->
+            Column(if (columns.size == 1) Modifier.fillParentMaxWidth() else Modifier.fillParentMaxWidth(0.92f)) {
+                columns[c].forEachIndexed { i, song ->
+                    SongRow(song, song.id == currentId, actions, onClick = { actions.play(songs, c * 4 + i) })
+                }
+            }
+        }
+    }
+}
+
+/** Bölüm başlığı, sağında "Tümünü çal". */
+@Composable
+fun SectionHeader(title: String, onPlayAll: (() -> Unit)? = null, extra: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        extra()
+        if (onPlayAll != null) Text(
+            "Tümünü çal", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
+            modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape)
+                .border(1.dp, MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape)
+                .clickable(onClick = onPlayAll).padding(horizontal = 14.dp, vertical = 8.dp)
         )
     }
 }
+
+/** Düz gri düğme (ruh hali, araçlar). */
+@Composable
+fun PlainChip(text: String, onClick: () -> Unit) = Text(
+    text, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
+    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+        .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp)
+)
 
 fun shareSong(context: android.content.Context, song: Song) {
     val text = "${song.title} – ${song.artist}\n${song.shareUrl}"
