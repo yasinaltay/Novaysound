@@ -49,6 +49,17 @@ class ScreenshotTest {
         throw AssertionError("Ekranda yok: $text")
     }
 
+    /** Alt menü sekmesi: aynı yazı ekranda başka yerde de olabilir, en alttakine dokun. */
+    private fun tab(text: String) {
+        repeat(4) {
+            val at = try { device.wait(Until.findObjects(By.text(text)), 5_000)?.maxByOrNull { it.visibleCenter.y }?.visibleCenter }
+                catch (e: StaleObjectException) { null }
+            if (at != null) { device.click(at.x, at.y); device.waitForIdle(2_000); return }
+            Thread.sleep(500)
+        }
+        throw AssertionError("Sekme yok: $text")
+    }
+
     @Test fun ekranlar() {
         device.executeShellCommand("mkdir -p $dir")
         // Günümüz telefonu boyutu (411 dp genişlik)
@@ -78,14 +89,20 @@ class ScreenshotTest {
         device.swipe(device.displayWidth / 2, device.displayHeight * 6 / 10, device.displayWidth / 2, device.displayHeight / 5, 20)
         shot("2_ana_sayfa_alt")
 
-        tap("Kitaplık")
+        tab("Kitaplık")
         shot("3_kitaplik")
         device.wait(Until.findObject(By.desc("Seçenekler")), 5_000).click()
         shot("4_sarki_menusu")
         tap("Bu şarkıyı bir daha önerme")
 
-        tap("Ana sayfa")
-        device.swipe(device.displayWidth / 2, device.displayHeight / 4, device.displayWidth / 2, device.displayHeight * 8 / 10, 10)
+        tab("Ana sayfa")
+        // Liste internetten yüklenince uzar: en üste gelene kadar kaydır
+        repeat(8) {
+            if (!device.hasObject(By.desc("Ayarlar"))) {
+                device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 10, device.displayWidth / 2, device.displayHeight * 7 / 10, 15)
+                device.waitForIdle(1_500)
+            }
+        }
         tap("Ayarlar")
         shot("5_ayarlar")
         tap("Görünüm")
@@ -95,18 +112,18 @@ class ScreenshotTest {
         tap("Karanlık")
         shot("7_koyu_tema_mor")
         tap("Pembe")
-        tap("Ana sayfa")
+        tab("Ana sayfa")
         shot("8_ana_sayfa_koyu")
         // Mini oynatıcıdan tam ekran oynatıcı
         device.wait(Until.hasObject(By.desc("Sonraki")), 5_000)
-        device.findObjects(By.text("Işıltılı Gece")).maxBy { it.visibleBounds.top }.click()
+        tab("Işıltılı Gece")
         assertTrue(device.wait(Until.hasObject(By.text("Sözler")), 8_000))
         shot("9_oynatici")
         device.pressBack()
         Thread.sleep(800)
-        tap("Radyo")
+        tab("Radyo")
         shot("a_radyo")
-        tap("Ara")
+        tab("Ara")
         shot("b_ara")
         inst.runOnMainSync { c.release() }
     }
