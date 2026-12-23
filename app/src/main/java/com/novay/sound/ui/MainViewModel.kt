@@ -155,6 +155,8 @@ class MainViewModel @Inject constructor(
     fun removeWord(w: com.novay.sound.data.learn.SavedWord) = wordBook.remove(w)
     fun setToggle(t: com.novay.sound.data.settings.Toggle, on: Boolean) = viewModelScope.launch { settingsRepo.setToggle(t, on) }
     suspend fun lyrics(song: Song): Lyrics? = lyricsRepo.get(song)
+    val lyricsOffsets = lyricsRepo.offsets
+    fun setLyricsOffset(songId: String, ms: Long?) = lyricsRepo.setOffset(songId, ms)
 
     fun addToPlaylist(playlistId: Long, song: Song) = viewModelScope.launch {
         val added = library.addToPlaylist(playlistId, song)

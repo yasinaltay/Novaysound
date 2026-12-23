@@ -84,6 +84,9 @@ fun LyricsPane(
         value = null
         if (lines.isNotEmpty() && (translateOn || learnOn)) value = runCatching { vm.translateLyrics(song, lines) }.getOrNull()
     }
+    val offsets by vm.lyricsOffsets.collectAsStateWithLifecycle()
+    val offset = offsets[song.id] ?: 0L
+    var aligning by remember(song.id) { mutableStateOf(false) }
     var wordDialog by remember { mutableStateOf<Pair<String, String>?>(null) } // kelime, satır
 
     Column(modifier) {
@@ -98,6 +101,9 @@ fun LyricsPane(
             androidx.compose.material3.FilterChip(selected = learnOn,
                 onClick = { vm.setToggle(com.novay.sound.data.settings.Toggle.LEARN_MODE, !learnOn) },
                 label = { Text("📖 Öğren", maxLines = 1) })
+            if (lyrics.isSynced) androidx.compose.material3.FilterChip(selected = aligning,
+                onClick = { aligning = !aligning },
+                label = { Text("⏱ Eşitle", maxLines = 1) })
             Text(
                 when {
                     downloading -> "Çeviri modeli indiriliyor (~30 MB)…"
@@ -109,13 +115,26 @@ fun LyricsPane(
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
+        if (lyrics?.isSynced == true && aligning) Column(Modifier.fillMaxWidth()) {
+            Text("Şu an söylenen satıra dokun. Ayar bu şarkı için saklanır.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.TextButton(onClick = { vm.setLyricsOffset(song.id, offset - 250) }) { Text("Daha geç") }
+                Text(if (offset == 0L) "0 sn" else "%+.2f sn".format(offset / 1000f), style = MaterialTheme.typography.labelLarge)
+                androidx.compose.material3.TextButton(onClick = { vm.setLyricsOffset(song.id, offset + 250) }) { Text("Daha erken") }
+                if (song.id in offsets) androidx.compose.material3.TextButton(onClick = { vm.setLyricsOffset(song.id, null) }) { Text("Sıfırla") }
+            }
+        } else if (lyrics?.isSynced == true && lyrics.approx && song.id !in offsets) Text(
+            "Bu sözler başka bir kayda ait olabilir, zamanı kayabilir. Düzeltmek için Eşitle'ye dokun.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (val s = ui) {
                 LyricsUi.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 LyricsUi.NotFound -> EmptyState(Icons.Default.MusicOff, "Bu şarkının sözleri bulunamadı", Modifier.align(Alignment.Center))
                 is LyricsUi.Ready -> {
                     val synced = s.lyrics.isSynced
-                    val current = if (synced) s.lyrics.synced.indexOfLast { it.timeMs <= positionMs + 300 }.coerceAtLeast(0) else -1
+                    val current = if (synced) s.lyrics.lineAt(positionMs, offset).coerceAtLeast(0) else -1
                     val listState = rememberLazyListState()
                     if (synced) LaunchedEffect(current) { listState.animateScrollToItem((current - 2).coerceAtLeast(0)) }
                     LazyColumn(state = listState, contentPadding = PaddingValues(vertical = if (synced) 120.dp else 16.dp),
@@ -126,7 +145,11 @@ fun LyricsPane(
                             val tr = translation?.lines?.getOrNull(i)?.takeIf { translateOn && it.isNotBlank() && it != line }
                             Column(
                                 Modifier.fillMaxWidth()
-                                    .then(if (synced && !learnOn) Modifier.clickable { onSeek(s.lyrics.synced[i].timeMs) } else Modifier)
+                                    .then(if (synced && (aligning || !learnOn)) Modifier.clickable {
+                                        val t = s.lyrics.synced[i].timeMs
+                                        if (aligning) vm.setLyricsOffset(song.id, t - positionMs)
+                                        else onSeek((t - offset).coerceAtLeast(0))
+                                    } else Modifier)
                                     .padding(vertical = 8.dp)
                             ) {
                                 val style = androidx.compose.ui.text.TextStyle(
@@ -135,7 +158,7 @@ fun LyricsPane(
                                     fontWeight = if (active) FontWeight.ExtraBold else if (synced) FontWeight.Bold else FontWeight.Normal,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)
                                 )
-                                if (learnOn && translation != null && line != "♪") {
+                                if (learnOn && !aligning && translation != null && line != "♪") {
                                     // Her kelime dokunulabilir
                                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         line.split(' ').filter { it.isNotBlank() }.forEach { w ->

@@ -212,7 +212,11 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             kotlinx.coroutines.flow.combine(effects.carMode, settings.settings) { car, st -> car && st.on(Toggle.AUTO_LYRICS) }
                 .distinctUntilChanged()
-                .collect { startCarLyrics() }
+                .collect {
+                    startCarLyrics()
+                    // Söz iki yerde birden görünmesin: arabadayken kilit ekranı sözü durur, çıkınca döner
+                    player.currentMediaItem?.toSongOrNull()?.takeIf { !it.isRadio }?.let { startLockLyrics(it) }
+                }
         }
         scope.launch {
             kotlinx.coroutines.flow.combine(effects.carMode, settings.settings) { car, s -> car && s.on(Toggle.AUTO_SPEED) }
@@ -520,6 +524,8 @@ class PlaybackService : MediaLibraryService() {
     /** Müziği durdur, bildirimi ve medya kartını kaldır, servisi kapat (sıra kaydedilir, sonra kaldığın yerden açılır). */
     fun closePlayback() {
         closing = true
+        resumeAfterCall = false // görüşmedeyken kapatıldıysa sonra kendiliğinden başlamasın
+        offline.reset()
         if (alarmJob?.isActive == true) { alarmJob?.cancel(); player.volume = 1f }
         searchPlayJob?.cancel()
         saveQueue(sync = true)
@@ -599,7 +605,21 @@ class PlaybackService : MediaLibraryService() {
         sleepTimer.start(s.autoSleepMinutes)
     }
 
-    // ======================= Kilit ekranı sözleri (deneysel) =======================
+    private var extrasFor: String? = null
+
+    /** Şarkıya bağlı işler: atlanacak bölümler, kilit ekranı sözü, araba sözü. */
+    private fun startSongExtras(song: Song?) {
+        extrasFor = song?.id
+        if (song != null && !song.isRadio) {
+            loadSegments(song.id)
+            startLockLyrics(song)
+        } else {
+            lyricJob?.cancel()
+            skipJob?.cancel()
+            segments = emptyList()
+        }
+        startCarLyrics() // radyoda eski sözü de temizler
+    }
 
     // ======================= Android Auto şarkı sözü =======================
     private var carLyricJob: kotlinx.coroutines.Job? = null
@@ -616,7 +636,8 @@ class PlaybackService : MediaLibraryService() {
             val lyrics = runCatching { lyricsRepo.get(song) }.getOrNull()?.takeIf { it.isSynced } ?: return@launch
             var last = -2
             while (isActive && player.currentMediaItem?.videoId == song.id && effects.carMode.value && flags.on(Toggle.AUTO_LYRICS)) {
-                val idx = lyrics.synced.indexOfLast { it.timeMs <= player.currentPosition + 300 }
+                val idx = if (!lyricsRepo.isTimed(song.id, lyrics)) -1
+                    else lyrics.lineAt(player.currentPosition, lyricsRepo.offset(song.id) + flags.current.autoLyricsShift)
                 if (idx != last) {
                     last = idx
                     // Şarkı başlamadan (ilk satırdan önce) söz gösterme
@@ -632,6 +653,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun startLockLyrics(song: Song) {
         lyricJob?.cancel()
+        restoreArtists()
         // Arabada söz Auto ekranında ayrıca gösteriliyor; ikisi üst üste binmesin
         if (effects.carMode.value && flags.on(Toggle.AUTO_LYRICS)) return
         if (!flags.on(Toggle.LOCK_LYRICS)) return
@@ -639,12 +661,29 @@ class PlaybackService : MediaLibraryService() {
             val lyrics = runCatching { lyricsRepo.get(song) }.getOrNull()?.takeIf { it.isSynced } ?: return@launch
             var last = -1
             while (isActive && player.currentMediaItem?.videoId == song.id && flags.on(Toggle.LOCK_LYRICS)) {
-                val idx = lyrics.synced.indexOfLast { it.timeMs <= player.currentPosition + 300 }
+                val idx = if (!lyricsRepo.isTimed(song.id, lyrics)) -1
+                    else lyrics.lineAt(player.currentPosition, lyricsRepo.offset(song.id))
                 if (idx >= 0 && idx != last) {
                     last = idx
                     showLyricLine(lyrics.synced[idx].text.ifBlank { "♪" })
                 }
                 delay(400)
+            }
+        }
+    }
+
+    /** Kilit ekranı sözü sanatçı satırına yazılıyor: biten şarkılarda sanatçı adı geri gelsin. */
+    private fun restoreArtists() = scope.launch(Dispatchers.Main) {
+        for (i in 0 until player.mediaItemCount) {
+            val item = player.getMediaItemAt(i)
+            if (item.mediaMetadata.artist?.startsWith("♪ ") != true) continue
+            if (i == player.currentMediaItemIndex && lyricJob?.isActive == true) continue // söz hâlâ yazılıyor
+            val artist = item.toSongOrNull()?.artist ?: continue
+            replacingForLyrics = true
+            try {
+                player.replaceMediaItem(i, item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon().setArtist(artist).build()).build())
+            } finally {
+                replacingForLyrics = false
             }
         }
     }
@@ -781,6 +820,7 @@ class PlaybackService : MediaLibraryService() {
             }
             android.media.AudioManager.AUDIOFOCUS_LOSS -> {
                 // Başka bir müzik uygulaması başladı
+                resumeAfterCall = false
                 player.pause()
                 unduck()
                 carFocus = null
@@ -829,6 +869,7 @@ class PlaybackService : MediaLibraryService() {
             applySkipSilence()
             radioRetries = 0
             networkTries = 0
+            if (mediaItem?.videoId != currentId.value) retryCount.clear()
             // Kilit ekranı sözleri için yapılan meta güncellemesi: şarkı değişmedi
             if (replacingForLyrics || (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED &&
                     mediaItem != null && mediaItem.videoId == currentId.value)) return
@@ -850,13 +891,16 @@ class PlaybackService : MediaLibraryService() {
             prefetchUpcoming()
             song?.takeIf { !it.isRadio }?.let { s ->
                 scope.launch { library.onPlayed(s) }
-                loadSegments(s.id)
-                startLockLyrics(s)
             }
-            startCarLyrics() // radyoda eski sözü de temizler
+            startSongExtras(song)
             maybeExtendRadio()
             widget.update(song, player.isPlaying, upcoming())
             saveQueue()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            // İndirilenlerin son şarkısı bitti: internet geldiyse eski sıraya dön
+            if (playbackState == Player.STATE_ENDED) offline.onSongFinished(player)
         }
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
@@ -867,6 +911,8 @@ class PlaybackService : MediaLibraryService() {
             if (isPlaying) { closing = false; networkTries = 0; skipsInRow = 0 }
             if (isPlaying) {
                 maybeAutoSleep()
+                // Açılışta geri yüklenen şarkı: söz ve atlanacak bölümler henüz hazırlanmadı
+                player.currentMediaItem?.toSongOrNull()?.takeIf { it.id != extrasFor }?.let { startSongExtras(it) }
                 if (alarmPending) {
                     alarmPending = false
                     scope.launch { delay(3000); getSystemService(android.app.NotificationManager::class.java).cancel(ALARM_NOTIFICATION) }

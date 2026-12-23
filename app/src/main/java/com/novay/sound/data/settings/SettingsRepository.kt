@@ -65,6 +65,7 @@ data class AppSettings(
     val toggles: Map<Toggle, Boolean> = emptyMap(),
     val autoSleepHour: Int = 23,
     val autoSpeedStyle: Int = 2,
+    val autoLyricsShift: Int = 0,          // Arabada sözleri kaydır (ms), artı = daha erken
     val autoLyricsStyle: Int = 1,          // Auto'da söz: 0 alt satır, 1 başlık satırı (büyük)           // Auto'da hız: 0 alt satır, 1 başlık satırı, 2 kapak üstünde
     val autoSleepMinutes: Int = 30,
     val alarmHour: Int = 7,
@@ -124,6 +125,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             toggles = Toggle.entries.associateWith { t -> p[booleanPreferencesKey(t.key)] ?: t.default },
             autoSleepHour = p[intKey("auto_sleep_hour")] ?: 23,
             autoSpeedStyle = p[intKey("auto_speed_style")] ?: 2,
+            autoLyricsShift = p[intKey("auto_lyrics_shift")] ?: 0,
             autoLyricsStyle = p[intKey("auto_lyrics_style")] ?: 1,
             autoSleepMinutes = p[intKey("auto_sleep_minutes")] ?: 30,
             alarmHour = p[intKey("alarm_hour")] ?: 7,

@@ -19,6 +19,11 @@ class LrcParserTest {
         assertEquals(listOf("Merhaba", "Nakarat", "Nakarat"), lines.map { it.text })
     }
 
+    @Test fun offsetEtiketiUygulanir() {
+        assertEquals(listOf(9_500L), LrcParser.parse("[offset:+500]\n[00:10.00]a").map { it.timeMs })
+        assertEquals(listOf(10_500L), LrcParser.parse("[offset:-500]\n[00:10.00]a").map { it.timeMs })
+    }
+
     @Test fun bosMetinBosListe() = assertTrue(LrcParser.parse("").isEmpty())
 }
 

@@ -227,6 +227,9 @@ fun SettingsScreen(
             if (s.on(Toggle.AUTO_LYRICS)) {
                 ChipRow("Söz nerede görünsün", listOf(1, 0), s.autoLyricsStyle,
                     { if (it == 1) "Başlık satırında (büyük)" else "Alt satırda" }) { vm.setInt("auto_lyrics_style", it) }
+                ChipRow("Arabada söz zamanı (hep geç ya da hep erken geliyorsa)", listOf(-2000, -1000, -500, 0, 500, 1000, 2000), s.autoLyricsShift,
+                    { v -> val sn = "%.1f".format(kotlin.math.abs(v) / 1000f)
+                        if (v == 0) "Normal" else if (v > 0) "$sn sn erken" else "$sn sn geç" }) { vm.setInt("auto_lyrics_shift", it) }
             }
             SpeedToggleRow(s.on(Toggle.AUTO_SPEED)) { vm.setToggle(Toggle.AUTO_SPEED, it) }
             if (s.on(Toggle.AUTO_SPEED)) {

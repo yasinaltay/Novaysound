@@ -500,6 +500,7 @@ private fun TvNowPlaying(vm: MainViewModel, state: PlayerState, rvm: RadioViewMo
     val radioFavs by rvm.favorites.collectAsStateWithLifecycle()
     val songLiked by remember(song.id) { vm.isLiked(song.id) }.collectAsState(initial = false)
     val liked = if (song.isRadio) radioFavs.any { it.id == song.id } else songLiked
+    val offsets by vm.lyricsOffsets.collectAsStateWithLifecycle()
     var lyrics by remember(song.id) { mutableStateOf<Lyrics?>(null) }
     val playFocus = remember { FocusRequester() }
 
@@ -561,7 +562,7 @@ private fun TvNowPlaying(vm: MainViewModel, state: PlayerState, rvm: RadioViewMo
             }
             if (!song.isRadio) {
                 Spacer(Modifier.width(24.dp))
-                Box(Modifier.weight(1f).fillMaxHeight()) { TvLyrics(lyrics, state.positionMs) }
+                Box(Modifier.weight(1f).fillMaxHeight()) { TvLyrics(lyrics, state.positionMs + (offsets[song.id] ?: 0L)) }
             }
         }
     }
@@ -573,7 +574,7 @@ private fun TvLyrics(lyrics: Lyrics?, positionMs: Long) {
         lyrics == null -> Text("Şarkı sözü bulunamadı", color = Color.White.copy(alpha = 0.45f), fontSize = 20.sp, modifier = Modifier.align0())
         lyrics.isSynced -> {
             val lines = lyrics.synced
-            val current = lines.indexOfLast { it.timeMs <= positionMs + 300 }.coerceAtLeast(0)
+            val current = lyrics.lineAt(positionMs).coerceAtLeast(0)
             val list = rememberLazyListState()
             LaunchedEffect(current) { runCatching { list.animateScrollToItem((current - 3).coerceAtLeast(0)) } }
             LazyColumn(state = list, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp),
