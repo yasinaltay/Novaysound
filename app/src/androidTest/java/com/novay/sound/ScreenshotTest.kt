@@ -93,7 +93,8 @@ class ScreenshotTest {
         tap("Ana sayfa")
         shot("8_ana_sayfa_koyu")
         // Mini oynatıcıdan tam ekran oynatıcı
-        device.wait(Until.findObject(By.desc("Sonraki")), 5_000).parent.click()
+        device.wait(Until.hasObject(By.desc("Sonraki")), 5_000)
+        device.findObjects(By.text("Işıltılı Gece")).maxBy { it.visibleBounds.top }.click()
         assertTrue(device.wait(Until.hasObject(By.text("Sözler")), 8_000))
         shot("9_oynatici")
         tap("Kapat")

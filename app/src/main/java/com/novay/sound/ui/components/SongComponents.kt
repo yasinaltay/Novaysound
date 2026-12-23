@@ -222,7 +222,7 @@ fun SongMenu(song: Song, actions: SongActions, expanded: Boolean, onDismiss: () 
             item("Sıradaki olarak çal", Icons.Default.SkipNext) { actions.playNext(song) }
             item("Sıraya ekle", Icons.AutoMirrored.Filled.QueueMusic) { actions.enqueue(song) }
             if (!song.isLocal) item("Benzerlerini çal", Icons.Default.Radio) { actions.radio(song) }
-            item("Favorilere ekle / çıkar", Icons.Default.Favorite) { actions.toggleLike(song) }
+            if (actions.removeLabel != "Favorilerden kaldır") item("Favorilere ekle / çıkar", Icons.Default.Favorite) { actions.toggleLike(song) }
             item("Çalma listesine ekle", Icons.AutoMirrored.Filled.PlaylistAdd) { actions.addToPlaylist(song) }
             if (!song.isLocal) when (download) {
                 null, DlState.FAILED -> item("İndir", Icons.Default.Download) { actions.download(song) }

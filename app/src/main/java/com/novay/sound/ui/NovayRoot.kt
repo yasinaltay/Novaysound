@@ -16,14 +16,28 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.outlined.Radio
 import com.novay.sound.ui.radio.RadioScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -80,13 +94,13 @@ import androidx.compose.ui.unit.dp
 import com.novay.sound.ui.theme.NovayTheme
 import com.novay.sound.ui.theme.rememberArtworkAccent
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
 private val TABS = listOf(
-    Tab("home", "Ana sayfa", Icons.Default.Home),
-    Tab("search", "Ara", Icons.Default.Search),
-    Tab("radio", "Radyo", Icons.Default.Radio),
-    Tab("library", "Kitaplık", Icons.Default.LibraryMusic)
+    Tab("home", "Ana sayfa", Icons.Outlined.Home, Icons.Filled.Home),
+    Tab("search", "Ara", Icons.Outlined.Search, Icons.Filled.Search),
+    Tab("radio", "Radyo", Icons.Outlined.Radio, Icons.Filled.Radio),
+    Tab("library", "Kitaplık", Icons.Outlined.LibraryMusic, Icons.Filled.LibraryMusic)
 )
 
 @Composable
@@ -252,7 +266,12 @@ fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
 private fun BottomBar(nav: NavHostController) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
+    val scheme = MaterialTheme.colorScheme
+    // Dört eşit sütun: simge ve yazı her telefonda ortalı, seçili sekme dolu simge + vurgu rengi
+    Row(
+        Modifier.fillMaxWidth().background(scheme.surfaceContainerLow).navigationBarsPadding()
+            .padding(horizontal = 8.dp, vertical = 6.dp).selectableGroup()
+    ) {
         TABS.forEach { tab ->
             val owner = when {
                 route == null -> "home"
@@ -262,12 +281,25 @@ private fun BottomBar(nav: NavHostController) {
                 else -> "home" // ayarlar, istatistik, sanatçı, akıllı liste… ana sayfa sekmesine ait
             }
             val selected = owner == tab.route
-            NavigationBarItem(
-                selected = selected,
-                onClick = { nav.navigateTab(tab.route) },
-                icon = { Icon(tab.icon, null) },
-                label = { Text(tab.label, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
-            )
+            val color by animateColorAsState(if (selected) scheme.primary else scheme.onSurfaceVariant, label = "sekme")
+            val pill by animateColorAsState(if (selected) scheme.primaryContainer else Color.Transparent, label = "zemin")
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                    .selectable(selected = selected, role = Role.Tab, onClick = { nav.navigateTab(tab.route) })
+                    .padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(Modifier.size(width = 56.dp, height = 30.dp).background(pill, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+                    Icon(if (selected) tab.selectedIcon else tab.icon, null, Modifier.size(24.dp),
+                        tint = if (selected) scheme.onPrimaryContainer else color)
+                }
+                Text(
+                    tab.label, color = color, maxLines = 1, softWrap = false,
+                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp),
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
+            }
         }
     }
 }
