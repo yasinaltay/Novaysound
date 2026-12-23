@@ -1,5 +1,6 @@
 package com.novay.sound.ui.smart
 
+import com.novay.sound.ui.theme.Ph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,12 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.HistoryToggleOff
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,9 +52,9 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 private fun SmartList.icon(): ImageVector = when (this) {
-    SmartList.MONTH_TOP -> Icons.Default.EmojiEvents
-    SmartList.FORGOTTEN -> Icons.Default.HistoryToggleOff
-    SmartList.DISCOVER -> Icons.Default.AutoAwesome
+    SmartList.MONTH_TOP -> Ph.EmojiEvents
+    SmartList.FORGOTTEN -> Ph.HistoryToggleOff
+    SmartList.DISCOVER -> Ph.AutoAwesome
 }
 
 private fun SmartList.colors(): List<Color> = when (this) {
@@ -121,12 +116,12 @@ fun SmartScreen(actions: SongActions, currentId: String?, onBack: () -> Unit, vm
     val ui by vm.ui.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") }
+            IconButton(onClick = onBack) { Icon(Ph.ArrowBack, "Geri") }
             Column(Modifier.weight(1f)) {
                 Text(vm.type.title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(vm.type.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (vm.type == SmartList.DISCOVER) IconButton(onClick = { vm.load(true) }) { Icon(Icons.Default.Refresh, "Yenile") }
+            if (vm.type == SmartList.DISCOVER) IconButton(onClick = { vm.load(true) }) { Icon(Ph.Refresh, "Yenile") }
         }
         when (val s = ui) {
             SmartUi.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

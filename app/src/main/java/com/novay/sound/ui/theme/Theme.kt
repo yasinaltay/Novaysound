@@ -105,12 +105,26 @@ private val Poppins = androidx.compose.ui.text.font.FontFamily(
     androidx.compose.ui.text.font.Font(com.novay.sound.R.font.poppins_bold, FontWeight.Bold)
 )
 
+/** Uygulamanın yazı tipi (OFL lisanslı). Logo yazısı Poppins olarak kalır. */
+val DmSans = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(com.novay.sound.R.font.dm_sans_regular, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(com.novay.sound.R.font.dm_sans_medium, FontWeight.Medium),
+    androidx.compose.ui.text.font.Font(com.novay.sound.R.font.dm_sans_semibold, FontWeight.SemiBold),
+    androidx.compose.ui.text.font.Font(com.novay.sound.R.font.dm_sans_bold, FontWeight.Bold)
+)
+
 private val NovayTypography = Typography().run {
+    fun androidx.compose.ui.text.TextStyle.dm(weight: FontWeight, spacing: Float = 0f) =
+        copy(fontFamily = DmSans, fontWeight = weight, letterSpacing = spacing.sp)
     copy(
-        headlineMedium = headlineMedium.copy(fontFamily = Poppins, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
-        headlineSmall = headlineSmall.copy(fontFamily = Poppins, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
-        titleLarge = titleLarge.copy(fontFamily = Poppins, fontWeight = FontWeight.Bold, fontSize = 20.sp),
-        labelLarge = labelLarge.copy(fontWeight = FontWeight.SemiBold)
+        displayLarge = displayLarge.dm(FontWeight.Bold, -1f), displayMedium = displayMedium.dm(FontWeight.Bold, -0.8f),
+        displaySmall = displaySmall.dm(FontWeight.Bold, -0.6f),
+        headlineLarge = headlineLarge.dm(FontWeight.Bold, -0.6f), headlineMedium = headlineMedium.dm(FontWeight.Bold, -0.6f),
+        headlineSmall = headlineSmall.dm(FontWeight.Bold, -0.4f),
+        titleLarge = titleLarge.dm(FontWeight.Bold, -0.3f), titleMedium = titleMedium.dm(FontWeight.SemiBold),
+        titleSmall = titleSmall.dm(FontWeight.SemiBold),
+        bodyLarge = bodyLarge.dm(FontWeight.Normal), bodyMedium = bodyMedium.dm(FontWeight.Normal), bodySmall = bodySmall.dm(FontWeight.Normal),
+        labelLarge = labelLarge.dm(FontWeight.SemiBold), labelMedium = labelMedium.dm(FontWeight.Medium), labelSmall = labelSmall.dm(FontWeight.Medium)
     )
 }
 

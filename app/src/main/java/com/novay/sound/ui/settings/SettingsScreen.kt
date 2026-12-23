@@ -1,5 +1,6 @@
 package com.novay.sound.ui.settings
 
+import com.novay.sound.ui.theme.Ph
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -31,29 +32,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.Lyrics
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.BrightnessAuto
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -210,17 +188,17 @@ fun SettingsScreen(
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") }
+            IconButton(onClick = onBack) { Icon(Ph.ArrowBack, "Geri") }
             Text("Ayarlar", style = MaterialTheme.typography.headlineSmall)
         }
 
-        SettingsCard("Görünüm", Icons.Default.Palette, "Tema ve renkler") {
+        SettingsCard("Görünüm", Ph.Palette, "Tema ve renkler") {
             Text("Tema", style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(8.dp))
             val icons = mapOf(
-                ThemeMode.SYSTEM to Icons.Default.BrightnessAuto,
-                ThemeMode.LIGHT to Icons.Default.LightMode,
-                ThemeMode.DARK to Icons.Default.DarkMode
+                ThemeMode.SYSTEM to Ph.BrightnessAuto,
+                ThemeMode.LIGHT to Ph.LightMode,
+                ThemeMode.DARK to Ph.DarkMode
             )
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 ThemeMode.entries.forEachIndexed { i, mode ->
@@ -240,20 +218,20 @@ fun SettingsScreen(
 
         @Composable
         fun toggles(vararg list: Toggle) = list.forEach { t -> SwitchRow(t.title, t.subtitle, s.on(t)) { vm.setToggle(t, it) } }
-        SettingsCard("Çalma", Icons.Default.PlayCircle, "Sonsuz radyo, arka planda çalma") {
+        SettingsCard("Çalma", Ph.PlayCircle, "Sonsuz radyo, arka planda çalma") {
             toggles(Toggle.KEEP_PLAYING, Toggle.AUTO_RADIO, Toggle.SKIP_SILENCE, Toggle.AUTO_DL_LIKED)
         }
-        SettingsCard("Ana sayfa", Icons.Default.Home, "Hangi bölümler görünsün") {
+        SettingsCard("Ana sayfa", Ph.Home, "Hangi bölümler görünsün") {
             toggles(Toggle.SHOW_SMART, Toggle.SHOW_MOODS, Toggle.SHOW_QUICK, Toggle.SHOW_TRENDING)
         }
-        SettingsCard("Şarkı sözleri", Icons.Default.Lyrics, "Çeviri, öğrenme modu, kilit ekranı") {
+        SettingsCard("Şarkı sözleri", Ph.Lyrics, "Çeviri, öğrenme modu, kilit ekranı") {
             toggles(Toggle.LYRICS_TRANSLATE, Toggle.LEARN_MODE, Toggle.LOCK_LYRICS)
         }
-        SettingsCard("Arama ve geçmiş", Icons.Default.Search, "Başlıklar, kopyalar, istatistik kaydı") {
+        SettingsCard("Arama ve geçmiş", Ph.Search, "Başlıklar, kopyalar, istatistik kaydı") {
             toggles(Toggle.CLEAN_TITLES, Toggle.DEDUPE, Toggle.SEARCH_HISTORY, Toggle.RECORD_STATS)
         }
 
-        SettingsCard("Android Auto", Icons.Default.DirectionsCar, "Sözler, hız, otomatik çalma") {
+        SettingsCard("Android Auto", Ph.DirectionsCar, "Sözler, hız, otomatik çalma") {
             listOf(Toggle.AUTO_PLAY_CAR, Toggle.CAR_SOUND, Toggle.AUTO_SEARCH_PLAY)
                 .forEach { t -> SwitchRow(t.title, t.subtitle, s.on(t)) { vm.setToggle(t, it) } }
             SwitchRow(Toggle.AUTO_LYRICS.title, Toggle.AUTO_LYRICS.subtitle, s.on(Toggle.AUTO_LYRICS)) { vm.setToggle(Toggle.AUTO_LYRICS, it) }
@@ -271,9 +249,9 @@ fun SettingsScreen(
             }
         }
 
-        SettingsCard("Bluetooth", Icons.Default.Bluetooth, "Araba ya da kulaklık bağlanınca çal") { BluetoothSection(s, vm) }
+        SettingsCard("Bluetooth", Ph.Headphones, "Araba ya da kulaklık bağlanınca çal") { BluetoothSection(s, vm) }
 
-        SettingsCard("Uyku ve alarm", Icons.Default.Alarm, "Zamanlayıcı ve müzikli alarm") {
+        SettingsCard("Uyku ve alarm", Ph.Alarm, "Zamanlayıcı ve müzikli alarm") {
             SwitchRow(Toggle.AUTO_SLEEP.title, Toggle.AUTO_SLEEP.subtitle, s.on(Toggle.AUTO_SLEEP)) { vm.setToggle(Toggle.AUTO_SLEEP, it) }
             if (s.on(Toggle.AUTO_SLEEP)) {
                 ChipRow("Şu saatten sonra", listOf(21, 22, 23, 0), s.autoSleepHour, { "%02d:00".format(it) }) { vm.setInt("auto_sleep_hour", it) }
@@ -287,7 +265,7 @@ fun SettingsScreen(
             }
         }
 
-        SettingsCard("Ses", Icons.Default.GraphicEq, "Kalite, ekolayzer, şarkı geçişi") {
+        SettingsCard("Ses", Ph.GraphicEq, "Kalite, ekolayzer, şarkı geçişi") {
             LinkRow("Ekolayzer ve ses dengeleme", if (s.eqEnabled) "Açık" else "Kapalı", onOpenEqualizer)
             Text("Ses kalitesi", style = MaterialTheme.typography.bodyLarge)
             Text(
@@ -330,7 +308,7 @@ fun SettingsScreen(
                 s.sponsorBlock, vm::setSponsorBlock)
         }
 
-        SettingsCard("Kitaplık", Icons.Default.LibraryMusic, "İstatistik, yedek, gizlenenler") {
+        SettingsCard("Kitaplık", Ph.LibraryMusic, "İstatistik, yedek, gizlenenler") {
             LinkRow("İstatistikler", "En çok dinlediklerin, dinleme süresi", onOpenStats)
             HiddenSection(vm)
             SwitchRow(
@@ -342,7 +320,7 @@ fun SettingsScreen(
             if (s.autoBackup) TextButton(onClick = vm::backupNow) { Text("Şimdi yedekle") }
         }
 
-        SettingsCard("Depolama", Icons.Default.Storage, "İndirilenler ve önbellek") {
+        SettingsCard("Depolama", Ph.Storage, "İndirilenler ve önbellek") {
             Text("İndirilenler: %.0f MB".format(vm.downloadBytes / 1_048_576.0), style = MaterialTheme.typography.bodyLarge)
             Text(
                 "Otomatik önbellek: %.0f MB / %d MB".format(vm.cacheBytes / 1_048_576.0, s.cacheSizeMb),
@@ -356,7 +334,7 @@ fun SettingsScreen(
             }
         }
 
-        SettingsCard("Uygulama", Icons.Default.Info, "Güncelleme, hata kaydı, bildirimler") {
+        SettingsCard("Uygulama", Ph.Info, "Güncelleme, hata kaydı, bildirimler") {
             SwitchRow("Açılışta güncelleme denetle", "GitHub'da yeni sürüm varsa haber ver", s.autoUpdateCheck, vm::setAutoUpdate)
             LinkRow("Şimdi güncelleme denetle", "Sürüm ${BuildConfig.VERSION_NAME}", onCheckUpdate)
             LinkRow("Hata kaydı", "Çökme ve hata ayrıntıları", { showLog = true })
@@ -425,9 +403,9 @@ private fun CrashLogDialog(onDismiss: () -> Unit) {
                     context.startActivity(Intent.createChooser(
                         Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, log), "Hata kaydını paylaş"
                     ))
-                }) { Icon(Icons.Default.Share, "Paylaş") }
-                IconButton(onClick = { clipboard.setText(AnnotatedString(log)) }) { Icon(Icons.Default.ContentCopy, "Kopyala") }
-                IconButton(onClick = { CrashLogger.clear(); log = "" }) { Icon(Icons.Default.DeleteOutline, "Temizle") }
+                }) { Icon(Ph.Share, "Paylaş") }
+                IconButton(onClick = { clipboard.setText(AnnotatedString(log)) }) { Icon(Ph.ContentCopy, "Kopyala") }
+                IconButton(onClick = { CrashLogger.clear(); log = "" }) { Icon(Ph.DeleteOutline, "Temizle") }
             }
         }
     )
@@ -454,7 +432,7 @@ private fun SettingsCard(
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(Icons.Default.ExpandMore, if (open) "Kapat" else "Aç", Modifier.rotate(turn),
+            Icon(Ph.ExpandMore, if (open) "Kapat" else "Aç", Modifier.rotate(turn),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         androidx.compose.animation.AnimatedVisibility(open) {
@@ -480,7 +458,7 @@ private fun AccentPicker(s: AppSettings, vm: SettingsViewModel) {
                 contentAlignment = Alignment.Center
             ) {
                 androidx.compose.foundation.layout.Box(Modifier.size(38.dp).background(brush, CircleShape), contentAlignment = Alignment.Center) {
-                    if (selected) Icon(Icons.Default.Check, null, tint = if (dark) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White)
+                    if (selected) Icon(Ph.Check, null, tint = if (dark) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White)
                 }
             }
         dot(BrandGradient, "Kapaktan", s.artworkColors) { vm.setArtworkColors(true) }
@@ -529,7 +507,7 @@ private fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Ph.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

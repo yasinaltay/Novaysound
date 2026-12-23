@@ -1,5 +1,6 @@
 package com.novay.sound.ui.learn
 
+import com.novay.sound.ui.theme.Ph
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -11,10 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -50,7 +47,7 @@ fun WordBookScreen(vm: MainViewModel, onBack: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") }
+                IconButton(onClick = onBack) { Icon(Ph.ArrowBack, "Geri") }
                 Column(Modifier.weight(1f)) {
                     Text("Kelime defterim", style = MaterialTheme.typography.titleLarge)
                     Text("${words.size} kelime", style = MaterialTheme.typography.bodySmall,
@@ -72,7 +69,7 @@ fun WordBookScreen(vm: MainViewModel, onBack: () -> Unit) {
             }
         }
         if (words.isEmpty()) item {
-            EmptyState(Icons.AutoMirrored.Filled.MenuBook,
+            EmptyState(Ph.MenuBook,
                 "Defterin boş.\nSözlerde 📖 Öğren'i aç, bir kelimeye dokun ve \"Defterime ekle\"ye bas.")
         }
         items(shown, key = { it.lang + it.word }) { w -> WordCard(w, cardMode, onDelete = { vm.removeWord(w) }) }
@@ -99,7 +96,7 @@ private fun WordCard(w: SavedWord, cardMode: Boolean, onDelete: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                 Text("🎵 ${w.song}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = onDelete) { Icon(Icons.Default.DeleteOutline, "Sil") }
+            IconButton(onClick = onDelete) { Icon(Ph.DeleteOutline, "Sil") }
         }
     }
 }

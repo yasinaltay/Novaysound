@@ -1,5 +1,6 @@
 package com.novay.sound.ui.settings
 
+import com.novay.sound.ui.theme.Ph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,9 +13,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -85,7 +83,7 @@ fun EqualizerScreen(onBack: () -> Unit, vm: EqualizerViewModel = hiltViewModel()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") }
+            IconButton(onClick = onBack) { Icon(Ph.ArrowBack, "Geri") }
             Text("Ekolayzer", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             Switch(checked = s.eqEnabled, onCheckedChange = vm::setEnabled, modifier = Modifier.padding(end = 16.dp))
         }
@@ -106,7 +104,7 @@ fun EqualizerScreen(onBack: () -> Unit, vm: EqualizerViewModel = hiltViewModel()
 
         val eq = info
         if (eq == null || eq.maxLevel <= eq.minLevel || eq.bandFreqsHz.isEmpty()) {
-            EmptyState(Icons.Default.GraphicEq, "Bir şarkı çalmaya başlayınca ekolayzer ayarları görünür.")
+            EmptyState(Ph.GraphicEq, "Bir şarkı çalmaya başlayınca ekolayzer ayarları görünür.")
             return@Column
         }
 

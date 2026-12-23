@@ -1,5 +1,6 @@
 package com.novay.sound.ui.artist
 
+import com.novay.sound.ui.theme.Ph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,13 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
@@ -110,7 +104,7 @@ fun ArtistScreen(
         when (val s = ui) {
             ArtistUi.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             is ArtistUi.Error -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                EmptyState(Icons.Default.ErrorOutline, s.message)
+                EmptyState(Ph.ErrorOutline, s.message)
                 Button(onClick = { vm.load() }) { Text("Tekrar dene") }
             }
             is ArtistUi.Ready -> ArtistContent(
@@ -122,7 +116,7 @@ fun ArtistScreen(
             )
         }
         IconButton(onClick = onBack, modifier = Modifier.padding(4.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri")
+            Icon(Ph.ArrowBack, "Geri")
         }
     }
 }
@@ -176,16 +170,16 @@ private fun ArtistContent(
                     onClick = { actions.play(all, 0) }, enabled = all.isNotEmpty(),
                     modifier = Modifier.weight(1f).height(52.dp)
                 ) {
-                    Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("Çal", maxLines = 1)
+                    Icon(Ph.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("Çal", maxLines = 1)
                 }
                 FilledTonalIconButton(
                     onClick = { actions.play(all.shuffled(), 0) }, enabled = all.isNotEmpty(),
                     modifier = Modifier.size(52.dp)
-                ) { Icon(Icons.Default.Shuffle, "Karıştır") }
+                ) { Icon(Ph.Shuffle, "Karıştır") }
                 FilledTonalIconButton(
                     onClick = { all.firstOrNull()?.let(actions.radio) }, enabled = all.isNotEmpty(),
                     modifier = Modifier.size(52.dp)
-                ) { Icon(Icons.Default.Radio, "Sanatçı radyosu") }
+                ) { Icon(Ph.Radio, "Sanatçı radyosu") }
             }
         }
         if (concerts.isNotEmpty()) {
@@ -194,7 +188,7 @@ private fun ArtistContent(
                 androidx.compose.material3.ListItem(
                     headlineContent = { Text("${c.city} · ${c.venue}", maxLines = 1) },
                     supportingContent = { Text(c.date + if (c.country == "TR") " · Türkiye" else " · Almanya") },
-                    leadingContent = { Icon(Icons.Default.Event, null) },
+                    leadingContent = { Icon(Ph.Event, null) },
                     modifier = Modifier.clickable(enabled = c.url.isNotBlank()) { uri.openUri(c.url) }
                 )
             }

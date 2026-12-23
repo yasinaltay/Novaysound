@@ -1,5 +1,6 @@
 package com.novay.sound.ui
 
+import com.novay.sound.ui.theme.Ph
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -14,15 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material.icons.outlined.Radio
 import com.novay.sound.ui.radio.RadioScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -97,10 +89,10 @@ import com.novay.sound.ui.theme.rememberArtworkAccent
 private data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
 private val TABS = listOf(
-    Tab("home", "Ana sayfa", Icons.Outlined.Home, Icons.Filled.Home),
-    Tab("search", "Ara", Icons.Outlined.Search, Icons.Filled.Search),
-    Tab("radio", "Radyo", Icons.Outlined.Radio, Icons.Filled.Radio),
-    Tab("library", "Kitaplık", Icons.Outlined.LibraryMusic, Icons.Filled.LibraryMusic)
+    Tab("home", "Ana sayfa", Ph.Home, Ph.HomeFill),
+    Tab("search", "Ara", Ph.Search, Ph.SearchFill),
+    Tab("radio", "Radyo", Ph.Radio, Ph.RadioFill),
+    Tab("library", "Kitaplık", Ph.LibraryMusic, Ph.LibraryFill)
 )
 
 @Composable

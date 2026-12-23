@@ -1,5 +1,6 @@
 package com.novay.sound.ui.tv
 
+import com.novay.sound.ui.theme.Ph
 import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
@@ -34,24 +35,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -108,12 +91,12 @@ import com.novay.sound.ui.theme.NovayTheme
 
 /** Fire TV / Google TV için kumandayla gezilen arayüz. */
 private enum class TvTab(val label: String, val icon: ImageVector) {
-    HOME("Ana sayfa", Icons.Default.Home),
-    SEARCH("Ara", Icons.Default.Search),
-    RADIO("Radyo", Icons.Default.Radio),
-    FAVORITES("Favoriler", Icons.Default.Favorite),
-    NOW("Çalıyor", Icons.Default.MusicNote),
-    SETTINGS("Ayarlar", Icons.Default.Settings)
+    HOME("Ana sayfa", Ph.Home),
+    SEARCH("Ara", Ph.Search),
+    RADIO("Radyo", Ph.Radio),
+    FAVORITES("Favoriler", Ph.Favorite),
+    NOW("Çalıyor", Ph.MusicNote),
+    SETTINGS("Ayarlar", Ph.Settings)
 }
 
 private val Brand = Brush.linearGradient(listOf(Color(0xFFFFB000), Color(0xFFFF3D77), Color(0xFF8E2DE2)))
@@ -174,7 +157,7 @@ fun TvApp(vm: MainViewModel) {
                     TvFocusable(onClick = { if (state.song != null && state.isPlaying) showExit = true else exitApp() },
                         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { focused ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.PowerSettingsNew, null, tint = if (focused) Color(0xFFFF6A8A) else Color.White.copy(alpha = 0.6f))
+                            Icon(Ph.PowerSettingsNew, null, tint = if (focused) Color(0xFFFF6A8A) else Color.White.copy(alpha = 0.6f))
                             Spacer(Modifier.width(14.dp))
                             Text("Çıkış", color = if (focused) Color.White else Color.White.copy(alpha = 0.7f), fontSize = 18.sp)
                         }
@@ -240,7 +223,7 @@ private fun MiniNowPlaying(song: Song, state: PlayerState, onClick: () -> Unit, 
         }
         Spacer(Modifier.width(6.dp))
         TvFocusable(onClick = onToggle, shape = CircleShape) {
-            Icon(if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, "Çal/Durdur",
+            Icon(if (state.isPlaying) Ph.Pause else Ph.PlayArrow, "Çal/Durdur",
                 tint = Color.White, modifier = Modifier.padding(8.dp).size(26.dp))
         }
     }
@@ -292,7 +275,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.updateRow(update: Upd
     item {
         TvFocusable(onClick = { action() }, modifier = Modifier.padding(horizontal = 32.dp)) {
             Row(Modifier.background(Brand).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.SystemUpdate, null, tint = Color.White)
+                Icon(Ph.SystemUpdate, null, tint = Color.White)
                 Spacer(Modifier.width(12.dp))
                 Text(text, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
@@ -373,10 +356,10 @@ private fun TvSearch(play: (List<Song>, Int) -> Unit, svm: SearchViewModel = hil
                     modifier = Modifier.width(560.dp)
                 )
                 Spacer(Modifier.width(14.dp))
-                TvButton("Ara", Icons.Default.Search) { svm.search(text) }
+                TvButton("Ara", Ph.Search) { svm.search(text) }
                 if (canVoice) {
                     Spacer(Modifier.width(10.dp))
-                    TvButton("Sesle", Icons.Default.Mic) { runCatching { voice.launch(voiceIntent) } }
+                    TvButton("Sesle", Ph.Mic) { runCatching { voice.launch(voiceIntent) } }
                 }
             }
             if (ui is SearchUi.Idle && history.isNotEmpty()) {
@@ -486,8 +469,8 @@ private fun TvFavorites(play: (List<Song>, Int) -> Unit, home: HomeViewModel = h
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Favoriler · ${favorites.size} şarkı", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(12.dp))
-            TvButton("Karıştır", Icons.Default.Shuffle) { play(favorites.shuffled(), 0) }
-            TvButton("Sırayla çal", Icons.Default.PlayArrow) { play(favorites, 0) }
+            TvButton("Karıştır", Ph.Shuffle) { play(favorites.shuffled(), 0) }
+            TvButton("Sırayla çal", Ph.PlayArrow) { play(favorites, 0) }
         }
     }
 }
@@ -542,20 +525,20 @@ private fun TvNowPlaying(vm: MainViewModel, state: PlayerState, rvm: RadioViewMo
                 Spacer(Modifier.height(10.dp))
                 // 1. sıra: önceki / çal / sonraki (sol kolon dar olsa da sığsın diye iki sıra)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RoundBtn(Icons.Default.SkipPrevious, "Önceki") { vm.player.previous() }
-                    RoundBtn(if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, "Çal/Durdur", big = true,
+                    RoundBtn(Ph.SkipPrevious, "Önceki") { vm.player.previous() }
+                    RoundBtn(if (state.isPlaying) Ph.Pause else Ph.PlayArrow, "Çal/Durdur", big = true,
                         modifier = Modifier.focusRequester(playFocus)) { vm.player.togglePlay() }
-                    RoundBtn(Icons.Default.SkipNext, "Sonraki") { vm.player.next() }
+                    RoundBtn(Ph.SkipNext, "Sonraki") { vm.player.next() }
                 }
                 Spacer(Modifier.height(10.dp))
                 // 2. sıra: favori / karıştır / tekrarla
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TvButton(if (liked) "Favorilerde" else "Favorilere ekle", if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder) {
+                    TvButton(if (liked) "Favorilerde" else "Favorilere ekle", if (liked) Ph.Favorite else Ph.FavoriteBorder) {
                         if (song.isRadio) vm.toggleRadioFavorite(song) else vm.actions.toggleLike(song)
                     }
-                    if (!song.isRadio) RoundBtn(Icons.Default.Shuffle, "Karıştır", small = true, active = state.shuffle) { vm.player.toggleShuffle() }
+                    if (!song.isRadio) RoundBtn(Ph.Shuffle, "Karıştır", small = true, active = state.shuffle) { vm.player.toggleShuffle() }
                     if (!song.isRadio) RoundBtn(
-                        if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat, "Tekrarla",
+                        if (state.repeatMode == Player.REPEAT_MODE_ONE) Ph.RepeatOne else Ph.Repeat, "Tekrarla",
                         small = true, active = state.repeatMode != Player.REPEAT_MODE_OFF
                     ) { vm.player.cycleRepeat() }
                 }
@@ -632,8 +615,8 @@ private fun ExitDialog(onStopAndExit: () -> Unit, onKeepPlaying: () -> Unit, onC
             Text("Müzik çalıyor. Ne yapmak istersin?", color = Color.White.copy(alpha = 0.7f), fontSize = 17.sp)
             Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.focusRequester(first)) { TvButton("Müziği durdur ve çık", Icons.Default.PowerSettingsNew, onStopAndExit) }
-                TvButton("Arka planda çalsın", Icons.Default.MusicNote, onKeepPlaying)
+                Box(Modifier.focusRequester(first)) { TvButton("Müziği durdur ve çık", Ph.PowerSettingsNew, onStopAndExit) }
+                TvButton("Arka planda çalsın", Ph.MusicNote, onKeepPlaying)
                 TvButton("Vazgeç", null, onCancel)
             }
         }

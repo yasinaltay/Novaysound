@@ -1,5 +1,6 @@
 package com.novay.sound.ui.components
 
+import com.novay.sound.ui.theme.Ph
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,10 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cast
-import androidx.compose.material.icons.filled.CastConnected
-import androidx.compose.material.icons.filled.Speaker
-import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -69,7 +68,7 @@ fun CastButton(tint: Color = LocalContentColor.current, activeTint: Color = Mate
 
     val connected = !selected.isDefault && selected.matchesSelector(selector)
     IconButton(onClick = { dialog = true }) {
-        Icon(if (connected) Icons.Default.CastConnected else Icons.Default.Cast, "Yayınla",
+        Icon(if (connected) Icons.Rounded.CastConnected else Icons.Rounded.Cast, "Yayınla",
             tint = if (connected) activeTint else tint)
     }
 
@@ -89,7 +88,7 @@ fun CastButton(tint: Color = LocalContentColor.current, activeTint: Color = Mate
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            if (route.deviceType == MediaRouter.RouteInfo.DEVICE_TYPE_TV) Icons.Default.Tv else Icons.Default.Speaker, null,
+                            if (route.deviceType == MediaRouter.RouteInfo.DEVICE_TYPE_TV) Ph.Tv else Ph.Speaker, null,
                             tint = if (route.id == selected.id) activeTint else LocalContentColor.current
                         )
                         Spacer(Modifier.width(16.dp))

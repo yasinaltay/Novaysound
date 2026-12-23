@@ -1,5 +1,6 @@
 package com.novay.sound.ui.wrapped
 
+import com.novay.sound.ui.theme.Ph
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -17,9 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -163,7 +161,7 @@ fun WrappedScreen(onClose: () -> Unit, vm: WrappedViewModel = hiltViewModel()) {
                 Box(Modifier.weight(1f).height(4.dp).padding(horizontal = 2.dp).clip(CircleShape)
                     .background(Color.White.copy(alpha = if (i <= pager.currentPage) 0.95f else 0.35f)))
             }
-            IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Kapat", tint = Color.White) }
+            IconButton(onClick = onClose) { Icon(Ph.Close, "Kapat", tint = Color.White) }
         }
 
         FilledTonalButton(
@@ -182,7 +180,7 @@ fun WrappedScreen(onClose: () -> Unit, vm: WrappedViewModel = hiltViewModel()) {
             },
             modifier = Modifier.align(Alignment.BottomCenter).padding(32.dp)
         ) {
-            Icon(Icons.Default.Share, null); Spacer(Modifier.width(8.dp)); Text("Bu sayfayı paylaş")
+            Icon(Ph.Share, null); Spacer(Modifier.width(8.dp)); Text("Bu sayfayı paylaş")
         }
     }
 }

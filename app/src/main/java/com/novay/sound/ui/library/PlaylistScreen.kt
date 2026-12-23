@@ -1,5 +1,6 @@
 package com.novay.sound.ui.library
 
+import com.novay.sound.ui.theme.Ph
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,16 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.size
 import kotlinx.coroutines.async
-import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.mutableIntStateOf
@@ -141,7 +135,7 @@ fun PlaylistScreen(
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") }
+            IconButton(onClick = onBack) { Icon(Ph.ArrowBack, "Geri") }
             Column(Modifier.weight(1f)) {
                 Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -149,7 +143,7 @@ fun PlaylistScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menü") }
+                IconButton(onClick = { menu = true }) { Icon(Ph.MoreVert, "Menü") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("Paylaş (QR kod / link)") }, onClick = { menu = false; share = true })
                     DropdownMenuItem(text = { Text("Tümünü indir") }, onClick = { menu = false; actions.downloadAll(songs) })
@@ -160,7 +154,7 @@ fun PlaylistScreen(
         }
 
         if (songs.isEmpty()) {
-            EmptyState(Icons.AutoMirrored.Filled.QueueMusic, "Liste boş.\nŞarkı menüsünden \"Çalma listesine ekle\" ile ekleyebilirsin.")
+            EmptyState(Ph.QueueMusic, "Liste boş.\nŞarkı menüsünden \"Çalma listesine ekle\" ile ekleyebilirsin.")
         } else {
             val rowActions = actions.copy(remove = vm::remove)
             // Sürükle-bırak: liste yerelde anında değişir, bırakınca veritabanına yazılır
@@ -184,7 +178,7 @@ fun PlaylistScreen(
                                 SongRow(song, song.id == currentId, rowActions, onClick = { actions.play(local, i) })
                             }
                             Icon(
-                                Icons.Default.DragHandle, "Sürükle",
+                                Ph.DragHandle, "Sürükle",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(end = 12.dp).draggableHandle(
                                     onDragStarted = { dragFrom = local.indexOfFirst { it.id == song.id } },
@@ -207,7 +201,7 @@ fun PlaylistScreen(
                         }
                         if (suggestions.isNotEmpty()) TextButton(onClick = vm::addAllSuggestions) { Text("Hepsini ekle") }
                         IconButton(onClick = { vm.loadSuggestions(songs, force = true) }, enabled = !suggestLoading) {
-                            Icon(Icons.Default.Refresh, "Başka öneriler")
+                            Icon(Ph.Refresh, "Başka öneriler")
                         }
                     }
                 }
@@ -225,7 +219,7 @@ fun PlaylistScreen(
                             SongRow(song, song.id == currentId, actions, onClick = { actions.play(suggestions, i) })
                         }
                         IconButton(onClick = { vm.addSuggestion(song) }, modifier = Modifier.padding(end = 4.dp)) {
-                            Icon(Icons.Default.Add, "Listeye ekle", tint = MaterialTheme.colorScheme.primary)
+                            Icon(Ph.Add, "Listeye ekle", tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }

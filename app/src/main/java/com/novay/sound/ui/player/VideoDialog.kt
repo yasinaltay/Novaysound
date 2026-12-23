@@ -1,12 +1,11 @@
 package com.novay.sound.ui.player
 
+import com.novay.sound.ui.theme.Ph
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,7 +83,7 @@ fun VideoDialog(song: Song, startMs: Long, onClose: (positionMs: Long) -> Unit) 
             if (loading) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
             error?.let { Text(it, color = Color.White, modifier = Modifier.align(Alignment.Center)) }
             IconButton(onClick = close, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
-                Icon(Icons.Default.Close, "Kapat", tint = Color.White)
+                Icon(Ph.Close, "Kapat", tint = Color.White)
             }
         }
     }

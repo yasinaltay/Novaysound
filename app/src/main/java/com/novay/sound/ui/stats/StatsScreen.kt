@@ -1,5 +1,6 @@
 package com.novay.sound.ui.stats
 
+import com.novay.sound.ui.theme.Ph
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,9 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -91,7 +89,7 @@ fun StatsScreen(actions: SongActions, onBack: () -> Unit, onOpenArtist: (String)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") }
+                IconButton(onClick = onBack) { Icon(Ph.ArrowBack, "Geri") }
                 Text("İstatistikler", style = MaterialTheme.typography.titleLarge, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 androidx.compose.material3.FilledTonalButton(onClick = onOpenWrapped, modifier = Modifier.padding(end = 12.dp)) {
@@ -113,7 +111,7 @@ fun StatsScreen(actions: SongActions, onBack: () -> Unit, onOpenArtist: (String)
             }
         }
         if (songs.isEmpty()) {
-            item { EmptyState(Icons.Default.Insights, "Bu dönemde henüz kayıt yok.\nŞarkıları 30 saniyeden fazla dinledikçe burada görünür.") }
+            item { EmptyState(Ph.Insights, "Bu dönemde henüz kayıt yok.\nŞarkıları 30 saniyeden fazla dinledikçe burada görünür.") }
             return@LazyColumn
         }
         if (artists.isNotEmpty()) {

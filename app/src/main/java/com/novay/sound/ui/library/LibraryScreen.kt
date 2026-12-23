@@ -1,5 +1,6 @@
 package com.novay.sound.ui.library
 
+import com.novay.sound.ui.theme.Ph
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,27 +20,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import com.novay.sound.download.DlState
 import com.novay.sound.ui.components.LocalDownloads
 import com.novay.sound.ui.components.SectionTitle
 import com.novay.sound.data.local.LocalMusicRepository
-import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.clip
 import com.novay.sound.ui.smart.SmartListCards
 import com.novay.sound.data.smart.SmartList
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -169,10 +158,10 @@ fun LibraryScreen(
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Kitaplık", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f))
-            IconButton(onClick = onOpenWords) { Icon(Icons.AutoMirrored.Filled.MenuBook, "Kelime defterim") }
-            IconButton(onClick = onOpenStats) { Icon(Icons.Default.Insights, "İstatistikler") }
+            IconButton(onClick = onOpenWords) { Icon(Ph.MenuBook, "Kelime defterim") }
+            IconButton(onClick = onOpenStats) { Icon(Ph.Insights, "İstatistikler") }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menü") }
+                IconButton(onClick = { menu = true }) { Icon(Ph.MoreVert, "Menü") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("Yedekle (JSON)") }, onClick = {
                         menu = false
@@ -201,7 +190,7 @@ fun LibraryScreen(
             0 -> SongList(
                 songs = favorites, currentId = currentId,
                 actions = actions.copy(remove = vm::unlike, removeLabel = "Favorilerden kaldır"),
-                empty = { EmptyState(Icons.Default.FavoriteBorder, "Favori şarkın yok") }
+                empty = { EmptyState(Ph.FavoriteBorder, "Favori şarkın yok") }
             )
             1 -> LazyColumn(Modifier.fillMaxSize()) {
                 item { SectionTitle("Akıllı listeler") }
@@ -230,7 +219,7 @@ fun LibraryScreen(
                         Modifier.fillMaxWidth().clickable { newPlaylist = true }.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Add, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
+                        Icon(Ph.Add, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(16.dp))
                         Text("Yeni çalma listesi", style = MaterialTheme.typography.titleMedium)
                     }
@@ -242,7 +231,7 @@ fun LibraryScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (p.coverUrl != null) Artwork(p.coverUrl, Modifier.size(56.dp))
-                        else Icon(Icons.AutoMirrored.Filled.PlaylistPlay, null, Modifier.size(56.dp))
+                        else Icon(Ph.PlaylistPlay, null, Modifier.size(56.dp))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(p.playlist.name, style = MaterialTheme.typography.bodyLarge,
@@ -253,7 +242,7 @@ fun LibraryScreen(
                     }
                 }
             }
-            2 -> SongList(recent, currentId, actions) { EmptyState(Icons.Default.History, "Geçmiş boş") }
+            2 -> SongList(recent, currentId, actions) { EmptyState(Ph.History, "Geçmiş boş") }
             3 -> DownloadsTab(offline, currentId, actions)
             4 -> LocalTab(vm, currentId, actions)
         }
@@ -289,14 +278,14 @@ private fun LocalTab(vm: LibraryViewModel, currentId: String?, actions: SongActi
 
     if (!granted) {
         Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            EmptyState(Icons.Default.PhoneAndroid, "Telefondaki MP3/FLAC dosyalarını görmek için izin gerekiyor.")
+            EmptyState(Ph.PhoneAndroid, "Telefondaki MP3/FLAC dosyalarını görmek için izin gerekiyor.")
             FilledTonalButton(onClick = { permission.launch(vm.localMusic.permission) }) { Text("İzin ver") }
         }
         return
     }
     when (val list = songs) {
         null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        else -> SongList(list, currentId, actions) { EmptyState(Icons.Default.PhoneAndroid, "Telefonda müzik dosyası bulunamadı") }
+        else -> SongList(list, currentId, actions) { EmptyState(Ph.PhoneAndroid, "Telefonda müzik dosyası bulunamadı") }
     }
 }
 
@@ -307,7 +296,7 @@ private fun DownloadsTab(cached: List<Song>, currentId: String?, actions: SongAc
     val done = items.filter { it.state == DlState.DONE }.map { it.song }
     val pending = items.filter { it.state != DlState.DONE }.map { it.song }
     if (items.isEmpty() && cached.isEmpty()) {
-        EmptyState(Icons.Default.CloudOff, "İndirilmiş şarkı yok.\nŞarkı menüsünden \"İndir\" diyerek internetsiz dinleyebilirsin.")
+        EmptyState(Ph.CloudOff, "İndirilmiş şarkı yok.\nŞarkı menüsünden \"İndir\" diyerek internetsiz dinleyebilirsin.")
         return
     }
     val removable = actions.copy(remove = { actions.removeDownload(it.id) }, removeLabel = "İndirmeyi sil")
@@ -353,10 +342,10 @@ fun SongList(
 fun PlayShuffleRow(onPlay: () -> Unit, onShuffle: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         FilledTonalButton(onClick = onPlay, modifier = Modifier.weight(1f)) {
-            Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Çal", maxLines = 1)
+            Icon(Ph.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Çal", maxLines = 1)
         }
         FilledTonalButton(onClick = onShuffle, modifier = Modifier.weight(1f)) {
-            Icon(Icons.Default.Shuffle, null); Spacer(Modifier.width(8.dp)); Text("Karıştır", maxLines = 1, softWrap = false)
+            Icon(Ph.Shuffle, null); Spacer(Modifier.width(8.dp)); Text("Karıştır", maxLines = 1, softWrap = false)
         }
     }
 }

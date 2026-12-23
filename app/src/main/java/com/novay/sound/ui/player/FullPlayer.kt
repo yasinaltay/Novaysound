@@ -1,5 +1,6 @@
 package com.novay.sound.ui.player
 
+import com.novay.sound.ui.theme.Ph
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -18,30 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.OndemandVideo
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DownloadDone
-import androidx.compose.material.icons.filled.PersonOff
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Lyrics
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -79,8 +56,6 @@ import com.novay.sound.ui.MainViewModel
 import com.novay.sound.ui.components.Artwork
 import com.novay.sound.ui.components.CastButton
 import com.novay.sound.ui.components.shareSong
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Speed
 import com.novay.sound.ui.components.LocalDownloads
 import com.novay.sound.ui.components.formatDuration
 import kotlinx.coroutines.delay
@@ -148,7 +123,7 @@ fun FullPlayer(
         ) {
             // ---- Üst çubuk ----
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.Default.KeyboardArrowDown, "Kapat", Modifier.size(32.dp)) }
+                IconButton(onClick = onClose) { Icon(Ph.KeyboardArrowDown, "Kapat", Modifier.size(32.dp)) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Şimdi çalıyor", style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -156,40 +131,40 @@ fun FullPlayer(
                 }
                 CastButton()
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menü") }
+                    IconButton(onClick = { menu = true }) { Icon(Ph.MoreVert, "Menü") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         if (!song.isRadio) DropdownMenuItem(
                             text = { Text("Hız ve ton (%.2gx)".format(state.speed)) },
-                            leadingIcon = { Icon(Icons.Default.Speed, null) },
+                            leadingIcon = { Icon(Ph.Speed, null) },
                             onClick = { menu = false; showSpeed = true })
-                        DropdownMenuItem(text = { Text("Ekolayzer") }, leadingIcon = { Icon(Icons.Default.GraphicEq, null) },
+                        DropdownMenuItem(text = { Text("Ekolayzer") }, leadingIcon = { Icon(Ph.GraphicEq, null) },
                             onClick = { menu = false; onOpenEqualizer() })
-                        if (!song.isLocal && !song.isRadio) DropdownMenuItem(text = { Text("Paylaş") }, leadingIcon = { Icon(Icons.Default.Share, null) },
+                        if (!song.isLocal && !song.isRadio) DropdownMenuItem(text = { Text("Paylaş") }, leadingIcon = { Icon(Ph.Share, null) },
                             onClick = { menu = false; shareSong(context, song) })
                         if (!song.isLocal && !song.isRadio) DropdownMenuItem(text = { Text("Videoyu izle") },
-                            leadingIcon = { Icon(Icons.Default.OndemandVideo, null) },
+                            leadingIcon = { Icon(Ph.OndemandVideo, null) },
                             onClick = {
                                 menu = false
                                 showVideo = state.positionMs to state.isPlaying
                                 player.pause()
                             })
-                        if (!song.isRadio) DropdownMenuItem(text = { Text("Sanatçıya git") }, leadingIcon = { Icon(Icons.Default.Person, null) },
+                        if (!song.isRadio) DropdownMenuItem(text = { Text("Sanatçıya git") }, leadingIcon = { Icon(Ph.Person, null) },
                             onClick = { menu = false; actions.openArtist(song) })
                         if (!song.isRadio) DropdownMenuItem(text = { Text("Çalma listesine ekle") },
-                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) },
+                            leadingIcon = { Icon(Ph.PlaylistAdd, null) },
                             onClick = { menu = false; actions.addToPlaylist(song) })
                         if (!song.isRadio) {
-                            DropdownMenuItem(text = { Text("Bu şarkıyı bir daha önerme") }, leadingIcon = { Icon(Icons.Default.VisibilityOff, null) },
+                            DropdownMenuItem(text = { Text("Bu şarkıyı bir daha önerme") }, leadingIcon = { Icon(Ph.VisibilityOff, null) },
                                 onClick = { menu = false; actions.hideSong(song) })
                             if (song.artist.isNotBlank()) DropdownMenuItem(text = { Text("Bu sanatçıyı bir daha önerme") },
-                                leadingIcon = { Icon(Icons.Default.PersonOff, null) }, onClick = { menu = false; actions.hideArtist(song) })
+                                leadingIcon = { Icon(Ph.PersonOff, null) }, onClick = { menu = false; actions.hideArtist(song) })
                         }
                         if (song.isLocal || song.isRadio) Unit
                         else if (download == null || download.state == DlState.FAILED) {
-                            DropdownMenuItem(text = { Text("İndir") }, leadingIcon = { Icon(Icons.Default.Download, null) },
+                            DropdownMenuItem(text = { Text("İndir") }, leadingIcon = { Icon(Ph.Download, null) },
                                 onClick = { menu = false; actions.download(song) })
                         } else {
-                            DropdownMenuItem(text = { Text("İndirmeyi sil") }, leadingIcon = { Icon(Icons.Default.DeleteOutline, null) },
+                            DropdownMenuItem(text = { Text("İndirmeyi sil") }, leadingIcon = { Icon(Ph.DeleteOutline, null) },
                                 onClick = { menu = false; actions.removeDownload(song.id) })
                         }
                     }
@@ -227,7 +202,7 @@ fun FullPlayer(
                 val liked = if (song.isRadio) radioFavs.any { it.id == song.id } else isLiked
                 IconButton(onClick = { if (song.isRadio) vm.toggleRadioFavorite(song) else actions.toggleLike(song) }) {
                     Icon(
-                        if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        if (liked) Ph.Favorite else Ph.FavoriteBorder,
                         "Favori", tint = if (liked) accent else MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -270,26 +245,26 @@ fun FullPlayer(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = player::toggleShuffle) {
-                    Icon(Icons.Default.Shuffle, "Karıştır",
+                    Icon(Ph.Shuffle, "Karıştır",
                         tint = if (state.shuffle) accent else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = player::previous, Modifier.size(56.dp)) {
-                    Icon(Icons.Default.SkipPrevious, "Önceki", Modifier.size(40.dp))
+                    Icon(Ph.SkipPrevious, "Önceki", Modifier.size(40.dp))
                 }
                 FilledIconButton(onClick = player::togglePlay, modifier = Modifier.size(76.dp)) {
                     if (state.isBuffering) {
                         CircularProgressIndicator(Modifier.size(32.dp), color = MaterialTheme.colorScheme.onPrimary)
                     } else {
-                        Icon(if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        Icon(if (state.isPlaying) Ph.Pause else Ph.PlayArrow,
                             if (state.isPlaying) "Duraklat" else "Oynat", Modifier.size(44.dp))
                     }
                 }
                 IconButton(onClick = player::next, Modifier.size(56.dp)) {
-                    Icon(Icons.Default.SkipNext, "Sonraki", Modifier.size(40.dp))
+                    Icon(Ph.SkipNext, "Sonraki", Modifier.size(40.dp))
                 }
                 IconButton(onClick = player::cycleRepeat) {
                     Icon(
-                        if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
+                        if (state.repeatMode == Player.REPEAT_MODE_ONE) Ph.RepeatOne else Ph.Repeat,
                         "Tekrar",
                         tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) accent else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -299,19 +274,19 @@ fun FullPlayer(
             // ---- Alt eylemler: simgenin ne yaptığı altında yazar ----
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 if (!song.isRadio) {
-                    PlayerAction(Icons.Default.Lyrics, "Sözler", showLyrics, accent) { showLyrics = !showLyrics }
-                    PlayerAction(Icons.AutoMirrored.Filled.PlaylistAdd, "Listeye", false, accent) { actions.addToPlaylist(song) }
+                    PlayerAction(Ph.Lyrics, "Sözler", showLyrics, accent) { showLyrics = !showLyrics }
+                    PlayerAction(Ph.PlaylistAdd, "Listeye", false, accent) { actions.addToPlaylist(song) }
                     if (!song.isLocal) {
                         val done = download?.state == DlState.DONE
                         val busy = download != null && !done && download.state != DlState.FAILED
                         PlayerAction(
-                            if (done) Icons.Default.DownloadDone else Icons.Default.Download,
+                            if (done) Ph.DownloadDone else Ph.Download,
                             if (done) "İndirildi" else if (busy) "%${download?.percent ?: 0}" else "İndir", done || busy, accent
                         ) { if (!done && !busy) actions.download(song) }
                     }
                 }
-                PlayerAction(Icons.Default.Bedtime, "Uyku", sleep.active, accent) { showSleep = true }
-                PlayerAction(Icons.AutoMirrored.Filled.QueueMusic, "Sıra", false, accent) { showQueue = true }
+                PlayerAction(Ph.Bedtime, "Uyku", sleep.active, accent) { showSleep = true }
+                PlayerAction(Ph.QueueMusic, "Sıra", false, accent) { showQueue = true }
             }
         }
     }

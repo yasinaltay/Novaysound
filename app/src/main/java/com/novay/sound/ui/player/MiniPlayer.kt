@@ -1,5 +1,6 @@
 package com.novay.sound.ui.player
 
+import com.novay.sound.ui.theme.Ph
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,11 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -99,11 +95,11 @@ fun MiniPlayer(
                         color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 IconButton(onClick = onToggle) {
-                    Icon(if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    Icon(if (state.isPlaying) Ph.Pause else Ph.PlayArrow,
                         if (state.isPlaying) "Duraklat" else "Oynat", Modifier.size(30.dp))
                 }
-                IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, "Sonraki") }
-                IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Kapat", tint = scheme.onSurfaceVariant) }
+                IconButton(onClick = onNext) { Icon(Ph.SkipNext, "Sonraki") }
+                IconButton(onClick = onClose) { Icon(Ph.Close, "Kapat", tint = scheme.onSurfaceVariant) }
             }
             Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 6.dp)) {
                 LinearProgressIndicator(

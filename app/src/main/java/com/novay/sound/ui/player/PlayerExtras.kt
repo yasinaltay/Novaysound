@@ -1,5 +1,6 @@
 package com.novay.sound.ui.player
 
+import com.novay.sound.ui.theme.Ph
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,11 +12,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.MusicOff
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.TimerOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -97,13 +93,16 @@ fun LyricsPane(
         ) {
             androidx.compose.material3.FilterChip(selected = translateOn,
                 onClick = { vm.setToggle(com.novay.sound.data.settings.Toggle.LYRICS_TRANSLATE, !translateOn) },
-                label = { Text("🌐 Çeviri", maxLines = 1) })
+                label = { Text("Çeviri", maxLines = 1) },
+                leadingIcon = { Icon(Ph.Translate, null, Modifier.size(18.dp)) })
             androidx.compose.material3.FilterChip(selected = learnOn,
                 onClick = { vm.setToggle(com.novay.sound.data.settings.Toggle.LEARN_MODE, !learnOn) },
-                label = { Text("📖 Öğren", maxLines = 1) })
+                label = { Text("Öğren", maxLines = 1) },
+                leadingIcon = { Icon(Ph.Learn, null, Modifier.size(18.dp)) })
             if (lyrics.isSynced) androidx.compose.material3.FilterChip(selected = aligning,
                 onClick = { aligning = !aligning },
-                label = { Text("⏱ Eşitle", maxLines = 1) })
+                label = { Text("Eşitle", maxLines = 1) },
+                leadingIcon = { Icon(Ph.Timer, null, Modifier.size(18.dp)) })
             Text(
                 when {
                     downloading -> "Çeviri modeli indiriliyor (~30 MB)…"
@@ -131,7 +130,7 @@ fun LyricsPane(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (val s = ui) {
                 LyricsUi.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                LyricsUi.NotFound -> EmptyState(Icons.Default.MusicOff, "Bu şarkının sözleri bulunamadı", Modifier.align(Alignment.Center))
+                LyricsUi.NotFound -> EmptyState(Ph.MusicOff, "Bu şarkının sözleri bulunamadı", Modifier.align(Alignment.Center))
                 is LyricsUi.Ready -> {
                     val synced = s.lyrics.isSynced
                     val current = if (synced) s.lyrics.lineAt(positionMs, offset).coerceAtLeast(0) else -1
@@ -152,7 +151,7 @@ fun LyricsPane(
                                     } else Modifier)
                                     .padding(vertical = 8.dp)
                             ) {
-                                val style = androidx.compose.ui.text.TextStyle(
+                                val style = MaterialTheme.typography.bodyLarge.copy(
                                     fontSize = if (!synced) 18.sp else if (active) 26.sp else 22.sp,
                                     lineHeight = if (synced) 32.sp else 26.sp,
                                     fontWeight = if (active) FontWeight.ExtraBold else if (synced) FontWeight.Bold else FontWeight.Normal,
@@ -232,20 +231,20 @@ fun SleepTimerSheet(
         listOf(5, 15, 30, 45, 60, 90).forEach { m ->
             ListItem(
                 headlineContent = { Text("$m dakika") },
-                leadingContent = { Icon(Icons.Default.Timer, null) },
+                leadingContent = { Icon(Ph.Timer, null) },
                 colors = colors,
                 modifier = Modifier.clickable { onStart(m); onDismiss() }
             )
         }
         ListItem(
             headlineContent = { Text("Şarkı bitince") },
-            leadingContent = { Icon(Icons.Default.Bedtime, null) },
+            leadingContent = { Icon(Ph.Bedtime, null) },
             colors = colors,
             modifier = Modifier.clickable { onEndOfSong(); onDismiss() }
         )
         if (state.active) ListItem(
             headlineContent = { Text("Zamanlayıcıyı kapat", color = MaterialTheme.colorScheme.error) },
-            leadingContent = { Icon(Icons.Default.TimerOff, null, tint = MaterialTheme.colorScheme.error) },
+            leadingContent = { Icon(Ph.TimerOff, null, tint = MaterialTheme.colorScheme.error) },
             colors = colors,
             modifier = Modifier.clickable { onCancel(); onDismiss() }
         )

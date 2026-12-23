@@ -1,5 +1,6 @@
 package com.novay.sound.ui.search
 
+import com.novay.sound.ui.theme.Ph
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -18,13 +19,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -238,16 +232,16 @@ fun SearchScreen(
                 Text(if (filter == SearchFilter.LYRICS) "Aklında kalan sözü yaz…" else "Şarkı, sanatçı veya link",
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
-            leadingIcon = { Icon(Icons.Default.Search, null) },
+            leadingIcon = { Icon(Ph.Search, null) },
             trailingIcon = {
                 Row {
                     if (query.isNotEmpty()) {
-                        IconButton(onClick = vm::clear) { Icon(Icons.Default.Close, "Temizle") }
+                        IconButton(onClick = vm::clear) { Icon(Ph.Close, "Temizle") }
                     } else {
-                        IconButton(onClick = ::startVoice) { Icon(androidx.compose.material.icons.Icons.Default.Mic, "Sesle ara") }
+                        IconButton(onClick = ::startVoice) { Icon(androidx.compose.material.icons.Ph.Mic, "Sesle ara") }
                         IconButton(onClick = {
                             clipboard.getText()?.text?.let { submit(it) }
-                        }) { Icon(Icons.Default.ContentPaste, "Linki yapıştır") }
+                        }) { Icon(Ph.ContentPaste, "Linki yapıştır") }
                     }
                 }
             },
@@ -291,11 +285,11 @@ fun SearchScreen(
                             Modifier.fillMaxWidth().clickable { submit(h) }.padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.History, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Ph.History, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             Box(Modifier.width(16.dp))
                             Text(h, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                             IconButton(onClick = { vm.removeHistory(h) }) {
-                                Icon(Icons.Default.Close, "Sil", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(Ph.Close, "Sil", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -305,7 +299,7 @@ fun SearchScreen(
                         Modifier.fillMaxWidth().clickable { submit(s) }.padding(horizontal = 20.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Ph.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Box(Modifier.width(16.dp))
                         Text(s, style = MaterialTheme.typography.bodyLarge)
                     }
@@ -314,7 +308,7 @@ fun SearchScreen(
             SearchUi.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            is SearchUi.Error -> EmptyState(Icons.Default.ErrorOutline, state.message)
+            is SearchUi.Error -> EmptyState(Ph.ErrorOutline, state.message)
             is SearchUi.Results -> {
                 val listState = rememberLazyListState()
                 val nearEnd by remember {
@@ -325,7 +319,7 @@ fun SearchScreen(
                 }
                 LaunchedEffect(nearEnd) { if (nearEnd) vm.loadMore() }
 
-                if (state.songs.isEmpty() && state.artists.isEmpty() && state.albums.isEmpty()) EmptyState(Icons.Default.Search, "Sonuç bulunamadı")
+                if (state.songs.isEmpty() && state.artists.isEmpty() && state.albums.isEmpty()) EmptyState(Ph.Search, "Sonuç bulunamadı")
                 LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(vertical = 8.dp)) {
                     items(state.albums, key = { "al" + it.url }) { a ->
                         Row(

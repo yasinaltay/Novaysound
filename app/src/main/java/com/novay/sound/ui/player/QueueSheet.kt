@@ -1,5 +1,6 @@
 package com.novay.sound.ui.player
 
+import com.novay.sound.ui.theme.Ph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -12,9 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -88,10 +86,10 @@ fun QueueSheet(state: PlayerState, player: PlayerConnection, onDismiss: () -> Un
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (!current) IconButton(onClick = { player.removeAt(entries.indexOf(entry)) }) {
-                            Icon(Icons.Default.Close, "Kaldır")
+                            Icon(Ph.Close, "Kaldır")
                         }
                         Icon(
-                            Icons.Default.DragHandle, "Sürükle", tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Ph.DragHandle, "Sürükle", tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 12.dp).draggableHandle(
                                 onDragStarted = { dragFrom = entry.uid },
                                 onDragStopped = {

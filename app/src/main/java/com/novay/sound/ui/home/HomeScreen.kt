@@ -1,5 +1,6 @@
 package com.novay.sound.ui.home
 
+import com.novay.sound.ui.theme.Ph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,14 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -148,9 +141,9 @@ fun HomeScreen(
                 Image(painterResource(R.drawable.logo_mark), null, Modifier.size(30.dp))
                 Spacer(Modifier.width(8.dp))
                 BrandTitle(Modifier.weight(1f), fontSize = 20.sp)
-                IconButton(onClick = onOpenCar) { Icon(Icons.Default.DirectionsCar, "Araç modu") }
+                IconButton(onClick = onOpenCar) { Icon(Ph.DirectionsCar, "Araç modu") }
                 CastButton()
-                IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Ayarlar") }
+                IconButton(onClick = onOpenSettings) { Icon(Ph.Settings, "Ayarlar") }
             }
         }
         // Arama çubuğu: dokununca arama ekranı, mikrofonla sesli komut
@@ -166,7 +159,7 @@ fun HomeScreen(
                         .clickable(onClick = onOpenSearch).padding(start = 18.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Ph.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Şarkı, sanatçı veya albüm ara", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
@@ -179,7 +172,7 @@ fun HomeScreen(
                                 .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Ne dinlemek istersin? Ör. \"90'lardan hareketli Türkçe pop\"")
                         )
                     }
-                }) { Icon(Icons.Default.Mic, "Sesli asistan") }
+                }) { Icon(Ph.Mic, "Sesli asistan") }
                 }
         }
 
@@ -189,7 +182,7 @@ fun HomeScreen(
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val cells = buildList<@Composable (Modifier) -> Unit> {
                     if (favorites.isNotEmpty()) add { m ->
-                        QuickTile("Karışık favoriler", { actions.play(favorites.shuffled(), 0) }, m, icon = Icons.Default.Shuffle)
+                        QuickTile("Karışık favoriler", { actions.play(favorites.shuffled(), 0) }, m, icon = Ph.Shuffle)
                     }
                     tiles.forEachIndexed { i, song ->
                         add { m -> QuickTile(song.title, { actions.play(recent, i) }, m, artwork = song.thumbnailUrl, current = song.id == currentId) }
@@ -206,7 +199,7 @@ fun HomeScreen(
 
         if (recent.isEmpty() && favorites.isEmpty()) {
             item {
-                EmptyState(Icons.Default.MusicNote, "Henüz bir şey dinlemedin.\nArayarak başla!")
+                EmptyState(Ph.MusicNote, "Henüz bir şey dinlemedin.\nArayarak başla!")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     Button(onClick = onOpenSearch) { Text("Şarkı ara") }
                 }
@@ -223,7 +216,7 @@ fun HomeScreen(
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(Mood.entries.toList()) { m ->
-                        AssistChip(onClick = { onMood(m) }, label = { Text("${m.emoji}  ${m.label}") })
+                        AssistChip(onClick = { onMood(m) }, leadingIcon = { ChipIcon(m.icon()) }, label = { Text(m.label) })
                     }
                 }
             }
@@ -234,7 +227,7 @@ fun HomeScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SectionTitle("Hızlı seçimler", Modifier.weight(1f))
                     IconButton(onClick = { vm.refreshQuickPicks(force = true) }, modifier = Modifier.padding(top = 12.dp, end = 4.dp)) {
-                        Icon(Icons.Default.Refresh, "Yenile")
+                        Icon(Ph.Refresh, "Yenile")
                     }
                 }
             }
@@ -257,9 +250,9 @@ fun HomeScreen(
         item { SectionTitle("Araçlar") }
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { AssistChip(onClick = tools.onLyricsSearch, label = { Text("🎤  Sözden şarkı bul") }) }
-                item { AssistChip(onClick = { durationDialog = true }, label = { Text("⏱  Süreye göre liste") }) }
-                item { AssistChip(onClick = { artistDialog = true }, label = { Text("📻  Çoklu sanatçı radyosu") }) }
+                item { AssistChip(onClick = tools.onLyricsSearch, leadingIcon = { ChipIcon(Ph.Lyrics) }, label = { Text("Sözden şarkı bul") }) }
+                item { AssistChip(onClick = { durationDialog = true }, leadingIcon = { ChipIcon(Ph.Timer) }, label = { Text("Süreye göre liste") }) }
+                item { AssistChip(onClick = { artistDialog = true }, leadingIcon = { ChipIcon(Ph.Users) }, label = { Text("Çoklu sanatçı radyosu") }) }
             }
         }
     }
@@ -267,6 +260,16 @@ fun HomeScreen(
     if (durationDialog) DurationDialog(onDismiss = { durationDialog = false }, onCreate = { durationDialog = false; tools.onDuration(it) })
     if (artistDialog) MultiArtistDialog(tools.loadArtists, onDismiss = { artistDialog = false },
         onStart = { artistDialog = false; tools.onMultiArtist(it) })
+}
+
+@Composable
+private fun ChipIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) =
+    Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+
+private fun Mood.icon() = when (this) {
+    Mood.SPORT -> Ph.Barbell; Mood.FOCUS -> Ph.Headphones; Mood.ROAD -> Ph.Road; Mood.CALM -> Ph.Bedtime
+    Mood.PARTY -> Ph.Confetti; Mood.ROMANTIC -> Ph.FavoriteBorder; Mood.SAD -> Ph.Rain; Mood.RAP -> Ph.Stage
+    Mood.KARADENIZ -> Ph.Waves; Mood.TURKU -> Ph.Guitar
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.horizontalSection(

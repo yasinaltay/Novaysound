@@ -1,5 +1,6 @@
 package com.novay.sound.ui.components
 
+import com.novay.sound.ui.theme.Ph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -16,19 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DownloadDone
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PersonOff
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -39,10 +27,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.compositionLocalOf
 import com.novay.sound.download.DlState
 import com.novay.sound.download.DownloadItem
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -180,7 +164,7 @@ fun SongRow(
         }
         Box {
             IconButton(onClick = { menu = true }) {
-                Icon(Icons.Default.MoreVert, "Seçenekler", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Ph.MoreVert, "Seçenekler", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             SongMenu(song, actions, menu) { menu = false }
         }
@@ -219,24 +203,24 @@ fun SongMenu(song: Song, actions: SongActions, expanded: Boolean, onDismiss: () 
                 Spacer(Modifier.width(20.dp))
                 Text(text, style = MaterialTheme.typography.bodyLarge)
             }
-            item("Sıradaki olarak çal", Icons.Default.SkipNext) { actions.playNext(song) }
-            item("Sıraya ekle", Icons.AutoMirrored.Filled.QueueMusic) { actions.enqueue(song) }
-            if (!song.isLocal) item("Benzerlerini çal", Icons.Default.Radio) { actions.radio(song) }
-            if (actions.removeLabel != "Favorilerden kaldır") item("Favorilere ekle / çıkar", Icons.Default.Favorite) { actions.toggleLike(song) }
-            item("Çalma listesine ekle", Icons.AutoMirrored.Filled.PlaylistAdd) { actions.addToPlaylist(song) }
+            item("Sıradaki olarak çal", Ph.SkipNext) { actions.playNext(song) }
+            item("Sıraya ekle", Ph.QueueMusic) { actions.enqueue(song) }
+            if (!song.isLocal) item("Benzerlerini çal", Ph.Radio) { actions.radio(song) }
+            if (actions.removeLabel != "Favorilerden kaldır") item("Favorilere ekle / çıkar", Ph.Favorite) { actions.toggleLike(song) }
+            item("Çalma listesine ekle", Ph.PlaylistAdd) { actions.addToPlaylist(song) }
             if (!song.isLocal) when (download) {
-                null, DlState.FAILED -> item("İndir", Icons.Default.Download) { actions.download(song) }
-                else -> item("İndirmeyi sil", Icons.Default.DeleteOutline) { actions.removeDownload(song.id) }
+                null, DlState.FAILED -> item("İndir", Ph.Download) { actions.download(song) }
+                else -> item("İndirmeyi sil", Ph.DeleteOutline) { actions.removeDownload(song.id) }
             }
-            item("Sanatçıya git", Icons.Default.Person) { actions.openArtist(song) }
-            if (!song.isLocal) item("Paylaş", Icons.Default.Share) { shareSong(context, song) }
+            item("Sanatçıya git", Ph.Person) { actions.openArtist(song) }
+            if (!song.isLocal) item("Paylaş", Ph.Share) { shareSong(context, song) }
             if (!song.isRadio) {
-                item("Bu şarkıyı bir daha önerme", Icons.Default.VisibilityOff) { actions.hideSong(song) }
-                if (song.artist.isNotBlank()) item("Bu sanatçıyı bir daha önerme", Icons.Default.PersonOff) { actions.hideArtist(song) }
+                item("Bu şarkıyı bir daha önerme", Ph.VisibilityOff) { actions.hideSong(song) }
+                if (song.artist.isNotBlank()) item("Bu sanatçıyı bir daha önerme", Ph.PersonOff) { actions.hideArtist(song) }
             }
             // "İndirmeyi sil" zaten yukarıda varsa ikinci kez yazma
             actions.remove?.takeIf { actions.removeLabel != "İndirmeyi sil" || download == null }
-                ?.let { remove -> item(actions.removeLabel, Icons.Default.Delete) { remove(song) } }
+                ?.let { remove -> item(actions.removeLabel, Ph.Delete) { remove(song) } }
         }
     }
 }
@@ -278,12 +262,12 @@ fun shareSong(context: android.content.Context, song: Song) {
 fun DownloadBadge(id: String) {
     val item = LocalDownloads.current[id] ?: return
     when (item.state) {
-        DlState.DONE -> Icon(Icons.Default.DownloadDone, "İndirildi", Modifier.size(16.dp).padding(end = 4.dp),
+        DlState.DONE -> Icon(Ph.DownloadDone, "İndirildi", Modifier.size(16.dp).padding(end = 4.dp),
             tint = MaterialTheme.colorScheme.primary)
         DlState.DOWNLOADING, DlState.QUEUED -> CircularProgressIndicator(
             progress = { item.percent / 100f }, modifier = Modifier.size(14.dp).padding(end = 4.dp), strokeWidth = 2.dp
         )
-        DlState.FAILED -> Icon(Icons.Default.ErrorOutline, "İndirilemedi", Modifier.size(16.dp).padding(end = 4.dp),
+        DlState.FAILED -> Icon(Ph.ErrorOutline, "İndirilemedi", Modifier.size(16.dp).padding(end = 4.dp),
             tint = MaterialTheme.colorScheme.error)
     }
 }
@@ -315,7 +299,7 @@ fun SongCard(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier) {
                 contentAlignment = Alignment.Center
             ) {
                 if (current) EqualizerBars(Modifier.size(16.dp), color = MaterialTheme.colorScheme.onPrimary, animate = now.playing)
-                else Icon(Icons.Default.PlayArrow, "Çal", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(22.dp))
+                else Icon(Ph.PlayArrow, "Çal", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(22.dp))
             }
         }
         Text(song.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

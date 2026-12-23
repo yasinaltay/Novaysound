@@ -1,5 +1,6 @@
 package com.novay.sound.ui.car
 
+import com.novay.sound.ui.theme.Ph
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -17,17 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -74,7 +64,7 @@ fun CarModeScreen(vm: MainViewModel, onClose: () -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Araç modu", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            IconButton(onClick = onClose, modifier = Modifier.size(56.dp)) { Icon(Icons.Default.Close, "Kapat", Modifier.size(32.dp)) }
+            IconButton(onClick = onClose, modifier = Modifier.size(56.dp)) { Icon(Ph.Close, "Kapat", Modifier.size(32.dp)) }
         }
 
         Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -86,7 +76,7 @@ fun CarModeScreen(vm: MainViewModel, onClose: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (song != null) IconButton(onClick = { vm.actions.toggleLike(song) }, modifier = Modifier.size(64.dp)) {
-                Icon(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favori", Modifier.size(40.dp),
+                Icon(if (liked) Ph.Favorite else Ph.FavoriteBorder, "Favori", Modifier.size(40.dp),
                     tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
             }
         }
@@ -95,13 +85,13 @@ fun CarModeScreen(vm: MainViewModel, onClose: () -> Unit) {
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             FilledTonalIconButton(onClick = vm.player::previous, modifier = Modifier.size(96.dp)) {
-                Icon(Icons.Default.SkipPrevious, "Önceki", Modifier.size(56.dp))
+                Icon(Ph.SkipPrevious, "Önceki", Modifier.size(56.dp))
             }
             FilledIconButton(onClick = vm.player::togglePlay, modifier = Modifier.size(132.dp)) {
-                Icon(if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, "Oynat", Modifier.size(80.dp))
+                Icon(if (state.isPlaying) Ph.Pause else Ph.PlayArrow, "Oynat", Modifier.size(80.dp))
             }
             FilledTonalIconButton(onClick = vm.player::next, modifier = Modifier.size(96.dp)) {
-                Icon(Icons.Default.SkipNext, "Sonraki", Modifier.size(56.dp))
+                Icon(Ph.SkipNext, "Sonraki", Modifier.size(56.dp))
             }
         }
 
@@ -117,19 +107,19 @@ fun CarModeScreen(vm: MainViewModel, onClose: () -> Unit) {
             shape = RoundedCornerShape(24.dp),
             modifier = Modifier.fillMaxWidth().height(76.dp)
         ) {
-            Icon(Icons.Default.Mic, null, Modifier.size(32.dp))
+            Icon(Ph.Mic, null, Modifier.size(32.dp))
             Text("  Sesle ara", style = MaterialTheme.typography.titleLarge)
         }
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FilledTonalButton(onClick = { vm.playFromSearch("") }, shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.weight(1f).height(72.dp)) {
-                Icon(Icons.Default.Shuffle, null)
+                Icon(Ph.Shuffle, null)
                 Text(" Favoriler", maxLines = 1, textAlign = TextAlign.Center)
             }
             FilledTonalButton(onClick = { vm.playSmart(SmartList.DISCOVER) }, shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.weight(1f).height(72.dp)) {
-                Icon(Icons.Default.AutoAwesome, null)
+                Icon(Ph.AutoAwesome, null)
                 Text(" Keşif", maxLines = 1, textAlign = TextAlign.Center)
             }
         }

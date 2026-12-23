@@ -1,5 +1,6 @@
 package com.novay.sound.ui.radio
 
+import com.novay.sound.ui.theme.Ph
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,13 +19,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -134,9 +128,9 @@ fun RadioScreen(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = { Text("İstasyon ara (ör. Kral, Power, 1LIVE)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                leadingIcon = { Icon(Icons.Default.Search, null) },
+                leadingIcon = { Icon(Ph.Search, null) },
                 trailingIcon = {
-                    if (query.isNotEmpty()) IconButton(onClick = { query = ""; vm.load() }) { Icon(Icons.Default.Close, "Temizle") }
+                    if (query.isNotEmpty()) IconButton(onClick = { query = ""; vm.load() }) { Icon(Ph.Close, "Temizle") }
                 },
                 singleLine = true,
                 shape = RoundedCornerShape(28.dp),
@@ -187,12 +181,12 @@ fun RadioScreen(
             }
             is RadioUi.Error -> item {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    EmptyState(Icons.Default.ErrorOutline, s.message)
+                    EmptyState(Ph.ErrorOutline, s.message)
                     Button(onClick = { vm.load(query) }) { Text("Tekrar dene") }
                 }
             }
             is RadioUi.Ready -> {
-                if (s.stations.isEmpty()) item { EmptyState(Icons.Default.Radio, "İstasyon bulunamadı") }
+                if (s.stations.isEmpty()) item { EmptyState(Ph.Radio, "İstasyon bulunamadı") }
                 val popularCount = if (query.isBlank()) s.stations.count { country.popularRank(it.title) >= 0 } else 0
                 itemsIndexed(s.stations, key = { _, st -> st.id }) { i, st ->
                     if (query.isBlank() && i == 0 && popularCount > 0) SectionTitle("Popüler istasyonlar")
@@ -209,7 +203,7 @@ fun RadioScreen(
 private fun StationLogo(s: Song, size: Int) {
     Box(contentAlignment = Alignment.Center) {
         Artwork(s.thumbnailUrl, Modifier.size(size.dp), corner = 14.dp)
-        if (s.thumbnailUrl == null) Icon(Icons.Default.Radio, null, Modifier.size((size / 2).dp),
+        if (s.thumbnailUrl == null) Icon(Ph.Radio, null, Modifier.size((size / 2).dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -230,7 +224,7 @@ private fun StationRow(s: Song, isCurrent: Boolean, isFavorite: Boolean, onClick
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         IconButton(onClick = onFavorite) {
-            Icon(if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder, "Favori istasyon",
+            Icon(if (isFavorite) Ph.Star else Ph.StarBorder, "Favori istasyon",
                 tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

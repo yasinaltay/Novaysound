@@ -1,5 +1,6 @@
 package com.novay.sound.ui.album
 
+import com.novay.sound.ui.theme.Ph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,13 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
@@ -97,7 +91,7 @@ fun AlbumScreen(actions: SongActions, currentId: String?, onBack: () -> Unit, on
         when (val s = ui) {
             AlbumUi.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             is AlbumUi.Error -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                EmptyState(Icons.Default.ErrorOutline, s.message)
+                EmptyState(Ph.ErrorOutline, s.message)
                 Button(onClick = { vm.load() }) { Text("Tekrar dene") }
             }
             is AlbumUi.Ready -> {
@@ -122,16 +116,16 @@ fun AlbumScreen(actions: SongActions, currentId: String?, onBack: () -> Unit, on
                             verticalAlignment = Alignment.CenterVertically) {
                             Button(onClick = { actions.play(a.songs, 0) }, enabled = a.songs.isNotEmpty(),
                                 modifier = Modifier.weight(1f).height(52.dp)) {
-                                Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("Çal")
+                                Icon(Ph.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("Çal")
                             }
                             FilledTonalIconButton(onClick = { actions.play(a.songs.shuffled(), 0) }, modifier = Modifier.size(52.dp)) {
-                                Icon(Icons.Default.Shuffle, "Karıştır")
+                                Icon(Ph.Shuffle, "Karıştır")
                             }
                             FilledTonalIconButton(onClick = { vm.saveToLibrary(a) }, modifier = Modifier.size(52.dp)) {
-                                Icon(Icons.AutoMirrored.Filled.PlaylistAdd, "Kitaplığa kaydet")
+                                Icon(Ph.PlaylistAdd, "Kitaplığa kaydet")
                             }
                             FilledTonalIconButton(onClick = { actions.downloadAll(a.songs) }, modifier = Modifier.size(52.dp)) {
-                                Icon(Icons.Default.Download, "Albümü indir")
+                                Icon(Ph.Download, "Albümü indir")
                             }
                         }
                     }
@@ -141,6 +135,6 @@ fun AlbumScreen(actions: SongActions, currentId: String?, onBack: () -> Unit, on
                 }
             }
         }
-        IconButton(onClick = onBack, modifier = Modifier.padding(4.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") }
+        IconButton(onClick = onBack, modifier = Modifier.padding(4.dp)) { Icon(Ph.ArrowBack, "Geri") }
     }
 }
