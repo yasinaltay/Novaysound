@@ -1,0 +1,94 @@
+package com.novay.sound
+
+import android.content.ComponentName
+import android.content.Intent
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import androidx.room.Room
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import com.novay.sound.data.db.AppDatabase
+import com.novay.sound.data.db.entity.SongEntity
+import com.novay.sound.data.model.toSong
+import com.novay.sound.playback.PlaybackService
+import com.novay.sound.playback.toMediaItem
+import com.novay.sound.ui.MainActivity
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.TimeUnit
+
+/** Ana ekranları açar, dolaşır ve görüntülerini kaydeder: ekran açılmıyorsa ya da düğme yoksa yayın durur. */
+@RunWith(AndroidJUnit4::class)
+class ScreenshotTest {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val ctx = inst.targetContext
+    private val device = UiDevice.getInstance(inst)
+    private val dir = "/data/local/tmp/ekranlar"
+
+    private fun shot(name: String) {
+        device.waitForIdle(3_000)
+        Thread.sleep(1_200)
+        device.executeShellCommand("screencap -p $dir/$name.png")
+    }
+
+    private fun tap(text: String) {
+        val o = device.wait(Until.findObject(By.text(text)), 8_000) ?: device.wait(Until.findObject(By.desc(text)), 4_000)
+        assertNotNull("Ekranda yok: $text", o)
+        o.click()
+        device.waitForIdle(2_000)
+    }
+
+    @Test fun ekranlar() {
+        device.executeShellCommand("mkdir -p $dir")
+        device.executeShellCommand("pm grant ${ctx.packageName} android.permission.POST_NOTIFICATIONS")
+        val songs = listOf(
+            "Işıltılı Gece" to "Örnek Sanatçı", "Yol Şarkısı" to "Deneme Grubu", "Çok Uzun Bir Şarkı Adı Ekrana Sığmayabilir" to "Uzun İsimli Orkestra",
+            "Şehir Işıkları" to "Örnek Sanatçı", "Deniz Kokusu" to "Kıyı", "Sabah" to "Deneme Grubu", "Üç Köprü" to "Kıyı"
+        ).mapIndexed { i, (t, a) ->
+            SongEntity("ornek$i", t, a, null, 180L + i * 7, likedAt = if (i % 2 == 0) 1_000L + i else null,
+                lastPlayedAt = System.currentTimeMillis() - i * 60_000, playCount = 9 - i)
+        }
+        Room.databaseBuilder(ctx, AppDatabase::class.java, AppDatabase.NAME).addMigrations(AppDatabase.MIGRATION_1_2).build().apply {
+            runBlocking { songDao().insertAll(songs) }
+            close()
+        }
+        lateinit var f: com.google.common.util.concurrent.ListenableFuture<MediaController>
+        inst.runOnMainSync { f = MediaController.Builder(ctx, SessionToken(ctx, ComponentName(ctx, PlaybackService::class.java))).buildAsync() }
+        val c = f.get(30, TimeUnit.SECONDS)
+        inst.runOnMainSync { c.setMediaItems(songs.map { it.toSong().toMediaItem() }) }
+
+        ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        assertTrue(device.wait(Until.hasObject(By.text("Favorileri karıştır")), 20_000))
+        shot("1_ana_sayfa")
+        device.swipe(device.displayWidth / 2, device.displayHeight * 6 / 10, device.displayWidth / 2, device.displayHeight / 5, 20)
+        shot("2_ana_sayfa_alt")
+
+        tap("Kitaplık")
+        shot("3_kitaplik")
+        device.wait(Until.findObject(By.desc("Seçenekler")), 5_000).click()
+        shot("4_sarki_menusu")
+        tap("Bu şarkıyı bir daha önerme")
+
+        tap("Ana sayfa")
+        tap("Ayarlar")
+        shot("5_ayarlar")
+        tap("Görünüm")
+        shot("6_ayarlar_gorunum")
+        tap("Mor")
+        tap("Açık")
+        shot("7_acik_tema_mor")
+        tap("Ana sayfa")
+        shot("8_ana_sayfa_acik")
+        // Mini oynatıcıdan tam ekran oynatıcı
+        device.wait(Until.findObject(By.desc("Sonraki")), 5_000).parent.click()
+        assertTrue(device.wait(Until.hasObject(By.text("Sözler")), 8_000))
+        shot("9_oynatici")
+        inst.runOnMainSync { c.release() }
+    }
+}

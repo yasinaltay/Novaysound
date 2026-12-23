@@ -68,6 +68,9 @@ class PlaybackService : MediaLibraryService() {
         const val CMD_SHUFFLE = "novay.SHUFFLE"
         const val CMD_REPEAT = "novay.REPEAT"
         const val CMD_RADIO = "novay.RADIO"
+        const val CMD_LYRIC_LATER = "novay.LYRIC_LATER"
+        const val CMD_LYRIC_EARLIER = "novay.LYRIC_EARLIER"
+        const val LYRIC_STEP_MS = 500L
         const val AUTO_PACKAGE = "com.google.android.projection.gearhead"
         @Volatile var instance: java.lang.ref.WeakReference<PlaybackService>? = null
         const val ACTION_ALARM = "com.novay.sound.ALARM"
@@ -93,6 +96,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var generator: com.novay.sound.data.smart.PlaylistGenerator
     @Inject lateinit var prefetcher: Prefetcher
     @Inject lateinit var offline: OfflineFallback
+    @Inject lateinit var hidden: com.novay.sound.data.hidden.HiddenRepository
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var player: ExoPlayer
@@ -124,6 +128,8 @@ class PlaybackService : MediaLibraryService() {
     private val shuffleCommand = SessionCommand(CMD_SHUFFLE, Bundle.EMPTY)
     private val repeatCommand = SessionCommand(CMD_REPEAT, Bundle.EMPTY)
     private val radioCommand = SessionCommand(CMD_RADIO, Bundle.EMPTY)
+    private val lyricLaterCommand = SessionCommand(CMD_LYRIC_LATER, Bundle.EMPTY)
+    private val lyricEarlierCommand = SessionCommand(CMD_LYRIC_EARLIER, Bundle.EMPTY)
     private val autoControllers = mutableSetOf<MediaSession.ControllerInfo>()
     private var lastCarAutoPlay = 0L
     /** Otomatik başlatma (Bluetooth / araba) veya Android Auto bağlantısı zamanı. */
@@ -454,9 +460,14 @@ class PlaybackService : MediaLibraryService() {
     private fun layout(): ImmutableList<CommandButton> {
         val shuffle = runCatching { player.shuffleModeEnabled }.getOrDefault(false)
         val repeat = runCatching { player.repeatMode }.getOrDefault(Player.REPEAT_MODE_OFF)
-        return ImmutableList.of(
-            likeButton(currentLiked),
-            closeButton,
+        // Arabada senkron söz varken: sözü yarım saniye geç / erken al (♥ ve ✕'ten hemen sonra)
+        val lyricButtons = if (!carLyricsReady) emptyList() else listOf(
+            CommandButton.Builder().setDisplayName("Söz daha geç").setIconResId(R.drawable.ic_lyrics_later)
+                .setSessionCommand(lyricLaterCommand).build(),
+            CommandButton.Builder().setDisplayName("Söz daha erken").setIconResId(R.drawable.ic_lyrics_earlier)
+                .setSessionCommand(lyricEarlierCommand).build()
+        )
+        return ImmutableList.copyOf(listOf(likeButton(currentLiked), closeButton) + lyricButtons + listOf(
             CommandButton.Builder()
                 .setDisplayName(if (shuffle) "Karıştırma: açık" else "Karıştır")
                 .setIconResId(if (shuffle) R.drawable.ic_shuffle_on else R.drawable.ic_shuffle_off)
@@ -469,7 +480,7 @@ class PlaybackService : MediaLibraryService() {
                 .setDisplayName("Benzerini çal")
                 .setIconResId(R.drawable.ic_similar)
                 .setSessionCommand(radioCommand).build()
-        )
+        ))
     }
 
     private fun updateLayout() { session?.setCustomLayout(layout()) }
@@ -630,12 +641,19 @@ class PlaybackService : MediaLibraryService() {
     private fun startCarLyrics() {
         carLyricJob?.cancel()
         speedOverlay.setLyric(null)
-        val song = player.currentMediaItem?.toSongOrNull() ?: return
-        if (song.isRadio || !effects.carMode.value || !flags.on(Toggle.AUTO_LYRICS)) return
+        val song = player.currentMediaItem?.toSongOrNull()
+        if (song == null || song.isRadio || !effects.carMode.value || !flags.on(Toggle.AUTO_LYRICS)) {
+            setCarLyricsReady(false)
+            return
+        }
         carLyricJob = scope.launch {
-            val lyrics = runCatching { lyricsRepo.get(song) }.getOrNull()?.takeIf { it.isSynced } ?: return@launch
+            val lyrics = runCatching { lyricsRepo.get(song) }.getOrNull()?.takeIf { it.isSynced }
+            if (lyrics == null) { setCarLyricsReady(false); return@launch }
+            setCarLyricsReady(true)
             var last = -2
             while (isActive && player.currentMediaItem?.videoId == song.id && effects.carMode.value && flags.on(Toggle.AUTO_LYRICS)) {
+                // "Söz 0,5 sn erken" bilgisi kısa süre ekranda kalsın
+                if (SystemClock.elapsedRealtime() < lyricNoteUntil) { last = -2; delay(200); continue }
                 val idx = if (!lyricsRepo.isTimed(song.id, lyrics)) -1
                     else lyrics.lineAt(player.currentPosition, lyricsRepo.offset(song.id) + flags.current.autoLyricsShift)
                 if (idx != last) {
@@ -649,6 +667,25 @@ class PlaybackService : MediaLibraryService() {
             }
             speedOverlay.setLyric(null)
         }
+    }
+
+    private var carLyricsReady = false
+    private var lyricNoteUntil = 0L
+
+    private fun setCarLyricsReady(on: Boolean) {
+        if (carLyricsReady == on) return
+        carLyricsReady = on
+        updateLayout()
+    }
+
+    /** Auto'daki düğmeler: bu şarkının sözünü kaydırır, ayar telefonda da saklanır. */
+    private fun shiftCarLyrics(ms: Long) {
+        val song = player.currentMediaItem?.toSongOrNull()?.takeIf { !it.isRadio } ?: return
+        val total = (lyricsRepo.offset(song.id) + ms).coerceIn(-60_000L, 60_000L)
+        lyricsRepo.setOffset(song.id, total)
+        lyricNoteUntil = SystemClock.elapsedRealtime() + 1_500
+        val sec = "%.1f".format(java.util.Locale.forLanguageTag("tr"), kotlin.math.abs(total) / 1000.0)
+        speedOverlay.setLyric(if (total == 0L) "Söz zamanı: normal" else if (total > 0) "Söz $sec sn erken" else "Söz $sec sn geç")
     }
 
     private fun startLockLyrics(song: Song) {
@@ -1028,7 +1065,11 @@ class PlaybackService : MediaLibraryService() {
             val more = runCatching { youtube.radio(seed) }.getOrDefault(emptyList())
                 .filter { it.id !in existing }
                 .take(25)
-            if (more.isNotEmpty()) player.addMediaItems(more.map { it.toMediaItem() })
+            // Liste gelirken sıra değişmiş ya da başka yerden uzatılmış olabilir
+            val now = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).videoId }.toSet()
+            if (seed !in now || player.mediaItemCount - player.currentMediaItemIndex - 1 > 2) return@launch
+            val add = more.filter { it.id !in now }
+            if (add.isNotEmpty()) player.addMediaItems(add.map { it.toMediaItem() })
         }
     }
 
@@ -1043,7 +1084,8 @@ class PlaybackService : MediaLibraryService() {
         ): MediaSession.ConnectionResult {
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
                 .buildUpon().add(likeCommand).add(closeCommand).add(dismissedCommand)
-                .add(shuffleCommand).add(repeatCommand).add(radioCommand).build()
+                .add(shuffleCommand).add(repeatCommand).add(radioCommand)
+                .add(lyricLaterCommand).add(lyricEarlierCommand).build()
             if (controller.packageName == AUTO_PACKAGE) {
                 autoControllers += controller
                 onCarConnected()
@@ -1073,6 +1115,8 @@ class PlaybackService : MediaLibraryService() {
                     else -> Player.REPEAT_MODE_OFF
                 }
                 CMD_RADIO -> startRadioFromCurrent()
+                CMD_LYRIC_LATER -> shiftCarLyrics(-LYRIC_STEP_MS)
+                CMD_LYRIC_EARLIER -> shiftCarLyrics(LYRIC_STEP_MS)
                 androidx.media3.session.MediaNotification.NOTIFICATION_DISMISSED_EVENT_KEY -> repostNotification()
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
@@ -1175,8 +1219,14 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>
         ): ListenableFuture<MutableList<MediaItem>> = scope.future {
+            val items = itemsToAdd(mediaItems)
+            val c = cast
+            if (c != null && c.isCasting) c.resolve(items.take(CastController.MAX_ITEMS)).toMutableList() else items
+        }
+
+        private suspend fun itemsToAdd(mediaItems: List<MediaItem>): MutableList<MediaItem> {
             val query = mediaItems.singleOrNull()?.requestMetadata?.searchQuery
-            if (query != null) playFromSearch(query).mediaItems.toMutableList()
+            return if (query != null) playFromSearch(query).mediaItems.toMutableList()
             else resolve(mediaItems).toMutableList()
         }
 
@@ -1187,6 +1237,23 @@ class PlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long
         ): ListenableFuture<MediaItemsWithStartPosition> = scope.future {
+            forCast(itemsToSet(mediaItems, startIndex, startPositionMs))
+        }
+
+        /** Chromecast açıkken seçilen şarkıdan başlayarak gerçek ses adreslerini hazırla. */
+        private suspend fun forCast(r: MediaItemsWithStartPosition): MediaItemsWithStartPosition {
+            val c = cast?.takeIf { it.isCasting } ?: return r
+            val start = r.startIndex.coerceIn(0, maxOf(0, r.mediaItems.lastIndex))
+            val wanted = r.mediaItems.drop(start).take(CastController.MAX_ITEMS)
+            val ready = c.resolve(wanted)
+            if (ready.isEmpty()) VoiceFeedback.messages.tryEmit("Bu şarkı Chromecast'e gönderilemedi")
+            val same = ready.firstOrNull()?.videoId == wanted.firstOrNull()?.videoId
+            return MediaItemsWithStartPosition(ready, 0, if (same) r.startPositionMs else C.TIME_UNSET)
+        }
+
+        private suspend fun itemsToSet(
+            mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long
+        ): MediaItemsWithStartPosition {
             searchPlayJob?.cancel() // listeden seçilen şarkıyı sesli aramanın otomatik çalması ezmesin
             offline.reset() // kullanıcı yeni bir şey seçti: çevrimdışı moddan eski sıraya dönme
             val single = mediaItems.singleOrNull()
@@ -1194,22 +1261,22 @@ class PlaybackService : MediaLibraryService() {
                 // Sesli komut: "Ok Google, Novay Sound'da Sezen Aksu çal"
                 val query = single.requestMetadata.searchQuery
                 if (query != null || single.mediaId.isEmpty()) {
-                    return@future playOrKeep(query.orEmpty())
+                    return playOrKeep(query.orEmpty())
                 }
-                actionItems(single.mediaId)?.let { return@future it }
+                actionItems(single.mediaId)?.let { return it }
                 // Android Auto'da listeden şarkı seçildi -> tüm listeyi kuyruğa al
                 val parent = single.mediaId.substringBeforeLast('/', "")
                 if (parent.isNotEmpty()) {
                     val songs = tree.songsOf(parent)
                     val index = songs.indexOfFirst { it.id == single.videoId }
                     if (index >= 0) {
-                        return@future MediaItemsWithStartPosition(
+                        return MediaItemsWithStartPosition(
                             songs.map { it.toMediaItem() }, index, C.TIME_UNSET
                         )
                     }
                 }
             }
-            MediaItemsWithStartPosition(resolve(mediaItems), startIndex, startPositionMs)
+            return MediaItemsWithStartPosition(resolve(mediaItems), startIndex, startPositionMs)
         }
 
         /** Bluetooth/araçta "oynat" tuşu, uygulama kapalıyken: son çalınanlardan devam. */
@@ -1250,7 +1317,7 @@ class PlaybackService : MediaLibraryService() {
         mediaId == LibraryTree.RESUME -> queueStore.load()?.let { q ->
             MediaItemsWithStartPosition(q.songs.map { it.toMediaItem() }, q.index.coerceIn(0, q.songs.lastIndex), q.positionMs)
         }
-        mediaId == LibraryTree.SHUFFLE_FAV -> list(library.getFavorites().shuffled().ifEmpty { library.getRecent() })
+        mediaId == LibraryTree.SHUFFLE_FAV -> list(hidden.filter(library.getFavorites()).shuffled().ifEmpty { library.getRecent() })
         mediaId.startsWith(LibraryTree.TRIP_PREFIX) ->
             mediaId.removePrefix(LibraryTree.TRIP_PREFIX).toIntOrNull()
                 ?.let { m -> runCatching { generator.byDuration(m) }.getOrDefault(emptyList()).takeIf { it.isNotEmpty() } }
@@ -1314,7 +1381,7 @@ class PlaybackService : MediaLibraryService() {
                 if (seed != null) return list(listOf(seed) + runCatching { youtube.radio(seed.id) }.getOrDefault(emptyList()))
             } else {
                 val songs = searchSongs(req.searchQuery())
-                if (songs.isNotEmpty()) return list(songs.shuffled())
+                if (songs.isNotEmpty()) return list(hidden.filter(songs).ifEmpty { songs }.shuffled())
             }
         }
 

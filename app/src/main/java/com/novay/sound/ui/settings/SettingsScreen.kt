@@ -7,7 +7,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.novay.sound.ui.theme.ACCENTS
+import com.novay.sound.ui.theme.BrandGradient
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +35,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BrightnessAuto
@@ -97,7 +121,8 @@ class SettingsViewModel @Inject constructor(
     @PlaybackCache private val cache: SimpleCache,
     @DownloadCache private val downloadCache: SimpleCache,
     private val okHttp: okhttp3.OkHttpClient,
-    private val concerts: com.novay.sound.data.concerts.ConcertRepository
+    private val concerts: com.novay.sound.data.concerts.ConcertRepository,
+    val hidden: com.novay.sound.data.hidden.HiddenRepository
 ) : ViewModel() {
     val concertResult = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     fun saveConcertKey(key: String) = viewModelScope.launch {
@@ -186,10 +211,10 @@ fun SettingsScreen(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") }
-            Text("Ayarlar", style = MaterialTheme.typography.titleLarge)
+            Text("Ayarlar", style = MaterialTheme.typography.headlineSmall)
         }
 
-        SettingsCard("Görünüm") {
+        SettingsCard("Görünüm", Icons.Default.Palette, "Tema ve renkler") {
             Text("Tema", style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(8.dp))
             val icons = mapOf(
@@ -209,18 +234,26 @@ fun SettingsScreen(
                 }
             }
             SwitchRow("Saf siyah (AMOLED)", "Karanlık temada tam siyah zemin, pil tasarrufu", s.pureBlack, vm::setPureBlack)
-            SwitchRow("Kapak rengini kullan", "Vurgu rengi çalan şarkının kapağına göre değişir", s.artworkColors, vm::setArtworkColors)
+            AccentPicker(s, vm)
+            SwitchRow(Toggle.BLUR_BG.title, Toggle.BLUR_BG.subtitle, s.on(Toggle.BLUR_BG)) { vm.setToggle(Toggle.BLUR_BG, it) }
         }
 
-        SettingsCard("Özellikler") {
-            listOf(
-                Toggle.KEEP_PLAYING, Toggle.AUTO_RADIO, Toggle.CLEAN_TITLES, Toggle.DEDUPE, Toggle.SHOW_SMART, Toggle.SHOW_MOODS,
-                Toggle.SHOW_QUICK, Toggle.SHOW_TRENDING, Toggle.RECORD_STATS, Toggle.SEARCH_HISTORY, Toggle.LYRICS_TRANSLATE, Toggle.LEARN_MODE, Toggle.BLUR_BG, Toggle.LOCK_LYRICS,
-                Toggle.SKIP_SILENCE, Toggle.AUTO_DL_LIKED
-            ).forEach { t -> SwitchRow(t.title, t.subtitle, s.on(t)) { vm.setToggle(t, it) } }
+        @Composable
+        fun toggles(vararg list: Toggle) = list.forEach { t -> SwitchRow(t.title, t.subtitle, s.on(t)) { vm.setToggle(t, it) } }
+        SettingsCard("Çalma", Icons.Default.PlayCircle, "Sonsuz radyo, arka planda çalma") {
+            toggles(Toggle.KEEP_PLAYING, Toggle.AUTO_RADIO, Toggle.SKIP_SILENCE, Toggle.AUTO_DL_LIKED)
+        }
+        SettingsCard("Ana sayfa", Icons.Default.Home, "Hangi bölümler görünsün") {
+            toggles(Toggle.SHOW_SMART, Toggle.SHOW_MOODS, Toggle.SHOW_QUICK, Toggle.SHOW_TRENDING)
+        }
+        SettingsCard("Şarkı sözleri", Icons.Default.Lyrics, "Çeviri, öğrenme modu, kilit ekranı") {
+            toggles(Toggle.LYRICS_TRANSLATE, Toggle.LEARN_MODE, Toggle.LOCK_LYRICS)
+        }
+        SettingsCard("Arama ve geçmiş", Icons.Default.Search, "Başlıklar, kopyalar, istatistik kaydı") {
+            toggles(Toggle.CLEAN_TITLES, Toggle.DEDUPE, Toggle.SEARCH_HISTORY, Toggle.RECORD_STATS)
         }
 
-        SettingsCard("Android Auto") {
+        SettingsCard("Android Auto", Icons.Default.DirectionsCar, "Sözler, hız, otomatik çalma") {
             listOf(Toggle.AUTO_PLAY_CAR, Toggle.CAR_SOUND, Toggle.AUTO_SEARCH_PLAY)
                 .forEach { t -> SwitchRow(t.title, t.subtitle, s.on(t)) { vm.setToggle(t, it) } }
             SwitchRow(Toggle.AUTO_LYRICS.title, Toggle.AUTO_LYRICS.subtitle, s.on(Toggle.AUTO_LYRICS)) { vm.setToggle(Toggle.AUTO_LYRICS, it) }
@@ -238,9 +271,9 @@ fun SettingsScreen(
             }
         }
 
-        SettingsCard("Bluetooth") { BluetoothSection(s, vm) }
+        SettingsCard("Bluetooth", Icons.Default.Bluetooth, "Araba ya da kulaklık bağlanınca çal") { BluetoothSection(s, vm) }
 
-        SettingsCard("Uyku ve alarm") {
+        SettingsCard("Uyku ve alarm", Icons.Default.Alarm, "Zamanlayıcı ve müzikli alarm") {
             SwitchRow(Toggle.AUTO_SLEEP.title, Toggle.AUTO_SLEEP.subtitle, s.on(Toggle.AUTO_SLEEP)) { vm.setToggle(Toggle.AUTO_SLEEP, it) }
             if (s.on(Toggle.AUTO_SLEEP)) {
                 ChipRow("Şu saatten sonra", listOf(21, 22, 23, 0), s.autoSleepHour, { "%02d:00".format(it) }) { vm.setInt("auto_sleep_hour", it) }
@@ -254,7 +287,7 @@ fun SettingsScreen(
             }
         }
 
-        SettingsCard("Ses") {
+        SettingsCard("Ses", Icons.Default.GraphicEq, "Kalite, ekolayzer, şarkı geçişi") {
             LinkRow("Ekolayzer ve ses dengeleme", if (s.eqEnabled) "Açık" else "Kapalı", onOpenEqualizer)
             Text("Ses kalitesi", style = MaterialTheme.typography.bodyLarge)
             Text(
@@ -297,8 +330,9 @@ fun SettingsScreen(
                 s.sponsorBlock, vm::setSponsorBlock)
         }
 
-        SettingsCard("Kitaplık") {
+        SettingsCard("Kitaplık", Icons.Default.LibraryMusic, "İstatistik, yedek, gizlenenler") {
             LinkRow("İstatistikler", "En çok dinlediklerin, dinleme süresi", onOpenStats)
+            HiddenSection(vm)
             SwitchRow(
                 "Haftalık otomatik yedek",
                 if (s.autoBackup) "Klasör: ${Uri.parse(s.backupFolder.orEmpty()).lastPathSegment?.substringAfterLast(':').orEmpty()}"
@@ -308,7 +342,7 @@ fun SettingsScreen(
             if (s.autoBackup) TextButton(onClick = vm::backupNow) { Text("Şimdi yedekle") }
         }
 
-        SettingsCard("Depolama") {
+        SettingsCard("Depolama", Icons.Default.Storage, "İndirilenler ve önbellek") {
             Text("İndirilenler: %.0f MB".format(vm.downloadBytes / 1_048_576.0), style = MaterialTheme.typography.bodyLarge)
             Text(
                 "Otomatik önbellek: %.0f MB / %d MB".format(vm.cacheBytes / 1_048_576.0, s.cacheSizeMb),
@@ -322,7 +356,7 @@ fun SettingsScreen(
             }
         }
 
-        SettingsCard("Uygulama") {
+        SettingsCard("Uygulama", Icons.Default.Info, "Güncelleme, hata kaydı, bildirimler") {
             SwitchRow("Açılışta güncelleme denetle", "GitHub'da yeni sürüm varsa haber ver", s.autoUpdateCheck, vm::setAutoUpdate)
             LinkRow("Şimdi güncelleme denetle", "Sürüm ${BuildConfig.VERSION_NAME}", onCheckUpdate)
             LinkRow("Hata kaydı", "Çökme ve hata ayrıntıları", { showLog = true })
@@ -399,19 +433,79 @@ private fun CrashLogDialog(onDismiss: () -> Unit) {
     )
 }
 
+/** Dokununca açılan bölüm: ayarlar tek bakışta görünür, aranan bölüm hızlı bulunur. */
 @Composable
-private fun SettingsCard(title: String, content: @Composable () -> Unit) {
-    Text(
-        title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 8.dp)
-    )
+private fun SettingsCard(
+    title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, summary: String, content: @Composable () -> Unit
+) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "ok")
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
     ) {
-        Column(Modifier.padding(16.dp)) { content() }
+        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) { Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer) }
+            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.Default.ExpandMore, if (open) "Kapat" else "Aç", Modifier.rotate(turn),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        androidx.compose.animation.AnimatedVisibility(open) {
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { content() }
+        }
     }
+}
+
+/** Vurgu rengi: kapaktan otomatik ya da sabit bir renk. */
+@Composable
+private fun AccentPicker(s: AppSettings, vm: SettingsViewModel) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    Text("Vurgu rengi", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
+    Text(if (s.artworkColors) "Çalan şarkının kapağından alınır" else (ACCENTS.getOrNull(s.accentColor) ?: ACCENTS[0]).label,
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        @Composable
+        fun dot(brush: androidx.compose.ui.graphics.Brush, label: String, selected: Boolean, onClick: () -> Unit) =
+            androidx.compose.foundation.layout.Box(
+                Modifier.size(48.dp).clip(CircleShape)
+                    .selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.foundation.layout.Box(Modifier.size(38.dp).background(brush, CircleShape), contentAlignment = Alignment.Center) {
+                    if (selected) Icon(Icons.Default.Check, null, tint = if (dark) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White)
+                }
+            }
+        dot(BrandGradient, "Kapaktan", s.artworkColors) { vm.setArtworkColors(true) }
+        ACCENTS.forEachIndexed { i, a ->
+            dot(androidx.compose.ui.graphics.SolidColor(if (dark) a.dark else a.light), a.label, !s.artworkColors && s.accentColor == i) {
+                vm.setInt("accent_color", i); vm.setArtworkColors(false)
+            }
+        }
+    }
+}
+
+/** "Bir daha önerme" denilenler: buradan geri alınır. */
+@Composable
+private fun HiddenSection(vm: SettingsViewModel) {
+    val h by vm.hidden.list.collectAsStateWithLifecycle()
+    var open by rememberSaveable { mutableStateOf(false) }
+    LinkRow("Gizlenenler", if (h.isEmpty) "Gizlenen şarkı ya da sanatçı yok" else "${h.songs.size} şarkı, ${h.artists.size} sanatçı") { open = !open }
+    if (!open) return
+    @Composable
+    fun row(text: String, onShow: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(text, Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        TextButton(onClick = onShow) { Text("Geri al") }
+    }
+    h.artists.forEach { a -> row(a) { vm.hidden.showArtist(a) } }
+    h.songs.forEach { x -> row("${x.title} · ${x.artist}") { vm.hidden.showSong(x.id) } }
 }
 
 @Composable

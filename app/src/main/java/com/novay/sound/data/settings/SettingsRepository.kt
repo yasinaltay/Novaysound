@@ -65,6 +65,7 @@ data class AppSettings(
     val toggles: Map<Toggle, Boolean> = emptyMap(),
     val autoSleepHour: Int = 23,
     val autoSpeedStyle: Int = 2,
+    val accentColor: Int = 0,              // seçilen vurgu rengi (Theme.kt > ACCENTS)
     val autoLyricsShift: Int = 0,          // Arabada sözleri kaydır (ms), artı = daha erken
     val autoLyricsStyle: Int = 1,          // Auto'da söz: 0 alt satır, 1 başlık satırı (büyük)           // Auto'da hız: 0 alt satır, 1 başlık satırı, 2 kapak üstünde
     val autoSleepMinutes: Int = 30,
@@ -125,6 +126,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             toggles = Toggle.entries.associateWith { t -> p[booleanPreferencesKey(t.key)] ?: t.default },
             autoSleepHour = p[intKey("auto_sleep_hour")] ?: 23,
             autoSpeedStyle = p[intKey("auto_speed_style")] ?: 2,
+            accentColor = p[intKey("accent_color")] ?: 0,
             autoLyricsShift = p[intKey("auto_lyrics_shift")] ?: 0,
             autoLyricsStyle = p[intKey("auto_lyrics_style")] ?: 1,
             autoSleepMinutes = p[intKey("auto_sleep_minutes")] ?: 30,
@@ -140,6 +142,26 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             telegramChatId = p[stringPreferencesKey("tg_chat")].orEmpty(),
             ticketmasterKey = p[stringPreferencesKey("tm_key")].orEmpty()
         )
+    }
+
+    /** Yedek dosyasına girmeyenler: gizli anahtarlar ve bu telefona özel klasör izni. */
+    private val notInBackup = setOf("tg_token", "tg_chat", "tm_key", "auto_backup", "backup_folder")
+
+    suspend fun export(): Map<String, String> = context.dataStore.data.first().asMap()
+        .filterKeys { it.name !in notInBackup }
+        .mapNotNull { (k, v) ->
+            when (v) { is Boolean -> "b:$v"; is Int -> "i:$v"; is String -> "s:$v"; else -> null }?.let { k.name to it }
+        }.toMap()
+
+    suspend fun restore(values: Map<String, String>) = set { p ->
+        values.filterKeys { it !in notInBackup }.forEach { (k, v) ->
+            val raw = v.drop(2)
+            when (v.take(2)) {
+                "b:" -> p[booleanPreferencesKey(k)] = raw == "true"
+                "i:" -> raw.toIntOrNull()?.let { p[intKey(k)] = it }
+                "s:" -> p[stringPreferencesKey(k)] = raw
+            }
+        }
     }
 
     suspend fun current(): AppSettings = settings.first()

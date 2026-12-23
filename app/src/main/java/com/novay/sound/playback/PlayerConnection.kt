@@ -143,7 +143,12 @@ class PlayerConnection @Inject constructor(
         scope.launch {
             val more = runCatching { youtube.radio(song.id) }.getOrDefault(emptyList())
                 .filter { it.id != song.id }.take(30)
-            if (more.isNotEmpty()) withController { it.addMediaItems(more.map { s -> s.toMediaItem() }) }
+            if (more.isNotEmpty()) withController { c ->
+                // Liste gelene kadar başka bir şey açıldıysa onun sırasına karışma
+                if (c.mediaItemCount == 0 || c.getMediaItemAt(0).videoId != song.id) return@withController
+                val queued = (0 until c.mediaItemCount).map { c.getMediaItemAt(it).videoId }.toSet()
+                c.addMediaItems(more.filter { it.id !in queued }.map { s -> s.toMediaItem() })
+            }
         }
     }
 
@@ -176,6 +181,10 @@ class PlayerConnection @Inject constructor(
     fun previous() = withController { it.seekToPrevious() }
     fun seekTo(ms: Long) = withController { it.seekTo(ms) }
     fun skipTo(index: Int) = withController { it.seekToDefaultPosition(index); it.play() }
+    /** Gizlenen şarkıları sıradan çıkar (çalıyorsa sonrakine geçer). */
+    fun removeWhere(match: (Song) -> Boolean) = withController { c ->
+        for (i in c.mediaItemCount - 1 downTo 0) if (c.getMediaItemAt(i).toSongOrNull()?.let(match) == true) c.removeMediaItem(i)
+    }
     fun removeAt(index: Int) = withController { it.removeMediaItem(index) }
     fun move(from: Int, to: Int) = withController { it.moveMediaItem(from, to) }
     fun setSpeed(speed: Float, pitch: Float) = withController {

@@ -66,6 +66,8 @@ class Crossfader(
             )
             .build()
         fader = f
+        // Aynı ses oturumu: ekolayzer, araba sesi ve ses dengeleme gelen şarkıya da uygulanır
+        main.audioSessionId.takeIf { it != C.AUDIO_SESSION_ID_UNSET }?.let { f.audioSessionId = it }
         f.volume = 0f
         f.setMediaItem(next)
         f.prepare()

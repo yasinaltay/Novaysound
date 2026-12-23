@@ -35,7 +35,8 @@ class LibraryTree @Inject constructor(
     private val youtube: com.novay.sound.data.youtube.YouTubeRepository,
     private val smart: SmartPlaylists,
     private val radio: RadioRepository,
-    private val recents: AutoRecents
+    private val recents: AutoRecents,
+    private val hidden: com.novay.sound.data.hidden.HiddenRepository
 ) {
     companion object {
         const val ROOT = "root"
@@ -116,7 +117,7 @@ class LibraryTree @Inject constructor(
 
     /** Son dinlenen şarkıdan radyo (30 dk önbellek). */
     private suspend fun forYou(): List<Song> {
-        forYouCache?.takeIf { System.currentTimeMillis() - it.first < 30 * 60_000 }?.let { return it.second }
+        forYouCache?.takeIf { System.currentTimeMillis() - it.first < 30 * 60_000 }?.let { return hidden.filter(it.second) }
         val seed = library.getRecent().firstOrNull() ?: return library.getFavorites().shuffled().take(30)
         val songs = runCatching { youtube.radio(seed.id) }.getOrDefault(emptyList()).take(40)
         if (songs.isNotEmpty()) forYouCache = System.currentTimeMillis() to songs
@@ -127,11 +128,11 @@ class LibraryTree @Inject constructor(
 
     /** Ruh hali listesi (1 saat önbellek, ayıklanmış, karışık). */
     suspend fun moodSongs(mood: com.novay.sound.data.smart.Mood): List<Song> {
-        moodCache[mood]?.takeIf { System.currentTimeMillis() - it.first < 3_600_000 }?.let { return it.second.shuffled() }
+        moodCache[mood]?.takeIf { System.currentTimeMillis() - it.first < 3_600_000 }?.let { return hidden.filter(it.second).shuffled() }
         val songs = runCatching { youtube.search(mood.query).songs }.getOrDefault(emptyList())
             .filter { !com.novay.sound.util.JunkFilter.isJunk(it.title) && com.novay.sound.util.JunkFilter.isSongLength(it.durationSec) }
         if (songs.isNotEmpty()) moodCache[mood] = System.currentTimeMillis() to songs
-        return songs.shuffled()
+        return hidden.filter(songs).shuffled()
     }
 
     /** "Devam et": kaldığın yer + favorileri karıştır + son çalınanlar. */

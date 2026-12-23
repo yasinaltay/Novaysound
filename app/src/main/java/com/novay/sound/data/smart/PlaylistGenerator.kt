@@ -17,6 +17,7 @@ import javax.inject.Singleton
 class PlaylistGenerator @Inject constructor(
     private val library: LibraryRepository,
     private val youtube: YouTubeRepository,
+    private val hidden: com.novay.sound.data.hidden.HiddenRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val json: kotlinx.serialization.json.Json
 ) {
@@ -28,7 +29,7 @@ class PlaylistGenerator @Inject constructor(
         val file = java.io.File(context.filesDir, "quick_picks.json")
         if (!force) runCatching { json.decodeFromString(CachedPicks.serializer(), file.readText()) }.getOrNull()
             ?.takeIf { System.currentTimeMillis() - it.at < 6 * 3_600_000 && it.songs.isNotEmpty() }
-            ?.let { return it.songs }
+            ?.let { return hidden.filter(it.songs) }
         val fresh = quickPicks()
         if (fresh.isNotEmpty()) runCatching {
             file.writeText(json.encodeToString(CachedPicks.serializer(), CachedPicks(System.currentTimeMillis(), fresh)))
@@ -39,7 +40,7 @@ class PlaylistGenerator @Inject constructor(
     suspend fun byDuration(minutes: Int): List<Song> = coroutineScope {
         val target = minutes * 60L
         val ok = { s: Song -> s.durationSec in 60..900 && !s.isRadio }
-        val own = (library.getFavorites() + library.getRecent()).distinctBy { it.id }.filter(ok).shuffled()
+        val own = (library.getFavorites() + library.getRecent()).distinctBy { it.id }.filter { ok(it) && !hidden.hides(it) }.shuffled()
         val seeds = own.take(3).ifEmpty { runCatching { youtube.trending().take(3) }.getOrDefault(emptyList()) }
         val similar = seeds.map { s -> async { runCatching { youtube.radio(s.id).take(15) }.getOrDefault(emptyList()) } }
             .awaitAll().flatten().filter(ok).shuffled()

@@ -146,6 +146,12 @@ class RadioRepository @Inject constructor(
         throw lastError ?: IllegalStateException("Radyo listesi alınamadı")
     }
 
+    fun export(): String = json.encodeToString(listSer, _favorites.value)
+    fun restore(text: String) {
+        _favorites.value = runCatching { json.decodeFromString(listSer, text) }.getOrNull() ?: return
+        runCatching { favFile.writeText(text) }
+    }
+
     fun isFavorite(id: String) = _favorites.value.any { it.id == id }
 
     fun toggleFavorite(station: Song) {

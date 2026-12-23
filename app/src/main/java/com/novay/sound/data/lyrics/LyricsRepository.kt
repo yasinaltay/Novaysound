@@ -80,6 +80,11 @@ class LyricsRepository @Inject constructor(
         _offsets.update { if (ms == null) it - id else it + (id to ms) }
     }
 
+    fun restoreOffsets(map: Map<String, Long>) {
+        prefs.edit().clear().apply { map.forEach { (k, v) -> putLong(k, v) } }.apply()
+        _offsets.value = map
+    }
+
     /** Tek satır gösteren yerlerde (araba, kilit ekranı) zamanı güvenilir mi? */
     fun isTimed(id: String, lyrics: Lyrics) = lyrics.isSynced && (!lyrics.approx || id in _offsets.value)
 

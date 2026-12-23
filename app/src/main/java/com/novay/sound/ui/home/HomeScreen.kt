@@ -12,11 +12,16 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,6 +63,7 @@ import com.novay.sound.data.model.Song
 import com.novay.sound.data.repository.LibraryRepository
 import com.novay.sound.data.youtube.YouTubeRepository
 import com.novay.sound.ui.components.EmptyState
+import com.novay.sound.ui.components.QuickTile
 import com.novay.sound.ui.components.SectionTitle
 import com.novay.sound.ui.components.SongActions
 import com.novay.sound.ui.components.SongCard
@@ -141,10 +147,28 @@ fun HomeScreen(
                 Image(painterResource(R.drawable.logo_mark), null, Modifier.size(34.dp))
                 Spacer(Modifier.width(10.dp))
                 BrandTitle(Modifier.weight(1f))
+                IconButton(onClick = onOpenCar) { Icon(Icons.Default.DirectionsCar, "Araç modu") }
+                CastButton()
+                IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Ayarlar") }
+            }
+        }
+        // Arama çubuğu: dokununca arama ekranı, mikrofonla sesli komut
+        item {
                 // Sesli asistan: "90'lardan hareketli Türkçe pop çal", "Tarkan gibi şarkılar"...
                 val voiceLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
                     androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
                 ) { r -> r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(onVoice) }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(54.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(27.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable(onClick = onOpenSearch).padding(start = 18.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Şarkı, sanatçı veya albüm ara", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
                 IconButton(onClick = {
                     runCatching {
                         voiceLauncher.launch(
@@ -155,9 +179,27 @@ fun HomeScreen(
                         )
                     }
                 }) { Icon(Icons.Default.Mic, "Sesli asistan") }
-                IconButton(onClick = onOpenCar) { Icon(Icons.Default.DirectionsCar, "Araç modu") }
-                CastButton()
-                IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Ayarlar") }
+                }
+        }
+
+        // Tek dokunuşla başla: favoriler karışık + son çalınanlar
+        val tiles = recent.take(if (favorites.isEmpty()) 6 else 5)
+        if (tiles.isNotEmpty() || favorites.isNotEmpty()) item {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val cells = buildList<@Composable (Modifier) -> Unit> {
+                    if (favorites.isNotEmpty()) add { m ->
+                        QuickTile("Favorileri karıştır", { actions.play(favorites.shuffled(), 0) }, m, icon = Icons.Default.Shuffle)
+                    }
+                    tiles.forEachIndexed { i, song ->
+                        add { m -> QuickTile(song.title, { actions.play(recent, i) }, m, artwork = song.thumbnailUrl, current = song.id == currentId) }
+                    }
+                }
+                cells.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { cell -> cell(Modifier.weight(1f)) }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         }
 
@@ -173,15 +215,6 @@ fun HomeScreen(
         if (s.on(Toggle.SHOW_SMART) && (recent.isNotEmpty() || favorites.isNotEmpty())) {
             item { SectionTitle("Senin için") }
             item { SmartListCards(onOpenSmart) }
-        }
-
-        item { SectionTitle("Araçlar") }
-        item {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { AssistChip(onClick = tools.onLyricsSearch, label = { Text("🎤  Sözden şarkı bul") }) }
-                item { AssistChip(onClick = { durationDialog = true }, label = { Text("⏱  Süreye göre liste") }) }
-                item { AssistChip(onClick = { artistDialog = true }, label = { Text("📻  Çoklu sanatçı radyosu") }) }
-            }
         }
 
         if (s.on(Toggle.SHOW_MOODS)) {
@@ -210,13 +243,22 @@ fun HomeScreen(
         }
 
         if (s.on(Toggle.SHOW_TRENDING)) horizontalSection("Türkiye'de trend", trending, actions)
-        horizontalSection("Son çalınanlar", recent, actions)
+        horizontalSection("Son çalınanlar", recent.drop(5), actions)
         horizontalSection("Favoriler", favorites, actions)
 
         if (mostPlayed.isNotEmpty()) {
             item { SectionTitle("En çok dinlenenler") }
             itemsIndexed(mostPlayed.take(10), key = { _, s -> "m" + s.id }) { i, song ->
                 SongRow(song, song.id == currentId, actions, onClick = { actions.play(mostPlayed, i) })
+            }
+        }
+
+        item { SectionTitle("Araçlar") }
+        item {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { AssistChip(onClick = tools.onLyricsSearch, label = { Text("🎤  Sözden şarkı bul") }) }
+                item { AssistChip(onClick = { durationDialog = true }, label = { Text("⏱  Süreye göre liste") }) }
+                item { AssistChip(onClick = { artistDialog = true }, label = { Text("📻  Çoklu sanatçı radyosu") }) }
             }
         }
     }

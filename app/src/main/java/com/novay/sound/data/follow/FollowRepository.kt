@@ -45,6 +45,10 @@ class FollowRepository @Inject constructor(
     fun updateKnown(url: String, ids: Set<String>) =
         save(_artists.value.map { if (it.url == url) it.copy(knownIds = (it.knownIds + ids).toList().takeLast(300).toSet()) else it })
 
+    fun export(): String = json.encodeToString(ser, _artists.value)
+    @Synchronized
+    fun restore(text: String) { runCatching { json.decodeFromString(ser, text) }.getOrNull()?.let(::save) }
+
     private fun save(list: List<FollowedArtist>) {
         _artists.value = list
         runCatching { file.writeText(json.encodeToString(ser, list)) }

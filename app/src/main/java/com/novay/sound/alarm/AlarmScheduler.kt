@@ -68,9 +68,14 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 }
 
+/** Telefon açılınca, saat dilimi ya da saat değişince (yolculuk) ve güncellemeden sonra alarmı yeniden kurar. */
 class BootReceiver : BroadcastReceiver() {
+    private val actions = setOf(
+        Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_MY_PACKAGE_REPLACED
+    )
+
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        if (intent.action !in actions) return
         val pending = goAsync()
         AlarmScheduler.reschedule(context) { pending.finish() }
     }

@@ -70,6 +70,14 @@ class DeviceLogicTest {
         mp.release()
     }
 
+    @Test fun gizlenenlerListedenCikar() {
+        fun song(id: String, t: String, a: String) = com.novay.sound.data.model.Song(id, t, a, null, 200)
+        val h = com.novay.sound.data.hidden.HiddenList(artists = listOf("TARKAN"))
+        assertTrue(h.hides(song("1", "Kuzu Kuzu", "Tarkan")))
+        assertTrue(h.hides(song("2", "Düet", "Sezen Aksu, Tarkan")))
+        assertFalse(h.hides(song("3", "Şarkı", "Tarkanlar")))
+    }
+
     @Test fun hataKaydiOzeti() {
         val t = listOf("java.io.IOException: x")
         var log = CrashLogger.compose("", "t1", "Hata: a", "cihaz", t)

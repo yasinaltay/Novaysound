@@ -61,10 +61,6 @@ abstract class SongDao {
     @Query("SELECT * FROM songs WHERE id IN (:ids)")
     abstract suspend fun getByIds(ids: List<String>): List<SongEntity>
 
-    /** Çevrimdışı arama (sesli komut yedeği). */
-    @Query("SELECT * FROM songs WHERE title LIKE '%' || :q || '%' OR artist LIKE '%' || :q || '%' ORDER BY playCount DESC LIMIT :limit")
-    abstract suspend fun searchLocal(q: String, limit: Int = 30): List<SongEntity>
-
     /** Uzun süredir çalınmayan favoriler. */
     @Query("SELECT * FROM songs WHERE likedAt IS NOT NULL AND (lastPlayedAt IS NULL OR lastPlayedAt < :before) ORDER BY lastPlayedAt ASC LIMIT :limit")
     abstract suspend fun forgottenFavorites(before: Long, limit: Int = 50): List<SongEntity>

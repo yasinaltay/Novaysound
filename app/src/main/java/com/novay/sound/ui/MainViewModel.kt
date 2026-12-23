@@ -66,6 +66,7 @@ class MainViewModel @Inject constructor(
     private val translator: com.novay.sound.data.learn.LyricsTranslator,
     private val generator: com.novay.sound.data.smart.PlaylistGenerator,
     private val wordBook: com.novay.sound.data.learn.WordBook,
+    private val hidden: com.novay.sound.data.hidden.HiddenRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context
 ) : ViewModel() {
 
@@ -100,7 +101,17 @@ class MainViewModel @Inject constructor(
         download = { downloads.download(it); msg("İndiriliyor: ${it.title}") },
         removeDownload = { downloads.remove(it); msg("İndirme silindi") },
         downloadAll = { songs -> downloads.downloadAll(songs); msg("${songs.size} şarkı indirilecek") },
-        openArtist = ::openArtist
+        openArtist = ::openArtist,
+        hideSong = { s ->
+            hidden.hideSong(s)
+            player.removeWhere { it.id == s.id }
+            msg("\"${s.title}\" artık önerilmeyecek")
+        },
+        hideArtist = { s ->
+            hidden.hideArtist(s.artist)
+            player.removeWhere(hidden::hides)
+            msg("${s.artist} artık önerilmeyecek")
+        }
     )
 
     init {
@@ -182,7 +193,7 @@ class MainViewModel @Inject constructor(
         msg("${mood.emoji} ${mood.label} hazırlanıyor…")
         val songs = runCatching { youtube.search(mood.query).songs }.getOrDefault(emptyList())
             .filter { !com.novay.sound.util.JunkFilter.isJunk(it.title) && com.novay.sound.util.JunkFilter.isSongLength(it.durationSec) }
-        if (songs.isEmpty()) msg("Liste yüklenemedi") else player.play(songs.shuffled())
+        if (songs.isEmpty()) msg("Liste yüklenemedi") else player.play(hidden.filter(songs).ifEmpty { songs }.shuffled())
     }
 
     // ---- Uyku sesleri ----

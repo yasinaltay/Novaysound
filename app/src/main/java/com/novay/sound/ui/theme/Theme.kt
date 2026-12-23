@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.palette.graphics.Palette
@@ -39,7 +38,18 @@ val BrandPink = Color(0xFFFF3D77)
 val BrandViolet = Color(0xFF8E2DE2)
 val BrandGradient = Brush.linearGradient(listOf(BrandOrange, BrandPink, BrandViolet))
 
-fun defaultAccent(dark: Boolean): Color = if (dark) Color(0xFFFF6A8A) else Color(0xFFD81B60)
+/** Ayarlardan seçilebilen vurgu renkleri (koyu tema, açık tema). */
+data class AccentChoice(val label: String, val dark: Color, val light: Color)
+val ACCENTS = listOf(
+    AccentChoice("Pembe", Color(0xFFFF6A8A), Color(0xFFD81B60)),
+    AccentChoice("Turuncu", Color(0xFFFFB04A), Color(0xFFB85300)),
+    AccentChoice("Mor", Color(0xFFC59BFF), Color(0xFF7A2BC4)),
+    AccentChoice("Mavi", Color(0xFF7DB8FF), Color(0xFF1660B8)),
+    AccentChoice("Yeşil", Color(0xFF6FDC9E), Color(0xFF12743F))
+)
+
+fun defaultAccent(dark: Boolean, choice: Int = 0): Color =
+    (ACCENTS.getOrNull(choice) ?: ACCENTS[0]).let { if (dark) it.dark else it.light }
 
 /** Vurgu rengini temaya göre okunur hale getir. */
 fun adaptAccent(c: Color, dark: Boolean): Color = when {
@@ -49,7 +59,7 @@ fun adaptAccent(c: Color, dark: Boolean): Color = when {
 }
 
 private fun darkScheme(accent: Color, pureBlack: Boolean): ColorScheme {
-    val bg = if (pureBlack) Color.Black else Color(0xFF0E0F13)
+    val bg = if (pureBlack) Color.Black else Color(0xFF130E18)
     val tint = { a: Float -> accent.copy(alpha = a).compositeOver(bg) }
     val onAccent = if (accent.luminance() > 0.5f) Color.Black else Color.White
     return darkColorScheme(
@@ -60,18 +70,18 @@ private fun darkScheme(accent: Color, pureBlack: Boolean): ColorScheme {
         tertiary = BrandViolet,
         background = bg, onBackground = Color.White,
         surface = bg, onSurface = Color.White,
-        surfaceVariant = Color(0xFF1C1D22), onSurfaceVariant = Color(0xFFB4B6BE),
+        surfaceVariant = Color(0xFF241C2B), onSurfaceVariant = Color(0xFFBFB6C6),
         surfaceContainerLowest = bg,
-        surfaceContainerLow = if (pureBlack) Color(0xFF0A0A0B) else Color(0xFF131419),
-        surfaceContainer = if (pureBlack) Color(0xFF101012) else Color(0xFF17181E),
-        surfaceContainerHigh = if (pureBlack) Color(0xFF18181B) else Color(0xFF1E1F26),
-        surfaceContainerHighest = if (pureBlack) Color(0xFF222226) else Color(0xFF282A32),
-        outline = Color(0xFF3B3D45), outlineVariant = Color(0xFF26272D)
+        surfaceContainerLow = if (pureBlack) Color(0xFF0C090F) else Color(0xFF19131F),
+        surfaceContainer = if (pureBlack) Color(0xFF130F17) else Color(0xFF1E1725),
+        surfaceContainerHigh = if (pureBlack) Color(0xFF1B1521) else Color(0xFF261E2E),
+        surfaceContainerHighest = if (pureBlack) Color(0xFF282030) else Color(0xFF32283B),
+        outline = Color(0xFF5A4E64), outlineVariant = Color(0xFF2E2536)
     )
 }
 
 private fun lightScheme(accent: Color): ColorScheme {
-    val bg = Color(0xFFF6F7FB)
+    val bg = Color(0xFFFBF7FA)
     val tint = { a: Float -> accent.copy(alpha = a).compositeOver(Color.White) }
     return lightColorScheme(
         primary = accent, onPrimary = Color.White,
@@ -81,21 +91,25 @@ private fun lightScheme(accent: Color): ColorScheme {
         tertiary = BrandViolet,
         background = bg, onBackground = Color(0xFF111318),
         surface = bg, onSurface = Color(0xFF111318),
-        surfaceVariant = Color(0xFFE6E8EF), onSurfaceVariant = Color(0xFF5B606E),
+        surfaceVariant = Color(0xFFEDE5EC), onSurfaceVariant = Color(0xFF665C69),
         surfaceContainerLowest = Color.White,
-        surfaceContainerLow = Color(0xFFF1F2F7),
-        surfaceContainer = Color(0xFFECEEF4),
+        surfaceContainerLow = Color(0xFFF6F0F5),
+        surfaceContainer = Color(0xFFF1EAF0),
         surfaceContainerHigh = Color.White,
-        surfaceContainerHighest = Color(0xFFE3E5EC),
-        outline = Color(0xFFC4C7D0), outlineVariant = Color(0xFFE0E2E9)
+        surfaceContainerHighest = Color(0xFFE8DFE7),
+        outline = Color(0xFFB9ADBA), outlineVariant = Color(0xFFE6DCE5)
     )
 }
 
+private val Poppins = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(com.novay.sound.R.font.poppins_bold, FontWeight.Bold)
+)
+
 private val NovayTypography = Typography().run {
     copy(
-        headlineMedium = headlineMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp),
-        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
-        titleLarge = titleLarge.copy(fontWeight = FontWeight.Bold),
+        headlineMedium = headlineMedium.copy(fontFamily = Poppins, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
+        headlineSmall = headlineSmall.copy(fontFamily = Poppins, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
+        titleLarge = titleLarge.copy(fontFamily = Poppins, fontWeight = FontWeight.Bold, fontSize = 20.sp),
         labelLarge = labelLarge.copy(fontWeight = FontWeight.SemiBold)
     )
 }
@@ -114,11 +128,7 @@ fun NovayTheme(
     )
 }
 
-private val Poppins = androidx.compose.ui.text.font.FontFamily(
-    androidx.compose.ui.text.font.Font(com.novay.sound.R.font.poppins_bold, FontWeight.Bold)
-)
-
-/** Logo yazısı: "Novay" ana metin renginde, "Sound" marka cyan'ında (Poppins Bold, boşluksuz). */
+/** Logo yazısı: "Novay" ana metin renginde, "Sound" marka pembesinde (Poppins Bold, boşluksuz). */
 @Composable
 fun BrandTitle(modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier, fontSize: androidx.compose.ui.unit.TextUnit = 24.sp) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -139,31 +149,15 @@ fun BrandTitle(modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modi
     )
 }
 
-/**
- * "Novay Sound" yazısı: koyu temada açık (parlak) cyan→lila, açık temada koyu petrol→mor.
- * Böylece iki temada da zeminle yeterli kontrast olur.
- */
-@Composable
-fun brandTitleStyle(): TextStyle {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val colors = if (dark) listOf(Color(0xFF6FF3FF), Color(0xFFB9A4FF)) else listOf(Color(0xFF00788C), Color(0xFF4B2BC8))
-    return TextStyle(
-        brush = Brush.linearGradient(colors),
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 24.sp,
-        letterSpacing = (-0.3).sp
-    )
-}
-
 /** Kapak görselinden vurgu rengi (temaya uyarlanmış, yumuşak geçişli). */
 @Composable
-fun rememberArtworkAccent(url: String?, enabled: Boolean, dark: Boolean): State<Color> {
+fun rememberArtworkAccent(url: String?, enabled: Boolean, dark: Boolean, choice: Int = 0): State<Color> {
     val context = LocalContext.current
     var raw by remember { mutableStateOf<Color?>(null) }
     LaunchedEffect(url, enabled) {
         raw = if (enabled && url != null) extractColor(context, url) else null
     }
-    val target = raw?.let { adaptAccent(it, dark) } ?: defaultAccent(dark)
+    val target = raw?.let { adaptAccent(it, dark) } ?: defaultAccent(dark, choice)
     return animateColorAsState(target, tween(700), label = "accent")
 }
 

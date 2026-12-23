@@ -90,5 +90,12 @@ class LibraryRepository @Inject constructor(
         val byId = songDao.getByIds(ids).associateBy { it.id }
         return ids.mapNotNull { byId[it]?.toSong() } // istenen sırayı koru
     }
-    suspend fun searchLocal(query: String): List<Song> = songDao.searchLocal(query).map { it.toSong() }
+    /** SQLite Türkçe harflerde büyük/küçük ayrımı yaptığı için karşılaştırma burada yapılır. */
+    suspend fun searchLocal(query: String): List<Song> {
+        val words = com.novay.sound.util.TextFold.fold(query).split(' ').filter { it.isNotBlank() }
+        if (words.isEmpty()) return emptyList()
+        return songDao.getAll()
+            .filter { s -> com.novay.sound.util.TextFold.fold("${s.title} ${s.artist}").let { t -> words.all(t::contains) } }
+            .sortedByDescending { it.playCount }.take(30).map { it.toSong() }
+    }
 }

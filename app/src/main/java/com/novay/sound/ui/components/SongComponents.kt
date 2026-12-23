@@ -2,6 +2,7 @@ package com.novay.sound.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,10 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -22,6 +25,8 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonOff
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -38,8 +43,6 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -75,6 +78,8 @@ data class SongActions(
     val removeDownload: (String) -> Unit = {},
     val downloadAll: (List<Song>) -> Unit = {},
     val openArtist: (Song) -> Unit = {},
+    val hideSong: (Song) -> Unit = {},
+    val hideArtist: (Song) -> Unit = {},
     val remove: ((Song) -> Unit)? = null,
     val removeLabel: String = "Listeden kaldır"
 )
@@ -128,6 +133,7 @@ fun Artwork(url: String?, modifier: Modifier = Modifier, corner: Dp = 8.dp, larg
     )
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun SongRow(
     song: Song,
@@ -140,14 +146,14 @@ fun SongRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .combinedClickable(onClick = onClick, onLongClick = { menu = true }, onLongClickLabel = "Seçenekler")
+            .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Artwork(song.thumbnailUrl, Modifier.size(52.dp), corner = 6.dp)
+            Artwork(song.thumbnailUrl, Modifier.size(56.dp), corner = 10.dp)
             if (isCurrent) {
-                Box(Modifier.size(52.dp).clip(RoundedCornerShape(6.dp))
+                Box(Modifier.size(56.dp).clip(RoundedCornerShape(10.dp))
                     .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f)))
                 EqualizerBars(Modifier.size(18.dp), animate = LocalNowPlaying.current.playing)
             }
@@ -157,7 +163,7 @@ fun SongRow(
             Text(
                 song.title,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                 color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
@@ -181,28 +187,79 @@ fun SongRow(
     }
 }
 
+/** Alttan açılan şarkı menüsü: satırlar büyük, tek elle uzanılır. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun SongMenu(song: Song, actions: SongActions, expanded: Boolean, onDismiss: () -> Unit) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        @Composable
-        fun item(text: String, icon: ImageVector, action: () -> Unit) = DropdownMenuItem(
-            text = { Text(text) },
-            leadingIcon = { Icon(icon, null) },
-            onClick = { onDismiss(); action() }
-        )
-        val context = LocalContext.current
-        if (!song.isLocal) item("Radyoyu başlat", Icons.Default.Radio) { actions.radio(song) }
-        item("Sıradaki olarak çal", Icons.Default.SkipNext) { actions.playNext(song) }
-        item("Sıraya ekle", Icons.AutoMirrored.Filled.QueueMusic) { actions.enqueue(song) }
-        item("Favori ekle/kaldır", Icons.Default.Favorite) { actions.toggleLike(song) }
-        item("Çalma listesine ekle", Icons.AutoMirrored.Filled.PlaylistAdd) { actions.addToPlaylist(song) }
-        if (!song.isLocal) when (LocalDownloads.current[song.id]?.state) {
-            null, DlState.FAILED -> item("İndir", Icons.Default.Download) { actions.download(song) }
-            else -> item("İndirmeyi sil", Icons.Default.DeleteOutline) { actions.removeDownload(song.id) }
+    if (!expanded) return
+    val context = LocalContext.current
+    val download = LocalDownloads.current[song.id]?.state
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Artwork(song.thumbnailUrl, Modifier.size(56.dp), corner = 10.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(song.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
-        item("Sanatçıya git", Icons.Default.Person) { actions.openArtist(song) }
-        if (!song.isLocal) item("Paylaş", Icons.Default.Share) { shareSong(context, song) }
-        actions.remove?.let { remove -> item(actions.removeLabel, Icons.Default.Delete) { remove(song) } }
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(top = 8.dp, bottom = 24.dp)) {
+            @Composable
+            fun item(text: String, icon: ImageVector, action: () -> Unit) = Row(
+                Modifier.fillMaxWidth().clickable { onDismiss(); action() }.padding(horizontal = 24.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(20.dp))
+                Text(text, style = MaterialTheme.typography.bodyLarge)
+            }
+            item("Sıradaki olarak çal", Icons.Default.SkipNext) { actions.playNext(song) }
+            item("Sıraya ekle", Icons.AutoMirrored.Filled.QueueMusic) { actions.enqueue(song) }
+            if (!song.isLocal) item("Benzerlerini çal", Icons.Default.Radio) { actions.radio(song) }
+            item("Favorilere ekle / çıkar", Icons.Default.Favorite) { actions.toggleLike(song) }
+            item("Çalma listesine ekle", Icons.AutoMirrored.Filled.PlaylistAdd) { actions.addToPlaylist(song) }
+            if (!song.isLocal) when (download) {
+                null, DlState.FAILED -> item("İndir", Icons.Default.Download) { actions.download(song) }
+                else -> item("İndirmeyi sil", Icons.Default.DeleteOutline) { actions.removeDownload(song.id) }
+            }
+            item("Sanatçıya git", Icons.Default.Person) { actions.openArtist(song) }
+            if (!song.isLocal) item("Paylaş", Icons.Default.Share) { shareSong(context, song) }
+            if (!song.isRadio) {
+                item("Bu şarkıyı bir daha önerme", Icons.Default.VisibilityOff) { actions.hideSong(song) }
+                if (song.artist.isNotBlank()) item("Bu sanatçıyı bir daha önerme", Icons.Default.PersonOff) { actions.hideArtist(song) }
+            }
+            // "İndirmeyi sil" zaten yukarıda varsa ikinci kez yazma
+            actions.remove?.takeIf { actions.removeLabel != "İndirmeyi sil" || download == null }
+                ?.let { remove -> item(actions.removeLabel, Icons.Default.Delete) { remove(song) } }
+        }
+    }
+}
+
+/** Ana ekrandaki tek dokunuşluk kutu: kapak ya da simge + başlık. */
+@Composable
+fun QuickTile(
+    title: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    artwork: String? = null, icon: ImageVector? = null, current: Boolean = false
+) {
+    Row(
+        modifier.height(58.dp).clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) Box(Modifier.size(58.dp).background(com.novay.sound.ui.theme.BrandGradient), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = androidx.compose.ui.graphics.Color.White)
+        } else Artwork(artwork, Modifier.size(58.dp), corner = 0.dp)
+        Text(
+            title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+            color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 10.dp)
+        )
     }
 }
 
@@ -250,7 +307,7 @@ fun SongCard(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Box {
-            Artwork(song.thumbnailUrl, Modifier.fillMaxWidth().aspectRatio(1f), corner = 10.dp, large = true)
+            Artwork(song.thumbnailUrl, Modifier.fillMaxWidth().aspectRatio(1f), corner = 14.dp, large = true)
             Box(
                 Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp)
                     .clip(androidx.compose.foundation.shape.CircleShape)
@@ -275,7 +332,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
         text,
         style = MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight.Bold,
-        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp)
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 10.dp)
     )
 }
 

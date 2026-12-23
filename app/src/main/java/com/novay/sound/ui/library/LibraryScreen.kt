@@ -47,8 +47,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -130,7 +128,7 @@ class LibraryViewModel @Inject constructor(
     }
 }
 
-private val TABS = listOf("Favoriler", "Çalma listeleri", "Geçmiş", "İndirilenler", "Cihaz")
+private val TABS = listOf("Favoriler", "Listeler", "Geçmiş", "İndirilenler", "Telefondakiler")
 
 @Composable
 fun LibraryScreen(
@@ -190,9 +188,12 @@ fun LibraryScreen(
             }
         }
 
-        PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = 16.dp) {
-            TABS.forEachIndexed { i, title ->
-                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
+        androidx.compose.foundation.lazy.LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            itemsIndexed(TABS) { i, title ->
+                androidx.compose.material3.FilterChip(selected = tab == i, onClick = { tab = i }, label = { Text(title, maxLines = 1) })
             }
         }
 
@@ -268,7 +269,7 @@ fun LibraryScreen(
         AlertDialog(
             onDismissRequest = { confirmImport = null },
             title = { Text("Geri yüklensin mi?") },
-            text = { Text("Mevcut favoriler, geçmiş ve çalma listeleri silinip yedektekilerle değiştirilecek.") },
+            text = { Text("Mevcut favoriler, geçmiş, çalma listeleri ve ayarlar silinip yedektekilerle değiştirilecek.") },
             confirmButton = { TextButton(onClick = { vm.import(Uri.parse(uri)); confirmImport = null }) { Text("Geri yükle") } },
             dismissButton = { TextButton(onClick = { confirmImport = null }) { Text("İptal") } }
         )

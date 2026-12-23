@@ -37,11 +37,14 @@ class SmartPlaylists @Inject constructor(
     private val statsDao: StatsDao,
     private val library: LibraryRepository,
     private val youtube: YouTubeRepository,
+    private val hidden: com.novay.sound.data.hidden.HiddenRepository,
     private val json: Json
 ) {
     private val discoverFile get() = File(context.filesDir, "weekly_discover.json")
 
-    suspend fun songs(type: SmartList): List<Song> = when (type) {
+    suspend fun songs(type: SmartList): List<Song> = hidden.filter(load(type))
+
+    private suspend fun load(type: SmartList): List<Song> = when (type) {
         SmartList.MONTH_TOP -> statsDao.topSongsOnce(monthStart(), 50).map { it.song.toSong() }
         SmartList.FORGOTTEN -> songDao.forgottenFavorites(System.currentTimeMillis() - 30L * 86_400_000).map { it.toSong() }
         SmartList.DISCOVER -> discover()

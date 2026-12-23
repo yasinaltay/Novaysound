@@ -74,6 +74,7 @@ data class AudioSource(val url: String, val mimeType: String?, val bitrate: Int,
 @Singleton
 class YouTubeRepository @Inject constructor(
     private val flags: FeatureFlags,
+    private val hidden: com.novay.sound.data.hidden.HiddenRepository,
     private val client: okhttp3.OkHttpClient,
     private val json: kotlinx.serialization.json.Json,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context
@@ -208,7 +209,7 @@ class YouTubeRepository @Inject constructor(
             runCatching {
                 StreamInfo.getInfo(service, videoUrl(seedId)).relatedItems.toSongs()
             }.getOrDefault(emptyList())
-        }.filter { !JunkFilter.isJunk(it.title) && JunkFilter.isSongLength(it.durationSec) }
+        }.filter { !JunkFilter.isJunk(it.title) && JunkFilter.isSongLength(it.durationSec) && !hidden.hides(it) }
     }
 
     /** Yapıştırılan YouTube çalma listesi linkini şarkılara çevirir (en fazla [limit]). */
@@ -311,7 +312,9 @@ class YouTubeRepository @Inject constructor(
      * 1) Apple Music'in resmi, herkese açık "Türkiye'de en çok dinlenenler" listesi -> YouTube'da eşleştirilir
      * 2) olmazsa YouTube müzik trendleri, 3) o da olmazsa "yeni çıkanlar" araması.
      */
-    suspend fun trending(): List<Song> = withContext(Dispatchers.IO) {
+    suspend fun trending(): List<Song> = hidden.filter(trendingAll())
+
+    private suspend fun trendingAll(): List<Song> = withContext(Dispatchers.IO) {
         trendCache?.takeIf { System.currentTimeMillis() - it.first < 6 * 3_600_000 }?.let { return@withContext it.second }
         runCatching { json.decodeFromString(CachedTrend.serializer(), trendFile.readText()) }.getOrNull()
             ?.takeIf { System.currentTimeMillis() - it.at < 6 * 3_600_000 && it.songs.isNotEmpty() }

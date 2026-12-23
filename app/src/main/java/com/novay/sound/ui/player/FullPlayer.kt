@@ -25,6 +25,9 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.PersonOff
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GraphicEq
@@ -59,6 +62,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.graphicsLayer
@@ -174,6 +178,12 @@ fun FullPlayer(
                         if (!song.isRadio) DropdownMenuItem(text = { Text("Çalma listesine ekle") },
                             leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) },
                             onClick = { menu = false; actions.addToPlaylist(song) })
+                        if (!song.isRadio) {
+                            DropdownMenuItem(text = { Text("Bu şarkıyı bir daha önerme") }, leadingIcon = { Icon(Icons.Default.VisibilityOff, null) },
+                                onClick = { menu = false; actions.hideSong(song) })
+                            if (song.artist.isNotBlank()) DropdownMenuItem(text = { Text("Bu sanatçıyı bir daha önerme") },
+                                leadingIcon = { Icon(Icons.Default.PersonOff, null) }, onClick = { menu = false; actions.hideArtist(song) })
+                        }
                         if (song.isLocal || song.isRadio) Unit
                         else if (download == null || download.state == DlState.FAILED) {
                             DropdownMenuItem(text = { Text("İndir") }, leadingIcon = { Icon(Icons.Default.Download, null) },
@@ -286,18 +296,22 @@ fun FullPlayer(
                 }
             }
 
-            // ---- Alt eylemler: sözler, uyku, sıra ----
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                if (!song.isRadio) IconButton(onClick = { showLyrics = !showLyrics }) {
-                    Icon(Icons.Default.Lyrics, "Sözler", tint = if (showLyrics) accent else MaterialTheme.colorScheme.onSurfaceVariant)
+            // ---- Alt eylemler: simgenin ne yaptığı altında yazar ----
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                if (!song.isRadio) {
+                    PlayerAction(Icons.Default.Lyrics, "Sözler", showLyrics, accent) { showLyrics = !showLyrics }
+                    PlayerAction(Icons.AutoMirrored.Filled.PlaylistAdd, "Listeye", false, accent) { actions.addToPlaylist(song) }
+                    if (!song.isLocal) {
+                        val done = download?.state == DlState.DONE
+                        val busy = download != null && !done && download.state != DlState.FAILED
+                        PlayerAction(
+                            if (done) Icons.Default.DownloadDone else Icons.Default.Download,
+                            if (done) "İndirildi" else if (busy) "%${download?.percent ?: 0}" else "İndir", done || busy, accent
+                        ) { if (!done && !busy) actions.download(song) }
+                    }
                 }
-                IconButton(onClick = { showSleep = true }) {
-                    Icon(Icons.Default.Bedtime, "Uyku zamanlayıcısı",
-                        tint = if (sleep.active) accent else MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                IconButton(onClick = { showQueue = true }) {
-                    Icon(Icons.AutoMirrored.Filled.QueueMusic, "Sıra", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                PlayerAction(Icons.Default.Bedtime, "Uyku", sleep.active, accent) { showSleep = true }
+                PlayerAction(Icons.AutoMirrored.Filled.QueueMusic, "Sıra", false, accent) { showQueue = true }
             }
         }
     }
@@ -318,6 +332,21 @@ fun FullPlayer(
         onCancel = vm.sleepTimer::cancel,
         onDismiss = { showSleep = false }
     )
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.PlayerAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, active: Boolean, accent: Color, onClick: () -> Unit
+) {
+    val color = if (active) accent else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = label, onClick = onClick).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, null, tint = color)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, softWrap = false,
+            modifier = Modifier.padding(top = 4.dp))
+    }
 }
 
 @Composable

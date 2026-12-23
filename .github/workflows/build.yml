@@ -2,7 +2,7 @@ name: APK Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'deneme/**']   # deneme dallarında yayın yapılmaz, sadece test
   workflow_dispatch:
 
 permissions:
@@ -36,7 +36,13 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: gradle connectedDebugAndroidTest --no-daemon
+          script: gradle connectedDebugAndroidTest --no-daemon; RC=$?; adb pull /data/local/tmp/ekranlar ekranlar || true; exit $RC
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ekranlar
+          path: ekranlar/
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -95,6 +101,7 @@ jobs:
   # Yayın: hem bilgisayar testleri + derleme hem de sanal telefon testleri geçerse
   release:
     needs: [build, device-test]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

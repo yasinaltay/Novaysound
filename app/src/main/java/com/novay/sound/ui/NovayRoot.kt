@@ -93,7 +93,7 @@ private val TABS = listOf(
 fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
     val state by vm.playerState.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val accent by rememberArtworkAccent(state.song?.thumbnailUrl, settings.artworkColors, darkTheme)
+    val accent by rememberArtworkAccent(state.song?.thumbnailUrl, settings.artworkColors, darkTheme, settings.accentColor)
 
     NovayTheme(darkTheme = darkTheme, pureBlack = settings.pureBlack, accent = accent) {
         val nav = rememberNavController()
@@ -252,7 +252,7 @@ fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
 private fun BottomBar(nav: NavHostController) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
         TABS.forEach { tab ->
             val owner = when {
                 route == null -> "home"
