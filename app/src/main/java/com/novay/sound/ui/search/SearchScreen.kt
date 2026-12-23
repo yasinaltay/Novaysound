@@ -238,7 +238,7 @@ fun SearchScreen(
                     if (query.isNotEmpty()) {
                         IconButton(onClick = vm::clear) { Icon(Ph.Close, "Temizle") }
                     } else {
-                        IconButton(onClick = ::startVoice) { Icon(androidx.compose.material.icons.Ph.Mic, "Sesle ara") }
+                        IconButton(onClick = ::startVoice) { Icon(Ph.Mic, "Sesle ara") }
                         IconButton(onClick = {
                             clipboard.getText()?.text?.let { submit(it) }
                         }) { Icon(Ph.ContentPaste, "Linki yapıştır") }
