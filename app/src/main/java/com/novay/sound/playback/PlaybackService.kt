@@ -983,8 +983,15 @@ class PlaybackService : MediaLibraryService() {
         override fun onAudioSessionIdChanged(audioSessionId: Int) = effects.attach(audioSessionId)
 
         override fun onPlayerError(error: PlaybackException) {
-            CrashLogger.log("Oynatma hatası", error)
+            val http = generateSequence(error.cause) { it.cause }
+                .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
+            // Süresi dolmuş adres kendiliğinden yenileniyor: kayda sadece düzelmeyen hatalar yazılsın
+            val expired = http?.responseCode == 403 || http?.responseCode == 410
             val id = player.currentMediaItem?.videoId ?: return
+            if (!(expired && !id.contains(':') && retryCount.getOrDefault(id, 0) < 2)) {
+                val client = http?.dataSpec?.uri?.takeIf { it.isHierarchical }?.getQueryParameter("c")
+                CrashLogger.log("Oynatma hatası" + if (http != null) " (${http.responseCode}${client?.let { ", $it" }.orEmpty()})" else "", error)
+            }
             // Duraklatılmışken (ör. açılışta geri yüklenen sıra) hata olursa kendiliğinden çalmaya başlama.
             // Oynat'a basılınca şarkı yeni bağlantıyla baştan hazırlanır.
             if (!player.playWhenReady) { if (!id.contains(':')) youtube.invalidate(id); return }
@@ -1011,8 +1018,6 @@ class PlaybackService : MediaLibraryService() {
                 return
             }
             val tries = retryCount.getOrDefault(id, 0)
-            val http = generateSequence(error.cause) { it.cause }
-                .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
 
             when {
                 // Kısa kopma / zaman aşımı: şarkıyı atlama, kaldığı yerden yeniden dene
@@ -1024,7 +1029,7 @@ class PlaybackService : MediaLibraryService() {
                     }
                 }
                 // Süresi dolmuş/engellenmiş URL -> yeniden çöz ve kaldığı yerden devam
-                tries < 2 && (http?.responseCode == 403 || http?.responseCode == 410) -> {
+                tries < 2 && expired -> {
                     retryCount[id] = tries + 1
                     youtube.invalidate(id)
                     player.prepare()

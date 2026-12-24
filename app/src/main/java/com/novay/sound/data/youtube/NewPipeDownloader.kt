@@ -6,6 +6,7 @@ import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -42,7 +43,19 @@ class NewPipeDownloader @Inject constructor(
     }
 
     companion object {
+        /**
+         * YouTube ses adresini hangi istemci için verdiyse indirme isteğinde de onun kimliğini bekler;
+         * farklı kimlikle 403 döner.
+         */
+        fun streamHeaders(url: String): Map<String, String> = when {
+            YoutubeParsingHelper.isVisionOsStreamingUrl(url) -> mapOf("User-Agent" to YoutubeParsingHelper.getVisionOsUserAgent(null))
+            YoutubeParsingHelper.isWebStreamingUrl(url) -> mapOf(
+                "User-Agent" to USER_AGENT, "Origin" to "https://www.youtube.com", "Referer" to "https://www.youtube.com"
+            )
+            else -> mapOf("User-Agent" to USER_AGENT)
+        }
+
         const val USER_AGENT =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0"
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:153.0) Gecko/20100101 Firefox/153.0"
     }
 }

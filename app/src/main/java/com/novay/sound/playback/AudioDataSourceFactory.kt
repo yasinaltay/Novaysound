@@ -43,7 +43,8 @@ class AudioDataSourceFactory @Inject constructor(
     private val youtube: YouTubeRepository
 ) {
     private val httpFactory by lazy {
-        OkHttpDataSource.Factory(okHttp).setUserAgent(NewPipeDownloader.USER_AGENT)
+        // setUserAgent değil: o, şarkıya özel kimliğin (streamHeaders) yanına ikinci bir kimlik eklerdi
+        OkHttpDataSource.Factory(okHttp).setDefaultRequestProperties(mapOf("User-Agent" to NewPipeDownloader.USER_AGENT))
     }
 
     private fun videoIdOf(spec: DataSpec): String =
@@ -55,7 +56,8 @@ class AudioDataSourceFactory @Inject constructor(
         } catch (e: Exception) {
             throw IOException("Ses akışı çözülemedi ($id): ${e.message}", e)
         }
-        return spec.buildUpon().setUri(Uri.parse(source.url)).setKey(id).build()
+        return spec.buildUpon().setUri(Uri.parse(source.url)).setKey(id)
+            .setHttpRequestHeaders(spec.httpRequestHeaders + NewPipeDownloader.streamHeaders(source.url)).build()
     }
 
     /**
