@@ -88,10 +88,6 @@ jobs:
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
 
-      - name: GECICI canlı deneme sonucu
-        if: always()
-        run: cat /tmp/canli.txt || true
-
       - name: Sürüm adını oku ve APK'yı adlandır
         id: ver
         run: |

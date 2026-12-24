@@ -27,6 +27,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -62,7 +63,9 @@ fun VideoDialog(song: Song, startMs: Long, onClose: (positionMs: Long) -> Unit) 
         runCatching { deps.youtube().resolveVideo(song.id) }
             .onSuccess { v ->
                 val factory = DefaultMediaSourceFactory(
-                    OkHttpDataSource.Factory(deps.okHttp()).setUserAgent(NewPipeDownloader.USER_AGENT)
+                    ResolvingDataSource.Factory(OkHttpDataSource.Factory(deps.okHttp())) { spec ->
+                        spec.withAdditionalHeaders(NewPipeDownloader.streamHeaders(spec.uri.toString()))
+                    }
                 )
                 val video = factory.createMediaSource(MediaItem.fromUri(v.videoUrl))
                 val source = v.audioUrl?.let { MergingMediaSource(true, video, factory.createMediaSource(MediaItem.fromUri(it))) } ?: video

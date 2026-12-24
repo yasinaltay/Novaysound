@@ -112,6 +112,7 @@ class YouTubeRepository @Inject constructor(
         urlCache[key]?.takeIf { it.expiresAt > System.currentTimeMillis() + 60_000 }
             ?.let { return@withContext it }
 
+        val startedOn = networkEpoch
         val info = StreamInfo.getInfo(service, videoUrl(videoId))
         val best = pickAudio(info.audioStreams, low)
             ?: error("Bu video için ses akışı bulunamadı")
@@ -121,7 +122,7 @@ class YouTubeRepository @Inject constructor(
             bitrate = best.averageBitrate.takeIf { it > 0 } ?: best.bitrate,
             expiresAt = parseExpire(best.content)
         )
-        urlCache[key] = source
+        if (startedOn == networkEpoch) urlCache[key] = source
         source
     }
 
@@ -150,6 +151,14 @@ class YouTubeRepository @Inject constructor(
         val muxed = info.videoStreams.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.maxByOrNull(height)
             ?: error("Video akışı bulunamadı")
         VideoSource(muxed.content, null)
+    }
+
+    @Volatile private var networkEpoch = 0
+
+    /** YouTube adresi, alındığı internet bağlantısının IP'sine bağlıdır: Wi-Fi, mobil veri ya da VPN değişince hepsi geçersiz. */
+    fun onNetworkChanged() {
+        networkEpoch++
+        urlCache.clear()
     }
 
     /** Süresi dolan (403) URL'yi unut, bir sonraki istekte yeniden çözülsün. */
