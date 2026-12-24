@@ -37,9 +37,19 @@ class ScreenshotTest {
         device.executeShellCommand("screencap -p $dir/$name.png")
     }
 
+    /** Test aracı ekranın eski halini hatırlayabiliyor: bilgiyi her denemede tazele. */
+    private fun fresh() { if (android.os.Build.VERSION.SDK_INT >= 34) inst.uiAutomation.clearCache() }
+
+    private fun seen(what: androidx.test.uiautomator.BySelector, there: Boolean = true, ms: Long = 8_000): Boolean {
+        val end = System.currentTimeMillis() + ms
+        do { fresh(); if (device.hasObject(what) == there) return true; Thread.sleep(250) } while (System.currentTimeMillis() < end)
+        return false
+    }
+
     /** Ekran geçişinde bulunan öğe eskiyebilir: konumunu alıp dokun, eskidiyse yeniden bul. */
     private fun tap(text: String) {
         repeat(4) {
+            fresh()
             val at = try {
                 (device.wait(Until.findObject(By.text(text)), 5_000) ?: device.wait(Until.findObject(By.desc(text)), 3_000))?.visibleCenter
             } catch (e: StaleObjectException) { null }
@@ -52,6 +62,7 @@ class ScreenshotTest {
     /** Alt menü sekmesi: aynı yazı ekranda başka yerde de olabilir, en alttakine dokun. */
     private fun tab(text: String) {
         repeat(4) {
+            fresh()
             val at = try { device.wait(Until.findObjects(By.text(text)), 5_000)?.maxByOrNull { it.visibleCenter.y }?.visibleCenter }
                 catch (e: StaleObjectException) { null }
             if (at != null) { device.click(at.x, at.y); device.waitForIdle(2_000); return }
@@ -125,22 +136,22 @@ class ScreenshotTest {
         shot("8_ana_sayfa_koyu")
         // Mini oynatıcıdan tam ekran oynatıcı. Birkaç kez aç kapat: geri tuşu her seferinde yalnız en üsttekini kapatmalı
         repeat(5) { round ->
-            assertTrue(device.wait(Until.hasObject(By.desc("Sonraki")), 5_000))
+            assertTrue(seen(By.desc("Sonraki")))
             tab("Işıltılı Gece")
-            expect("Oynatıcı açılmadı $round", device.wait(Until.hasObject(By.text("Sözler")), 8_000))
+            expect("Oynatıcı açılmadı $round", seen(By.text("Sözler")))
             if (round == 0) shot("9_oynatici")
             tap("Sıra")
-            expect("Sıra açılmadı $round", device.wait(Until.hasObject(By.text("Tanıdık")), 8_000))
+            expect("Sıra açılmadı $round", seen(By.text("Tanıdık")))
             if (round == 0) shot("9b_sira")
             device.pressBack()
             // "Benzer" sıra penceresinde de var: pencere tamamen kapanmadan dokunma
-            expect("Sıra kapanmadı $round", device.wait(Until.gone(By.text("Tanıdık")), 8_000))
-            expect("Sırayla birlikte oynatıcı da kapandı $round", device.wait(Until.hasObject(By.text("Sözler")), 3_000))
+            expect("Sıra kapanmadı $round", seen(By.text("Tanıdık"), there = false))
+            expect("Sırayla birlikte oynatıcı da kapandı $round", seen(By.text("Sözler")))
             tap("Benzer")
             if (round == 0) shot("9c_benzer")
             device.pressBack()
-            expect("Oynatıcı kapanmadı $round", device.wait(Until.gone(By.text("Sözler")), 8_000))
-            expect("Geri tuşu uygulamadan çıktı $round", device.wait(Until.hasObject(By.text("Kitaplık")), 5_000))
+            expect("Oynatıcı kapanmadı $round", seen(By.text("Sözler"), there = false))
+            expect("Geri tuşu uygulamadan çıktı $round", seen(By.text("Kitaplık")))
         }
         tab("Radyo")
         shot("a_radyo")
