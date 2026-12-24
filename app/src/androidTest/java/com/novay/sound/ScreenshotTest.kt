@@ -60,6 +60,12 @@ class ScreenshotTest {
         throw AssertionError("Sekme yok: $text")
     }
 
+    /** Sağlanmazsa ekranı kaydedip testi düşürür. */
+    private fun expect(message: String, ok: Boolean) {
+        if (!ok) shot("hata")
+        assertTrue(message, ok)
+    }
+
     @Test fun ekranlar() {
         device.executeShellCommand("mkdir -p $dir")
         // Günümüz telefonu boyutu (411 dp genişlik)
@@ -117,20 +123,25 @@ class ScreenshotTest {
         tap("Pembe")
         tab("Ana sayfa")
         shot("8_ana_sayfa_koyu")
-        // Mini oynatıcıdan tam ekran oynatıcı
-        device.wait(Until.hasObject(By.desc("Sonraki")), 5_000)
-        tab("Işıltılı Gece")
-        assertTrue(device.wait(Until.hasObject(By.text("Sözler")), 8_000))
-        shot("9_oynatici")
-        tap("Sıra")
-        assertTrue(device.wait(Until.hasObject(By.text("Tanıdık")), 8_000))
-        shot("9b_sira")
-        device.pressBack()
-        Thread.sleep(800)
-        tap("Benzer")
-        shot("9c_benzer")
-        device.pressBack()
-        Thread.sleep(800)
+        // Mini oynatıcıdan tam ekran oynatıcı. Birkaç kez aç kapat: geri tuşu her seferinde yalnız en üsttekini kapatmalı
+        repeat(5) { round ->
+            assertTrue(device.wait(Until.hasObject(By.desc("Sonraki")), 5_000))
+            tab("Işıltılı Gece")
+            expect("Oynatıcı açılmadı $round", device.wait(Until.hasObject(By.text("Sözler")), 8_000))
+            if (round == 0) shot("9_oynatici")
+            tap("Sıra")
+            expect("Sıra açılmadı $round", device.wait(Until.hasObject(By.text("Tanıdık")), 8_000))
+            if (round == 0) shot("9b_sira")
+            device.pressBack()
+            // "Benzer" sıra penceresinde de var: pencere tamamen kapanmadan dokunma
+            expect("Sıra kapanmadı $round", device.wait(Until.gone(By.text("Tanıdık")), 8_000))
+            expect("Sırayla birlikte oynatıcı da kapandı $round", device.wait(Until.hasObject(By.text("Sözler")), 3_000))
+            tap("Benzer")
+            if (round == 0) shot("9c_benzer")
+            device.pressBack()
+            expect("Oynatıcı kapanmadı $round", device.wait(Until.gone(By.text("Sözler")), 8_000))
+            expect("Geri tuşu uygulamadan çıktı $round", device.wait(Until.hasObject(By.text("Kitaplık")), 5_000))
+        }
         tab("Radyo")
         shot("a_radyo")
         tab("Ara")
