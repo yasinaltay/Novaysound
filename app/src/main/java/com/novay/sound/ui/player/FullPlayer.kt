@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -192,7 +194,7 @@ fun FullPlayer(
                             Modifier.fillMaxWidth().aspectRatio(1f)
                                 .graphicsLayer { translationX = slide.value; alpha = 1f - (kotlin.math.abs(slide.value) / size.width).coerceIn(0f, 0.6f) }
                                 .pointerInput(song.isRadio) {
-                                    androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                                    detectHorizontalDragGestures(
                                         onDragEnd = {
                                             val x = slide.value
                                             if (x < -size.width * 0.2f) player.next() else if (x > size.width * 0.2f) player.previous()
@@ -202,7 +204,7 @@ fun FullPlayer(
                                     ) { change, amount -> change.consume(); scope.launch { slide.snapTo(slide.value + amount) } }
                                 }
                                 .pointerInput(song.isRadio) {
-                                    if (!song.isRadio) androidx.compose.foundation.gestures.detectTapGestures(onDoubleTap = { at ->
+                                    if (!song.isRadio) detectTapGestures(onDoubleTap = { at ->
                                         val back = at.x < size.width / 2
                                         player.seekBy(if (back) -10_000 else 10_000)
                                         jump = if (back) "10 sn geri" else "10 sn ileri"
