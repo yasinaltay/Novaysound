@@ -1010,8 +1010,19 @@ class PlaybackService : MediaLibraryService() {
                 }
                 return
             }
+            // Ses çözücüsü çöktü: yeni çözücüyle aynı şarkıya devam et
+            val deviceError = RetryPolicy.isDeviceError(error.errorCode)
+            if (deviceError) decoderRetry.next(id, player.currentPosition)?.let { from ->
+                scope.launch {
+                    delay(400)
+                    if (!canRetry(id)) return@launch
+                    if (from != player.currentPosition) player.seekTo(from)
+                    player.prepare()
+                }
+                return
+            }
             // İnternet yok: indirilen / önbellekteki şarkılara geç (internet gelince geri döner)
-            if (!offline.isOnline() && !offline.active) {
+            if (!deviceError && !offline.isOnline() && !offline.active) {
                 scope.launch {
                     if (!offline.switchToOffline(player)) waitForNetwork(id)
                 }
@@ -1046,6 +1057,7 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    private val decoderRetry = DecoderRetry()
     private var networkTries = 0
     private var skipsInRow = 0
 

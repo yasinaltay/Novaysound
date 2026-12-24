@@ -16,6 +16,32 @@ object RetryPolicy {
         }
     }
 
+    /** Telefonun ses çözücüsü ya da ses çıkışı hata verdi (Media3 kodları 4000-5999): internetle ilgisi yok. */
+    fun isDeviceError(errorCode: Int): Boolean = errorCode in 4000..5999
+
     /** 2, 4, 8, 8 sn */
     fun delayMs(attempt: Int): Long = (2_000L shl attempt.coerceIn(0, 2))
+}
+
+/**
+ * Ses çözücüsü çökünce şarkıyı atlamadan yeniden başlatır: önce kaldığı yerden, yine olursa 1 sn ileriden
+ * (kayıttaki bozuk yeri geçmek için). Aynı yerde üçüncü hatada vazgeçer.
+ */
+class DecoderRetry {
+    private var id: String? = null
+    private var positionMs = 0L
+    private var tries = 0
+
+    /** Devam edilecek konum; null: bu şarkı çalınamıyor. */
+    fun next(songId: String, atMs: Long): Long? {
+        // Son hatadan beri en az 30 sn çaldıysa bu yeni bir hatadır
+        if (songId != id || kotlin.math.abs(atMs - positionMs) > 30_000) tries = 0
+        id = songId
+        positionMs = atMs
+        return when (tries++) {
+            0 -> atMs
+            1 -> atMs + 1_000
+            else -> null
+        }
+    }
 }
