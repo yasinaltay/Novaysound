@@ -134,6 +134,7 @@ fun HomeScreen(
     onMix: (com.novay.sound.data.smart.Mix) -> Unit = {},
     tools: HomeTools = HomeTools(),
     onGlow: (Float) -> Unit = {},
+    toTop: kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.emptyFlow(),
     vm: HomeViewModel = hiltViewModel()
 ) {
     val recent by vm.recent.collectAsStateWithLifecycle()
@@ -157,6 +158,8 @@ fun HomeScreen(
             if (list.firstVisibleItemIndex > 1) 0f else (1f - (list.firstVisibleItemIndex * 200 + list.firstVisibleItemScrollOffset) / 700f).coerceIn(0f, 1f)
         }.collect(onGlow)
     }
+    // Ana sayfa sekmesine tekrar basıldı
+    androidx.compose.runtime.LaunchedEffect(list, toTop) { toTop.collect { list.animateScrollToItem(0) } }
 
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
         item {

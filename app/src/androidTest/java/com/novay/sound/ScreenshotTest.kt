@@ -96,13 +96,9 @@ class ScreenshotTest {
         tap("Bu şarkıyı bir daha önerme")
 
         tab("Ana sayfa")
-        // Liste internetten yüklenince uzar: en üste gelene kadar kaydır
-        repeat(8) {
-            if (!device.hasObject(By.desc("Ayarlar"))) {
-                device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 10, device.displayWidth / 2, device.displayHeight * 7 / 10, 15)
-                device.waitForIdle(1_500)
-            }
-        }
+        // Açık olan sekmeye üst üste basmak sayfayı bozmaz, en üste çıkarır
+        repeat(3) { tab("Ana sayfa") }
+        assertTrue("Ana sayfa en üste çıkmadı", device.wait(Until.hasObject(By.desc("Ayarlar")), 8_000))
         tap("Ayarlar")
         shot("5_ayarlar")
         tap("Görünüm")

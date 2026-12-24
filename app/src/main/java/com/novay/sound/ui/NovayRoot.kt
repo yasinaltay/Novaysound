@@ -105,6 +105,7 @@ fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
     NovayTheme(darkTheme = darkTheme, pureBlack = settings.pureBlack, accent = accent) {
         val nav = rememberNavController()
         val snackbar = remember { SnackbarHostState() }
+        val homeToTop = remember { kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         var glow by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
         var showPlayer by rememberSaveable { mutableStateOf(false) }
         val actions = vm.actions
@@ -140,7 +141,7 @@ fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
                         MiniPlayer(state, onOpen = { showPlayer = true },
                             onToggle = vm.player::togglePlay, onNext = vm.player::next, onPrevious = vm.player::previous,
                             onClose = vm.player::close)
-                        BottomBar(nav)
+                        BottomBar(nav, onHomeAgain = { homeToTop.tryEmit(Unit) })
                     }
                 }
             ) { padding ->
@@ -153,6 +154,7 @@ fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
                             onMood = vm::playMood,
                             onVoice = vm::playFromSearch,
                             onGlow = { glow = it },
+                            toTop = homeToTop,
                             onMix = { vm.playMix(it.id, it.title) },
                             tools = HomeTools(
                                 onLyricsSearch = vm::openLyricsSearch,
@@ -265,7 +267,7 @@ fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
 }
 
 @Composable
-private fun BottomBar(nav: NavHostController) {
+private fun BottomBar(nav: NavHostController, onHomeAgain: () -> Unit) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val scheme = MaterialTheme.colorScheme
@@ -286,7 +288,9 @@ private fun BottomBar(nav: NavHostController) {
             val color = if (selected) scheme.onSurface else scheme.onSurfaceVariant
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                    .selectable(selected = selected, role = Role.Tab, onClick = { nav.navigateTab(tab.route) })
+                    .selectable(selected = selected, role = Role.Tab, onClick = {
+                        if (tab.route == "home" && nav.currentDestination?.route == "home") onHomeAgain() else nav.navigateTab(tab.route)
+                    })
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -319,6 +323,8 @@ private fun HomeGlow(accent: Color, strength: () -> Float) {
 }
 
 private fun NavHostController.navigateTab(route: String) {
+    // Zaten açık olan sekme yeniden yüklenmesin: ekran titriyordu
+    if (currentDestination?.route == route) return
     // Ana sayfa: üstte ne açıksa (Ayarlar, İstatistik, Sanatçı…) kapat, ana sayfaya dön.
     // Ana sayfanın kayıtlı durumu geri yüklenmez; yoksa Ayarlar tekrar açılırdı.
     if (route == "home") {
