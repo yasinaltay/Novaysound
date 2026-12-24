@@ -985,6 +985,9 @@ class PlaybackService : MediaLibraryService() {
         override fun onPlayerError(error: PlaybackException) {
             CrashLogger.log("Oynatma hatası", error)
             val id = player.currentMediaItem?.videoId ?: return
+            // Duraklatılmışken (ör. açılışta geri yüklenen sıra) hata olursa kendiliğinden çalmaya başlama.
+            // Oynat'a basılınca şarkı yeni bağlantıyla baştan hazırlanır.
+            if (!player.playWhenReady) { if (!id.contains(':')) youtube.invalidate(id); return }
             // Canlı radyo: bağlantı koptuysa birkaç kez kendiliğinden yeniden bağlan
             if (id.startsWith("radio:")) {
                 if (radioRetries < 6) {
