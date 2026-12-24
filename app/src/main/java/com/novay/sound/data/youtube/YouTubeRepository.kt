@@ -400,8 +400,20 @@ class YouTubeRepository @Inject constructor(
             artist = artist,
             thumbnailUrl = bestThumb(thumbnails, id),
             durationSec = duration.coerceAtLeast(0),
-            artistUrl = uploaderUrl
+            artistUrl = uploaderUrl,
+            views = viewCount.coerceAtLeast(0)
         )
+    }
+
+    /** Sanatçının son [days] günde yüklediği şarkılar (tarihi bilinmeyenler alınmaz). */
+    suspend fun newUploads(artistUrl: String, days: Long): List<Pair<Long, Song>> = withContext(Dispatchers.IO) {
+        val info = ChannelInfo.getInfo(service, artistUrl)
+        val tab = info.tabs.firstOrNull { ChannelTabs.VIDEOS in it.contentFilters } ?: return@withContext emptyList()
+        val since = System.currentTimeMillis() - days * 86_400_000L
+        ChannelTabInfo.getInfo(service, tab).relatedItems.filterIsInstance<StreamInfoItem>().take(20).mapNotNull { item ->
+            val at = item.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli()?.takeIf { it >= since } ?: return@mapNotNull null
+            item.toSong()?.takeIf { !JunkFilter.isJunk(it.title) && it.durationSec in 60..600 && !hidden.hides(it) }?.let { at to it }
+        }
     }
 
     private fun tidy(title: String, artist: String): Pair<String, String> =

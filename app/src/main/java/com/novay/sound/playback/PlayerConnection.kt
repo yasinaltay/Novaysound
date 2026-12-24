@@ -191,6 +191,20 @@ class PlayerConnection @Inject constructor(
     fun previous() = withController { it.seekToPrevious() }
     fun seekTo(ms: Long) = withController { it.seekTo(ms) }
     fun skipTo(index: Int) = withController { it.seekToDefaultPosition(index); it.play() }
+    /** Çalan şarkıya dokunmadan sonrasını değiştir (radyo ayarı). Şarkı bu arada değiştiyse dokunma. */
+    fun replaceUpcoming(currentId: String, songs: List<Song>) = withController { c ->
+        if (c.currentMediaItem?.videoId != currentId) return@withController
+        val from = c.currentMediaItemIndex + 1
+        c.shuffleModeEnabled = false
+        if (c.mediaItemCount > from) c.removeMediaItems(from, c.mediaItemCount)
+        c.addMediaItems(songs.map { it.toMediaItem() })
+    }
+
+    fun seekBy(ms: Long) = withController { c ->
+        val end = c.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+        c.seekTo((c.currentPosition + ms).coerceIn(0, end))
+    }
+
     /** Gizlenen şarkıları sıradan çıkar (çalıyorsa sonrakine geçer). */
     fun removeWhere(match: (Song) -> Boolean) = withController { c ->
         for (i in c.mediaItemCount - 1 downTo 0) if (c.getMediaItemAt(i).toSongOrNull()?.let(match) == true) c.removeMediaItem(i)

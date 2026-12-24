@@ -153,6 +153,7 @@ fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
                             onMood = vm::playMood,
                             onVoice = vm::playFromSearch,
                             onGlow = { glow = it },
+                            onMix = { vm.playMix(it.id, it.title) },
                             tools = HomeTools(
                                 onLyricsSearch = vm::openLyricsSearch,
                                 onDuration = vm::makeDurationPlaylist,

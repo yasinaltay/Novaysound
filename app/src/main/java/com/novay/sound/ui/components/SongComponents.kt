@@ -154,7 +154,7 @@ fun SongRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 DownloadBadge(song.id)
                 Text(
-                    listOf(song.artist, formatDuration(song.durationSec * 1000)).filter { it.isNotBlank() }
+                    listOf(song.artist, formatViews(song.views).ifEmpty { formatDuration(song.durationSec * 1000) }).filter { it.isNotBlank() }
                         .joinToString(" • "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -351,6 +351,17 @@ fun EmptyState(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
     ) {
         Icon(icon, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** 275_000_000 -> "275 Mn dinlenme", 5_200_000 -> "5,2 Mn dinlenme", 322_000 -> "322 B dinlenme". */
+fun formatViews(n: Long): String {
+    fun short(v: Double) = if (v < 10) String.format(java.util.Locale.forLanguageTag("tr"), "%.1f", v).removeSuffix(",0") else v.toLong().toString()
+    return when {
+        n < 1_000 -> ""
+        n < 1_000_000 -> "${short(n / 1_000.0)} B dinlenme"
+        n < 1_000_000_000 -> "${short(n / 1_000_000.0)} Mn dinlenme"
+        else -> "${short(n / 1_000_000_000.0)} Mr dinlenme"
     }
 }
 

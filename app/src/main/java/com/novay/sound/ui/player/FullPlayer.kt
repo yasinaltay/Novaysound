@@ -59,6 +59,7 @@ import com.novay.sound.ui.components.shareSong
 import com.novay.sound.ui.components.LocalDownloads
 import com.novay.sound.ui.components.formatDuration
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun FullPlayer(
@@ -79,6 +80,7 @@ fun FullPlayer(
     var showQueue by rememberSaveable { mutableStateOf(false) }
     var showSleep by rememberSaveable { mutableStateOf(false) }
     var showLyrics by rememberSaveable { mutableStateOf(false) }
+    var showRelated by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var showSpeed by rememberSaveable { mutableStateOf(false) }
     var showVideo by remember { mutableStateOf<Pair<Long, Boolean>?>(null) }  // başlangıç konumu, önceden çalıyor muydu
@@ -108,8 +110,8 @@ fun FullPlayer(
         Modifier.fillMaxSize()
             .then(if (blur) Modifier else Modifier.background(bg)
                 .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.40f), bg, bg))))
-            .pointerInput(showLyrics) {   // aşağı kaydırınca kapat (sözler açıkken kapalı)
-                if (showLyrics) return@pointerInput
+            .pointerInput(showLyrics, showRelated) {   // aşağı kaydırınca kapat (liste açıkken kapalı)
+                if (showLyrics || showRelated) return@pointerInput
                 detectVerticalDragGestures(
                     onDragStart = { dragTotal = 0f },
                     onDragEnd = { if (dragTotal > 180f) onClose() },
@@ -172,18 +174,48 @@ fun FullPlayer(
             }
 
             // ---- Kapak veya sözler ----
-            AnimatedContent(showLyrics && !song.isRadio, label = "lyrics", modifier = Modifier.weight(1f).fillMaxWidth()) { lyricsMode ->
-                if (lyricsMode) {
+            val pane = if (song.isRadio) 0 else if (showLyrics) 1 else if (showRelated && !song.isLocal) 2 else 0
+            AnimatedContent(pane, label = "pane", modifier = Modifier.weight(1f).fillMaxWidth()) { shown ->
+                if (shown == 2) {
+                    RelatedPane(song, vm, Modifier.fillMaxSize())
+                } else if (shown == 1) {
                     LyricsPane(song, state.positionMs, vm, onSeek = player::seekTo, modifier = Modifier.fillMaxSize())
                 } else {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        // Yana kaydır: önceki / sonraki. Sol ya da sağ yarıya çift dokun: 10 sn geri / ileri
+                        val scope = androidx.compose.runtime.rememberCoroutineScope()
+                        val slide = remember { androidx.compose.animation.core.Animatable(0f) }
+                        var jump by remember { mutableStateOf<String?>(null) }
+                        LaunchedEffect(jump) { if (jump != null) { delay(700); jump = null } }
                         Artwork(
                             song.thumbnailUrl,
                             Modifier.fillMaxWidth().aspectRatio(1f)
+                                .graphicsLayer { translationX = slide.value; alpha = 1f - (kotlin.math.abs(slide.value) / size.width).coerceIn(0f, 0.6f) }
+                                .pointerInput(song.isRadio) {
+                                    androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                                        onDragEnd = {
+                                            val x = slide.value
+                                            if (x < -size.width * 0.2f) player.next() else if (x > size.width * 0.2f) player.previous()
+                                            scope.launch { slide.animateTo(0f) }
+                                        },
+                                        onDragCancel = { scope.launch { slide.animateTo(0f) } }
+                                    ) { change, amount -> change.consume(); scope.launch { slide.snapTo(slide.value + amount) } }
+                                }
+                                .pointerInput(song.isRadio) {
+                                    if (!song.isRadio) androidx.compose.foundation.gestures.detectTapGestures(onDoubleTap = { at ->
+                                        val back = at.x < size.width / 2
+                                        player.seekBy(if (back) -10_000 else 10_000)
+                                        jump = if (back) "10 sn geri" else "10 sn ileri"
+                                    })
+                                }
                                 .shadow(24.dp, RoundedCornerShape(20.dp), ambientColor = accent, spotColor = accent),
                             corner = 20.dp,
                             large = true
                         )
+                        jump?.let {
+                            Text(it, color = Color.White, style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 10.dp))
+                        }
                     }
                 }
             }
@@ -274,7 +306,8 @@ fun FullPlayer(
             // ---- Alt eylemler: simgenin ne yaptığı altında yazar ----
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 if (!song.isRadio) {
-                    PlayerAction(Ph.Lyrics, "Sözler", showLyrics, accent) { showLyrics = !showLyrics }
+                    PlayerAction(Ph.Lyrics, "Sözler", showLyrics, accent) { showLyrics = !showLyrics; showRelated = false }
+                    if (!song.isLocal) PlayerAction(Ph.Related, "Benzer", showRelated, accent) { showRelated = !showRelated; showLyrics = false }
                     PlayerAction(Ph.PlaylistAdd, "Listeye", false, accent) { actions.addToPlaylist(song) }
                     if (!song.isLocal) {
                         val done = download?.state == DlState.DONE
@@ -298,7 +331,7 @@ fun FullPlayer(
             if (wasPlaying) player.resume()
         }
     }
-    if (showQueue) QueueSheet(state, player, onDismiss = { showQueue = false })
+    if (showQueue) QueueSheet(state, player, onDismiss = { showQueue = false }, onTune = vm::tuneRadio, onSave = vm::saveQueue)
     if (showSpeed) SpeedSheet(state.speed, state.pitch, onChange = player::setSpeed, onDismiss = { showSpeed = false })
     if (showSleep) SleepTimerSheet(
         state = sleep,
@@ -321,6 +354,22 @@ private fun androidx.compose.foundation.layout.RowScope.PlayerAction(
         Icon(icon, null, tint = color)
         Text(label, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, softWrap = false,
             modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** Çalan şarkıya benzeyenler: dokununca listenin tamamı o şarkıdan başlar. */
+@Composable
+private fun RelatedPane(song: com.novay.sound.data.model.Song, vm: MainViewModel, modifier: Modifier) {
+    val songs by androidx.compose.runtime.produceState<List<com.novay.sound.data.model.Song>?>(null, song.id) { value = null; value = vm.related(song) }
+    val list = songs
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (list == null) CircularProgressIndicator()
+        else if (list.isEmpty()) Text("Benzer şarkı bulunamadı", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
+            items(list.size) { i ->
+                com.novay.sound.ui.components.SongRow(list[i], false, vm.actions, onClick = { vm.actions.play(list, i) })
+            }
+        }
     }
 }
 

@@ -1338,6 +1338,9 @@ class PlaybackService : MediaLibraryService() {
             mediaId.removePrefix(LibraryTree.TRIP_PREFIX).toIntOrNull()
                 ?.let { m -> runCatching { generator.byDuration(m) }.getOrDefault(emptyList()).takeIf { it.isNotEmpty() } }
                 ?.let { list(it) }
+        mediaId.startsWith(LibraryTree.MIX_PREFIX) ->
+            runCatching { generator.mixSongs(mediaId.removePrefix(LibraryTree.MIX_PREFIX)) }.getOrDefault(emptyList())
+                .takeIf { it.isNotEmpty() }?.let { list(it) }
         mediaId.startsWith(LibraryTree.SEARCH_PREFIX) -> playFromSearch(mediaId.removePrefix(LibraryTree.SEARCH_PREFIX))
         mediaId.startsWith(LibraryTree.ARTIST_PREFIX) -> {
             val name = mediaId.removePrefix(LibraryTree.ARTIST_PREFIX)

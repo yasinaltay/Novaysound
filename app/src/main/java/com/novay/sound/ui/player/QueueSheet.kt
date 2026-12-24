@@ -44,7 +44,13 @@ private data class QueueEntry(val uid: Int, val song: Song)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QueueSheet(state: PlayerState, player: PlayerConnection, onDismiss: () -> Unit) {
+fun QueueSheet(
+    state: PlayerState, player: PlayerConnection, onDismiss: () -> Unit,
+    onTune: (Song, com.novay.sound.data.smart.RadioTune) -> Unit = { _, _ -> }, onSave: (String, List<Song>) -> Unit = { _, _ -> }
+) {
+    var naming by remember { mutableStateOf(false) }
+    if (naming) com.novay.sound.ui.components.TextInputDialog(title = "Sırayı liste olarak kaydet", confirm = "Kaydet",
+        onDismiss = { naming = false }, onConfirm = { naming = false; onSave(it, state.queue) })
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) { if (state.currentIndex > 0) listState.scrollToItem(state.currentIndex) }
 
@@ -63,8 +69,21 @@ fun QueueSheet(state: PlayerState, player: PlayerConnection, onDismiss: () -> Un
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) {
-        Text("Sıradakiler (${entries.size})", style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Sıradakiler (${entries.size})", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            androidx.compose.material3.TextButton(onClick = { naming = true }) {
+                Icon(Ph.Save, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Kaydet")
+            }
+        }
+        state.song?.takeIf { !it.isRadio && !it.isLocal }?.let { seed ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                Text("Radyo:", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                com.novay.sound.data.smart.RadioTune.entries.forEach { t ->
+                    com.novay.sound.ui.components.PlainChip(t.label) { onTune(seed, t) }
+                }
+            }
+        }
         LazyColumn(state = listState) {
             items(entries, key = { it.uid }) { entry ->
                 ReorderableItem(reorder, key = entry.uid) { dragging ->

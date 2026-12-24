@@ -12,7 +12,8 @@ data class Song(
     val thumbnailUrl: String?,
     val durationSec: Long,
     val artistUrl: String? = null,  // YouTube kanal linki (sanatçı sayfası)
-    val streamUrl: String? = null   // radyo istasyonu yayın adresi
+    val streamUrl: String? = null,  // radyo istasyonu yayın adresi
+    val views: Long = 0             // YouTube dinlenme sayısı (biliniyorsa)
 ) {
     val isRadio: Boolean get() = id.startsWith("radio:")
     val youtubeUrl: String get() = "https://www.youtube.com/watch?v=$id"

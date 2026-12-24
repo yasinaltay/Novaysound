@@ -12,6 +12,13 @@ import kotlin.math.abs
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** Ana sayfadaki kişisel mix kartı. [id]: sanatçı adı ya da [SUPER]. */
+data class Mix(val id: String, val title: String, val subtitle: String, val cover: String?) {
+    companion object { const val SUPER = "*super*" }
+}
+
+enum class RadioTune(val label: String) { SIMILAR("Benzer"), FAMILIAR("Tanıdık"), DISCOVER("Keşfet") }
+
 /** Süreye göre liste ve çoklu sanatçı radyosu üretir. */
 @Singleton
 class PlaylistGenerator @Inject constructor(
@@ -106,7 +113,88 @@ class PlaylistGenerator @Inject constructor(
         smartShuffle(ranked.take(count + 5)).take(count)
     }
 
+    // ---- Kişisel mix'ler ----
+
+    /** En çok dinlenen sanatçılardan kartlar; şarkılar karta dokununca hazırlanır. */
+    suspend fun mixes(): List<Mix> {
+        val own = (library.getFavorites() + library.getRecent()).distinctBy { it.id }
+            .filter { !it.isRadio && !it.isLocal && it.artist.isNotBlank() && !hidden.hides(it) }
+        if (own.size < 3) return emptyList()
+        val artists = own.groupBy { it.artist }.entries.sortedByDescending { it.value.size }.take(5)
+        return listOf(Mix(Mix.SUPER, "Süper mix", artists.joinToString(", ") { it.key }, own.first().thumbnailUrl)) +
+            artists.map { (name, songs) -> Mix(name, "$name mix'i", "ve benzerleri", songs.first().thumbnailUrl) }
+    }
+
+    private val mixCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<Song>>>()
+
+    /** Mix'in şarkıları (gün içinde aynı kalır). */
+    suspend fun mixSongs(id: String): List<Song> = coroutineScope {
+        val day = System.currentTimeMillis() / 86_400_000L
+        mixCache[id]?.takeIf { it.first == day }?.let { return@coroutineScope hidden.filter(it.second) }
+        val ok = { s: Song -> !s.isRadio && !s.isLocal && !hidden.hides(s) }
+        val own = (library.getFavorites() + library.getRecent()).distinctBy { it.id }.filter(ok)
+            .filter { id == Mix.SUPER || it.artist == id }.shuffled()
+        val seeds = own.distinctBy { if (id == Mix.SUPER) it.artist else it.id }.take(if (id == Mix.SUPER) 5 else 2)
+        val similar = seeds.map { s -> async { runCatching { youtube.radio(s.id).take(if (id == Mix.SUPER) 10 else 20) }.getOrDefault(emptyList()) } }
+            .awaitAll().flatten()
+        val songs = smartShuffle((own.take(15) + similar.filter(ok)).distinctBy { TitleCleaner.key(it.title, it.artist) }.shuffled()).take(50)
+        if (similar.isNotEmpty()) mixCache[id] = day to songs
+        songs
+    }
+
+    // ---- Yeni çıkanlar ----
+
+    /** Takip edilen ve en çok dinlenen sanatçıların son 60 gündeki şarkıları (12 saat saklanır). */
+    suspend fun newReleases(followed: List<String>): List<Song> = coroutineScope {
+        val file = java.io.File(context.filesDir, "new_releases.json")
+        runCatching { json.decodeFromString(CachedPicks.serializer(), file.readText()) }.getOrNull()
+            ?.takeIf { System.currentTimeMillis() - it.at < 12 * 3_600_000 }?.let { return@coroutineScope hidden.filter(it.songs) }
+        val top = (library.getFavorites() + library.getRecent()).filter { !it.isRadio && it.artistUrl != null }
+            .groupingBy { it.artistUrl!! }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+        val urls = (followed + top).distinct().take(8)
+        if (urls.isEmpty()) return@coroutineScope emptyList()
+        val results = urls.map { u -> async { runCatching { youtube.newUploads(u, 60).take(3) } } }.awaitAll()
+        val songs = results.flatMap { it.getOrDefault(emptyList()) }.sortedByDescending { it.first }.map { it.second }
+            .distinctBy { TitleCleaner.key(it.title, it.artist) }.take(20)
+        // İnternet yokken boş sonucu 12 saat saklama
+        if (results.any { it.isSuccess }) runCatching {
+            file.writeText(json.encodeToString(CachedPicks.serializer(), CachedPicks(System.currentTimeMillis(), songs)))
+        }
+        songs
+    }
+
+    // ---- Radyoyu ayarla ----
+
+    /** Çalan şarkıdan sonrası için yeni liste. */
+    suspend fun tuned(seed: Song, tune: RadioTune): List<Song> = coroutineScope {
+        val favs = library.getFavorites()
+        val recent = library.getRecent()
+        val own = (favs + recent).distinctBy { it.id }.filter { !it.isRadio && !it.isLocal && it.id != seed.id && !hidden.hides(it) }
+        val knownIds = own.map { it.id }.toSet()
+        val knownArtists = own.map { it.artist.lowercase() }.toSet()
+        val base = runCatching { youtube.radio(seed.id) }.getOrDefault(emptyList())
+        pickTuned(tune, base, own, knownIds, knownArtists).let { first ->
+            // Keşifte az şarkı kaldıysa benzerin benzeriyle tamamla
+            if (tune != RadioTune.DISCOVER || first.size >= 15) first
+            else {
+                val more = base.takeLast(3).map { s -> async { runCatching { youtube.radio(s.id) }.getOrDefault(emptyList()) } }.awaitAll().flatten()
+                pickTuned(tune, (base + more).distinctBy { it.id }, own, knownIds, knownArtists)
+            }
+        }.filter { it.id != seed.id }.take(40)
+    }
+
     companion object {
+        /** Saf seçim kuralı (testlerde doğrudan çağrılır). */
+        fun pickTuned(tune: RadioTune, base: List<Song>, own: List<Song>, knownIds: Set<String>, knownArtists: Set<String>): List<Song> = when (tune) {
+            RadioTune.SIMILAR -> base
+            RadioTune.FAMILIAR -> {
+                val near = base.map { it.artist.lowercase() }.toSet()
+                (base.filter { it.id in knownIds || it.artist.lowercase() in knownArtists } +
+                    own.sortedByDescending { it.artist.lowercase() in near }).distinctBy { it.id }
+            }
+            RadioTune.DISCOVER -> base.filter { it.id !in knownIds && it.artist.lowercase() !in knownArtists }
+        }
+
         fun isJunkTitle(title: String): Boolean = com.novay.sound.util.JunkFilter.isJunk(title)
     }
 

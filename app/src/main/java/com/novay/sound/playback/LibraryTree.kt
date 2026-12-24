@@ -36,7 +36,8 @@ class LibraryTree @Inject constructor(
     private val smart: SmartPlaylists,
     private val radio: RadioRepository,
     private val recents: AutoRecents,
-    private val hidden: com.novay.sound.data.hidden.HiddenRepository
+    private val hidden: com.novay.sound.data.hidden.HiddenRepository,
+    private val generator: com.novay.sound.data.smart.PlaylistGenerator
 ) {
     companion object {
         const val ROOT = "root"
@@ -63,6 +64,7 @@ class LibraryTree @Inject constructor(
         const val RECENT_SEARCHES = "recent_searches"
         const val TRIP_PREFIX = "action:trip:"
         const val SEARCH_PREFIX = "action:search:"
+        const val MIX_PREFIX = "action:mix:"
         const val ARTIST_PREFIX = "action:artist:"
         const val GROUP_HINT = "android.media.browse.CONTENT_STYLE_GROUP_TITLE_HINT"
     }
@@ -103,6 +105,9 @@ class LibraryTree @Inject constructor(
     private suspend fun homeItems(resumeTitle: String?): List<MediaItem> = buildList {
         if (resumeTitle != null) add(action(RESUME, "Kaldığın yerden devam", resumeTitle).withGroup("Hızlı başlat"))
         add(action(SHUFFLE_FAV, "Favorileri karıştır", "Beğendiğin şarkılar karışık").withGroup("Hızlı başlat"))
+        addAll(runCatching { generator.mixes() }.getOrDefault(emptyList()).map { m ->
+            action(MIX_PREFIX + m.id, m.title, m.subtitle).withGroup("Sana özel mix'ler")
+        })
         listOf(30 to "30 dakika", 60 to "1 saat", 120 to "2 saat").forEach { (m, label) ->
             add(action(TRIP_PREFIX + m, "Yolculuk: $label", "Yol süresine göre karışık liste").withGroup("Yolculuk listesi"))
         }

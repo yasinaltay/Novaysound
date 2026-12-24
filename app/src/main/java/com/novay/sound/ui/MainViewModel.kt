@@ -142,6 +142,29 @@ class MainViewModel @Inject constructor(
         msg("${songs.size} şarkı, toplam $total dk – kitaplığa kaydedildi")
     }
 
+    fun playMix(id: String, title: String) = viewModelScope.launch {
+        msg("$title hazırlanıyor…")
+        val songs = runCatching { generator.mixSongs(id) }.getOrDefault(emptyList())
+        if (songs.isEmpty()) msg("Mix hazırlanamadı") else player.play(songs)
+    }
+
+    /** Oynatıcıdaki "Benzer" listesi. */
+    suspend fun related(song: Song): List<Song> = runCatching { youtube.radio(song.id) }.getOrDefault(emptyList()).take(30)
+
+    fun tuneRadio(seed: Song, tune: com.novay.sound.data.smart.RadioTune) = viewModelScope.launch {
+        val songs = runCatching { generator.tuned(seed, tune) }.getOrDefault(emptyList())
+        if (songs.isEmpty()) msg("Bu ayara uygun şarkı bulunamadı")
+        else { player.replaceUpcoming(seed.id, songs); msg("Radyo: ${tune.label}, ${songs.size} şarkı") }
+    }
+
+    fun saveQueue(name: String, songs: List<Song>) = viewModelScope.launch {
+        val list = songs.filter { !it.isRadio }
+        if (list.isEmpty()) { msg("Sırada kaydedilecek şarkı yok"); return@launch }
+        val id = library.createPlaylist(name)
+        list.forEach { library.addToPlaylist(id, it) }
+        msg("\"$name\" kaydedildi (${list.size} şarkı)")
+    }
+
     fun multiArtistRadio(names: List<String>) = viewModelScope.launch {
         msg("📻 ${names.joinToString(" + ")} radyosu hazırlanıyor…")
         val songs = runCatching { generator.multiArtist(names) }.getOrDefault(emptyList())

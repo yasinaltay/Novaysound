@@ -75,6 +75,7 @@ class HomeViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val youtube: YouTubeRepository,
     private val generator: com.novay.sound.data.smart.PlaylistGenerator,
+    private val follows: com.novay.sound.data.follow.FollowRepository,
     settings: SettingsRepository
 ) : ViewModel() {
     val settings = settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
@@ -91,8 +92,18 @@ class HomeViewModel @Inject constructor(
     private val _trending = MutableStateFlow<List<Song>>(emptyList())
     val trending = _trending.asStateFlow()
 
+    private val _mixes = MutableStateFlow<List<com.novay.sound.data.smart.Mix>>(emptyList())
+    val mixes = _mixes.asStateFlow()
+
+    private val _newReleases = MutableStateFlow<List<Song>>(emptyList())
+    val newReleases = _newReleases.asStateFlow()
+
     init {
         refreshQuickPicks()
+        viewModelScope.launch { _mixes.value = runCatching { generator.mixes() }.getOrDefault(emptyList()) }
+        viewModelScope.launch {
+            _newReleases.value = runCatching { generator.newReleases(follows.artists.value.map { it.url }) }.getOrDefault(emptyList())
+        }
         viewModelScope.launch { _trending.value = runCatching { youtube.trending() }.getOrDefault(emptyList()).take(20) }
     }
 
@@ -120,6 +131,7 @@ fun HomeScreen(
     onOpenCar: () -> Unit,
     onMood: (Mood) -> Unit,
     onVoice: (String) -> Unit = {},
+    onMix: (com.novay.sound.data.smart.Mix) -> Unit = {},
     tools: HomeTools = HomeTools(),
     onGlow: (Float) -> Unit = {},
     vm: HomeViewModel = hiltViewModel()
@@ -128,6 +140,8 @@ fun HomeScreen(
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val mostPlayed by vm.mostPlayed.collectAsStateWithLifecycle()
     val quick by vm.quickPicks.collectAsStateWithLifecycle()
+    val mixes by vm.mixes.collectAsStateWithLifecycle()
+    val newReleases by vm.newReleases.collectAsStateWithLifecycle()
     val trending by vm.trending.collectAsStateWithLifecycle()
     val s by vm.settings.collectAsStateWithLifecycle()
     var durationDialog by rememberSaveable { mutableStateOf(false) }
@@ -193,7 +207,16 @@ fun HomeScreen(
             }
             item { SongPager(quick, currentId, actions) }
         }
+        if (mixes.isNotEmpty()) {
+            item { SectionHeader("Sana özel mix'ler") }
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(mixes, key = { it.id }) { m -> MixCard(m) { onMix(m) } }
+                }
+            }
+        }
         pagerSection("Son çalınanlar", recent.take(20), currentId, actions)
+        pagerSection("Yeni çıkanlar", newReleases, currentId, actions)
         if (s.on(Toggle.SHOW_SMART) && (recent.isNotEmpty() || favorites.isNotEmpty())) {
             item { SectionHeader("Senin için") }
             item { SmartListCards(onOpenSmart) }
@@ -222,6 +245,25 @@ fun HomeScreen(
     if (durationDialog) DurationDialog(onDismiss = { durationDialog = false }, onCreate = { durationDialog = false; tools.onDuration(it) })
     if (artistDialog) MultiArtistDialog(tools.loadArtists, onDismiss = { artistDialog = false },
         onStart = { artistDialog = false; tools.onMultiArtist(it) })
+}
+
+@Composable
+private fun MixCard(mix: com.novay.sound.data.smart.Mix, onClick: () -> Unit) {
+    Column(Modifier.width(156.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).clickable(onClick = onClick)) {
+        androidx.compose.foundation.layout.Box(Modifier.size(156.dp)) {
+            com.novay.sound.ui.components.Artwork(mix.cover, Modifier.fillMaxSize(), corner = 10.dp, large = true)
+            // Kapağın altı koyulaşır, üstünde "MIX" yazısı her resimde okunur
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to androidx.compose.ui.graphics.Color.Transparent, 1f to com.novay.sound.ui.theme.BrandViolet.copy(alpha = 0.9f))
+            ))
+            Text("MIX", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp))
+        }
+        Text(mix.title, style = MaterialTheme.typography.titleSmall, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        Text(mix.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.pagerSection(
