@@ -50,6 +50,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import kotlinx.coroutines.flow.collectLatest
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -115,7 +116,14 @@ fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
         val followed by vm.followedArtists.collectAsStateWithLifecycle()
         val pendingFilter by vm.pendingSearchFilter.collectAsStateWithLifecycle()
 
-        LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
+        // Yeni mesaj öncekinin yerini alır. Tam ekran oynatıcı ve sıra penceresi alttaki mesaj kutusunu örter: orada Toast
+        val context = androidx.compose.ui.platform.LocalContext.current
+        LaunchedEffect(Unit) {
+            vm.messages.collectLatest {
+                if (showPlayer) android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show()
+                else snackbar.showSnackbar(it)
+            }
+        }
         LaunchedEffect(Unit) {
             vm.navigation.collect { route ->
                 showPlayer = false
@@ -277,12 +285,9 @@ private fun BottomBar(nav: NavHostController, onHomeAgain: () -> Unit) {
             .padding(horizontal = 8.dp, vertical = 4.dp).selectableGroup()
     ) {
         TABS.forEach { tab ->
-            val owner = when {
-                route == null -> "home"
-                route == "search" -> "search"
-                route == "radio" -> "radio"
-                route == "library" || route.startsWith("playlist") -> "library"
-                else -> "home" // ayarlar, istatistik, sanatçı, akıllı liste… ana sayfa sekmesine ait
+            // Açık sayfa hangi sekmeden açıldıysa o sekme seçili görünür
+            val owner = remember(entry) {
+                listOf("search", "radio", "library").firstOrNull { runCatching { nav.getBackStackEntry(it) }.isSuccess } ?: "home"
             }
             val selected = owner == tab.route
             val color = if (selected) scheme.onSurface else scheme.onSurfaceVariant
@@ -325,12 +330,10 @@ private fun HomeGlow(accent: Color, strength: () -> Float) {
 private fun NavHostController.navigateTab(route: String) {
     // Zaten açık olan sekme yeniden yüklenmesin: ekran titriyordu
     if (currentDestination?.route == route) return
-    // Ana sayfa: üstte ne açıksa (Ayarlar, İstatistik, Sanatçı…) kapat, ana sayfaya dön.
-    // Ana sayfanın kayıtlı durumu geri yüklenmez; yoksa Ayarlar tekrar açılırdı.
-    if (route == "home") {
-        if (!popBackStack("home", inclusive = false)) navigate("home") { launchSingleTop = true }
-        return
-    }
+    // Sekmenin içinde bir sayfa açık (Kitaplık > liste, Ara > sanatçı, Ana sayfa > Ayarlar): sekmenin ilk sayfasına dön.
+    // navigate + restoreState burada aynı iç sayfayı geri açardı.
+    if (popBackStack(route, inclusive = false)) return
+    if (route == "home") { navigate("home") { launchSingleTop = true }; return }
     navigate(route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true

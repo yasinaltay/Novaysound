@@ -95,6 +95,13 @@ class ScreenshotTest {
         shot("4_sarki_menusu")
         tap("Bu şarkıyı bir daha önerme")
 
+        // Sekmenin içindeki sayfadan sekmeye basınca sekmenin ilk sayfasına dönülür
+        tap("İstatistikler")
+        assertTrue("İstatistik açılmadı", device.wait(Until.gone(By.desc("Kelime defterim")), 8_000))
+        shot("4b_istatistik")
+        tab("Kitaplık")
+        assertTrue("Kitaplığa dönülmedi", device.wait(Until.hasObject(By.desc("Kelime defterim")), 8_000))
+
         tab("Ana sayfa")
         // Açık olan sekmeye üst üste basmak sayfayı bozmaz, en üste çıkarır
         repeat(3) { tab("Ana sayfa") }

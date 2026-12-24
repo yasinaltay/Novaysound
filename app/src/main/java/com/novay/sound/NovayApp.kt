@@ -46,6 +46,7 @@ class NovayApp : Application() {
                         okHttp.connectionPool.evictAll()
                     }
                     last = network
+                    youtube.networkAvailable.tryEmit(Unit)
                 }
             })
         }

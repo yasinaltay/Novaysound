@@ -66,6 +66,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -76,6 +78,7 @@ class HomeViewModel @Inject constructor(
     private val youtube: YouTubeRepository,
     private val generator: com.novay.sound.data.smart.PlaylistGenerator,
     private val follows: com.novay.sound.data.follow.FollowRepository,
+    private val hidden: com.novay.sound.data.hidden.HiddenRepository,
     settings: SettingsRepository
 ) : ViewModel() {
     val settings = settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
@@ -86,30 +89,54 @@ class HomeViewModel @Inject constructor(
     val favorites = library.favorites.state()
     val mostPlayed = library.mostPlayed.state()
 
+    /** Gizlenen şarkı ve sanatçılar listeden hemen kaybolur. */
+    private fun kotlinx.coroutines.flow.Flow<List<Song>>.visible() =
+        combine(hidden.list) { songs, h -> songs.filterNot(h::hides) }.state()
+
     private val _quickPicks = MutableStateFlow<List<Song>>(emptyList())
-    val quickPicks = _quickPicks.asStateFlow()
-
+    val quickPicks = _quickPicks.visible()
     private val _trending = MutableStateFlow<List<Song>>(emptyList())
-    val trending = _trending.asStateFlow()
-
+    val trending = _trending.visible()
+    private val _newReleases = MutableStateFlow<List<Song>>(emptyList())
+    val newReleases = _newReleases.visible()
     private val _mixes = MutableStateFlow<List<com.novay.sound.data.smart.Mix>>(emptyList())
     val mixes = _mixes.asStateFlow()
 
-    private val _newReleases = MutableStateFlow<List<Song>>(emptyList())
-    val newReleases = _newReleases.asStateFlow()
+    private var loading: kotlinx.coroutines.Job? = null
+    private var trendingAt = 0L
 
     init {
-        refreshQuickPicks()
-        viewModelScope.launch { _mixes.value = runCatching { generator.mixes() }.getOrDefault(emptyList()) }
+        viewModelScope.launch { hidden.list.collect { loadMixes() } }
+        // İnternetsiz açıldıysa boş kalan bölümler bağlantı gelince dolar
         viewModelScope.launch {
-            _newReleases.value = runCatching { generator.newReleases(follows.artists.value.map { it.url }) }.getOrDefault(emptyList())
+            youtube.networkAvailable.collectLatest { kotlinx.coroutines.delay(1_500); refreshIfNeeded() }
         }
-        viewModelScope.launch { _trending.value = runCatching { youtube.trending() }.getOrDefault(emptyList()).take(20) }
     }
 
-    /** Son dinlenen şarkıya benzeyenlerden "Hızlı seçimler". */
+    private suspend fun loadMixes() { _mixes.value = runCatching { generator.mixes() }.getOrDefault(emptyList()) }
+
+    /** Ana sayfa her göründüğünde: boş ya da eskimiş bölümleri yükle. */
+    fun refreshIfNeeded() {
+        if (loading?.isActive == true) return
+        loading = viewModelScope.launch {
+            launch { loadMixes() }
+            if (_quickPicks.value.isEmpty()) launch {
+                _quickPicks.value = runCatching { generator.quickPicksCached() }.getOrDefault(emptyList())
+            }
+            launch {
+                val fresh = runCatching { generator.newReleases(follows.artists.value.map { it.url }) }.getOrDefault(emptyList())
+                if (fresh.isNotEmpty() || _newReleases.value.isEmpty()) _newReleases.value = fresh
+            }
+            val now = System.currentTimeMillis()
+            if (_trending.value.isEmpty() || now - trendingAt > 6 * 3_600_000) launch {
+                runCatching { youtube.trending() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { _trending.value = it.take(20); trendingAt = now }
+            }
+        }
+    }
+
+    /** Son dinlenen şarkıya benzeyenlerden "Hızlı seçimler". İnternet yoksa eldekiler kalır. */
     fun refreshQuickPicks(force: Boolean = false) = viewModelScope.launch {
-        _quickPicks.value = runCatching { generator.quickPicksCached(force) }.getOrDefault(emptyList())
+        runCatching { generator.quickPicksCached(force) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { _quickPicks.value = it }
     }
 }
 
@@ -141,6 +168,7 @@ fun HomeScreen(
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val mostPlayed by vm.mostPlayed.collectAsStateWithLifecycle()
     val quick by vm.quickPicks.collectAsStateWithLifecycle()
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { vm.refreshIfNeeded(); onPauseOrDispose { } }
     val mixes by vm.mixes.collectAsStateWithLifecycle()
     val newReleases by vm.newReleases.collectAsStateWithLifecycle()
     val trending by vm.trending.collectAsStateWithLifecycle()

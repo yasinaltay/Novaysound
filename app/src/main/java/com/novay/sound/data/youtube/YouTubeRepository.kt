@@ -155,6 +155,9 @@ class YouTubeRepository @Inject constructor(
 
     @Volatile private var networkEpoch = 0
 
+    /** İnternet geldi ya da değişti (ana sayfa boş kalan bölümlerini yeniden yükler). */
+    val networkAvailable = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     /** YouTube adresi, alındığı internet bağlantısının IP'sine bağlıdır: Wi-Fi, mobil veri ya da VPN değişince hepsi geçersiz. */
     fun onNetworkChanged() {
         networkEpoch++

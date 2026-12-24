@@ -29,7 +29,7 @@ class PlaylistGenerator @Inject constructor(
     private val json: kotlinx.serialization.json.Json
 ) {
     @kotlinx.serialization.Serializable
-    private data class CachedPicks(val at: Long, val songs: List<Song>)
+    private data class CachedPicks(val at: Long, val songs: List<Song>, val key: String = "")
 
     /** Kayıtlı hızlı seçimler 6 saatten yeniyse onları döndürür; [force] ile her zaman yeniden üretir. */
     suspend fun quickPicksCached(force: Boolean = false): List<Song> {
@@ -147,8 +147,9 @@ class PlaylistGenerator @Inject constructor(
     /** Takip edilen ve en çok dinlenen sanatçıların son 60 gündeki şarkıları (12 saat saklanır). */
     suspend fun newReleases(followed: List<String>): List<Song> = coroutineScope {
         val file = java.io.File(context.filesDir, "new_releases.json")
+        val key = followed.sorted().joinToString("|") // takip listesi değişince beklemeden yenile
         runCatching { json.decodeFromString(CachedPicks.serializer(), file.readText()) }.getOrNull()
-            ?.takeIf { System.currentTimeMillis() - it.at < 12 * 3_600_000 }?.let { return@coroutineScope hidden.filter(it.songs) }
+            ?.takeIf { System.currentTimeMillis() - it.at < 12 * 3_600_000 && it.key == key }?.let { return@coroutineScope hidden.filter(it.songs) }
         val top = (library.getFavorites() + library.getRecent()).filter { !it.isRadio && it.artistUrl != null }
             .groupingBy { it.artistUrl!! }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
         val urls = (followed + top).distinct().take(8)
@@ -158,7 +159,7 @@ class PlaylistGenerator @Inject constructor(
             .distinctBy { TitleCleaner.key(it.title, it.artist) }.take(20)
         // İnternet yokken boş sonucu 12 saat saklama
         if (results.any { it.isSuccess }) runCatching {
-            file.writeText(json.encodeToString(CachedPicks.serializer(), CachedPicks(System.currentTimeMillis(), songs)))
+            file.writeText(json.encodeToString(CachedPicks.serializer(), CachedPicks(System.currentTimeMillis(), songs, key)))
         }
         songs
     }
