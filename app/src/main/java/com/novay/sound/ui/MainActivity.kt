@@ -63,12 +63,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        player.connect()
+        player.attach(this)
     }
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) player.disconnect()
+        player.detach(this, keepConnected = isChangingConfigurations)
     }
 
     /** YouTube'dan paylaşım, link açma ve "Ok Google ... çal" komutları. */

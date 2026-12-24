@@ -58,7 +58,17 @@ class PlayerConnection @Inject constructor(
         override fun onEvents(player: Player, events: Player.Events) = refresh()
     }
 
-    fun connect() {
+    /** Açık ekranlar. Yeni ekran, eskisi kapanmadan açılabilir: bağlantı son ekran kapanınca kesilir. */
+    private val screens = mutableSetOf<Any>()
+
+    fun attach(screen: Any) { screens += screen; connect() }
+
+    fun detach(screen: Any, keepConnected: Boolean) {
+        screens -= screen
+        if (screens.isEmpty() && !keepConnected) disconnect()
+    }
+
+    private fun connect() {
         if (future != null) return
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val f = MediaController.Builder(context, token).buildAsync()
@@ -74,7 +84,7 @@ class PlayerConnection @Inject constructor(
         }, ContextCompat.getMainExecutor(context))
     }
 
-    fun disconnect() {
+    private fun disconnect() {
         ticker?.cancel()
         controller?.removeListener(listener)
         future?.let { MediaController.releaseFuture(it) }
