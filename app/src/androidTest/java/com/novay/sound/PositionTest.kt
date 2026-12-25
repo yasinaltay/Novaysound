@@ -68,6 +68,18 @@ class PositionTest {
         throw AssertionError("Geçen süre ekranda yok")
     }
 
+    /** Görünen söz satırlarının numaraları. Liste kayarken bulunan öğe eskiyebilir: yeniden dene. */
+    private fun lyricLines(): List<Int> {
+        repeat(20) {
+            fresh()
+            runCatching {
+                device.findObjects(By.textStartsWith("Deneme satırı")).map { it.text.removePrefix("Deneme satırı ").substringBefore(',').toInt() }
+            }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
+            Thread.sleep(100)
+        }
+        return emptyList()
+    }
+
     private fun wav(seconds: Int): ByteArray {
         val rate = 8_000
         val data = rate * seconds
@@ -132,8 +144,7 @@ class PositionTest {
         // Süre çubuğunu ortaya sürükle: 90 saniyelik şarkıda yaklaşık 45. saniye
         val before = shownSeconds()
         fresh()
-        val label = device.findObjects(By.text("1:30")).maxByOrNull { it.visibleCenter.y }!!.visibleBounds
-        val y = label.top - (30 * 420 / 160)
+        val y = find("1:30").y - (38 * 420 / 160)
         val left = 24 * 420 / 160 + 10
         val start = left + (device.displayWidth - 2 * left) * before / 90
         device.swipe(start, y, device.displayWidth / 2, y, 30)
@@ -145,8 +156,7 @@ class PositionTest {
         tap("Sözler")
         Thread.sleep(1_500)
         val line = shownSeconds() / 2
-        fresh()
-        val visible = device.findObjects(By.textStartsWith("Deneme satırı")).map { it.text.removePrefix("Deneme satırı ").substringBefore(',').toInt() }
+        val visible = lyricLines()
         shot("k2_telefon_sozler")
         assertTrue("Söz ekranı şarkıyı izlemiyor: satır $line, görünen $visible", line in visible)
 
@@ -171,8 +181,7 @@ class PositionTest {
         find("Favorilere ekle")
         assertAdvances("TV")
         val line = shownSeconds() / 2
-        fresh()
-        val visible = device.findObjects(By.textStartsWith("Deneme satırı")).map { it.text.removePrefix("Deneme satırı ").substringBefore(',').toInt() }
+        val visible = lyricLines()
         shot("k4_tv_caliyor")
         assertTrue("TV sözleri şarkıyı izlemiyor: satır $line, görünen $visible", line in visible)
         Thread.sleep(8_000)
