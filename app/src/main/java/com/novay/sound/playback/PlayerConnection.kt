@@ -132,7 +132,25 @@ class PlayerConnection @Inject constructor(
 
     // ---------------- Komutlar ----------------
 
+    /** Uyku sesinden önceki tekrar ayarı; null: uyku sesi çalmıyor. */
+    private var repeatBeforeSleep: Int? = null
+
+    /** Uyku sesinin tek şarkı tekrarı, sonra açılan müziğe kalmasın. */
+    private fun endSleepSound(c: MediaController) {
+        repeatBeforeSleep?.let { c.repeatMode = it }
+        repeatBeforeSleep = null
+    }
+
+    fun playSleepSound(song: Song) {
+        play(listOf(song))
+        withController { c ->
+            repeatBeforeSleep = c.repeatMode
+            c.repeatMode = Player.REPEAT_MODE_ONE
+        }
+    }
+
     fun play(songs: List<Song>, index: Int = 0) = withController {
+        endSleepSound(it)
         it.setMediaItems(songs.map { s -> s.toMediaItem() }, index, C.TIME_UNSET)
         it.prepare()
         it.play()
@@ -174,6 +192,7 @@ class PlayerConnection @Inject constructor(
 
     /** Sesli asistan: cümleyi müzik servisine gönderir (Auto ile aynı komut motoru çözer ve çalar). */
     fun playQuery(query: String) = withController {
+        endSleepSound(it)
         it.setMediaItem(
             androidx.media3.common.MediaItem.Builder()
                 .setMediaId("")
@@ -185,7 +204,7 @@ class PlayerConnection @Inject constructor(
     }
 
     /** Mini oynatıcıdaki ✕: müziği durdurur, sırayı boşaltır (mini oynatıcı kaybolur). */
-    fun close() = withController { it.pause(); it.stop(); it.clearMediaItems() }
+    fun close() = withController { endSleepSound(it); it.pause(); it.stop(); it.clearMediaItems() }
     fun resume() = withController { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() }
     fun next() = withController { it.seekToNext() }
     fun previous() = withController { it.seekToPrevious() }
@@ -214,9 +233,9 @@ class PlayerConnection @Inject constructor(
     fun setSpeed(speed: Float, pitch: Float) = withController {
         it.playbackParameters = androidx.media3.common.PlaybackParameters(speed, pitch)
     }
-    fun repeatOne() = withController { it.repeatMode = Player.REPEAT_MODE_ONE }
     fun toggleShuffle() = withController { it.shuffleModeEnabled = !it.shuffleModeEnabled }
     fun cycleRepeat() = withController {
+        repeatBeforeSleep = null // elle seçilen ayar kalır
         it.repeatMode = when (it.repeatMode) {
             Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
             Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
