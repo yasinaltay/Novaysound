@@ -7,7 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SleepSoundTest {
-    private fun s(id: String, title: String, hours: Int) = Song(id = id, title = title, artist = "x", durationSec = hours * 3600L)
+    private fun s(id: String, title: String, hours: Int) = Song(id = id, title = title, artist = "x", thumbnailUrl = null, durationSec = hours * 3600L)
 
     @Test fun `adi uyan uzun kayit en uzun ama alakasiz kayda tercih edilir`() {
         val r = listOf(s("a", "White Noise", 12), s("b", "Pink Noise Short", 1), s("c", "PINK NOISE | 10 Hours", 10))

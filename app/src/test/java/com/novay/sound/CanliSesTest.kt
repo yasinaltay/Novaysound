@@ -18,7 +18,7 @@ class CanliSesTest {
         val out = SleepSound.entries.joinToString(" ## ") { s ->
             runCatching {
                 val i = SearchInfo.getInfo(yt, yt.searchQHFactory.fromQuery(s.query, listOf(SearchFilter.VIDEOS.value), ""))
-                val l = i.relatedItems.filterIsInstance<StreamInfoItem>().map { Song(id = it.url, title = it.name, artist = it.uploaderName ?: "", durationSec = it.duration) }
+                val l = i.relatedItems.filterIsInstance<StreamInfoItem>().map { Song(id = it.url, title = it.name, artist = it.uploaderName ?: "", thumbnailUrl = null, durationSec = it.duration) }
                 val p = s.pick(l)
                 "${s.name}: ${p?.title} [${(p?.durationSec ?: 0) / 3600}s] ${l.size}"
             }.getOrElse { "${s.name}: HATA $it" }
