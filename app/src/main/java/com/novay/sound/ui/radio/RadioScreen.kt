@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -147,9 +148,10 @@ fun RadioScreen(
 
         if (query.isBlank()) {
             item { SectionTitle("Uyku sesleri") }
-            item {
+            // Üst sıra doğa, alt sıra gürültü ve yol sesleri
+            items(com.novay.sound.data.smart.SleepSound.entries.groupBy { it.nature }.values.toList()) { sounds ->
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    itemsIndexed(com.novay.sound.data.smart.SleepSound.entries.toList()) { _, s ->
+                    items(sounds) { s ->
                         androidx.compose.material3.AssistChip(onClick = { onSleepSound(s) }, label = { Text("${s.emoji}  ${s.label}") })
                     }
                 }

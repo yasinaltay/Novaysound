@@ -222,11 +222,10 @@ class MainViewModel @Inject constructor(
     // ---- Uyku sesleri ----
     fun playSleepSound(sound: SleepSound) = viewModelScope.launch {
         msg("${sound.emoji} ${sound.label} yükleniyor…")
-        val song = runCatching { youtube.search(sound.query, com.novay.sound.data.youtube.SearchFilter.VIDEOS).songs }
-            .getOrDefault(emptyList()).maxByOrNull { it.durationSec }
+        val song = sound.pick(runCatching { youtube.search(sound.query, com.novay.sound.data.youtube.SearchFilter.VIDEOS).songs }
+            .getOrDefault(emptyList()))
         if (song == null) { msg("Ses bulunamadı"); return@launch }
-        player.play(listOf(song))
-        player.repeatOne()
+        player.playSleepSound(song)
         if (!sleepTimer.state.value.active) {
             sleepTimer.start(60)
             msg("Uyku zamanlayıcısı 60 dakikaya kuruldu")
