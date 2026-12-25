@@ -129,7 +129,7 @@ fun AlbumScreen(actions: SongActions, currentId: String?, onBack: () -> Unit, on
                             }
                         }
                     }
-                    itemsIndexed(a.songs, key = { _, s -> s.id }) { i, song ->
+                    itemsIndexed(a.songs, key = { _, s -> s.id }, contentType = { _, _ -> "song" }) { i, song ->
                         SongRow(song, song.id == currentId, actions, onClick = { actions.play(a.songs, i) })
                     }
                 }

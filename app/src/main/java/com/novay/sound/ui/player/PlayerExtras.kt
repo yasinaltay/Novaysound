@@ -58,7 +58,6 @@ private sealed interface LyricsUi {
 @Composable
 fun LyricsPane(
     song: Song,
-    positionMs: Long,
     vm: com.novay.sound.ui.MainViewModel,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier
@@ -133,7 +132,11 @@ fun LyricsPane(
                 LyricsUi.NotFound -> EmptyState(Ph.MusicOff, "Bu şarkının sözleri bulunamadı", Modifier.align(Alignment.Center))
                 is LyricsUi.Ready -> {
                     val synced = s.lyrics.isSynced
-                    val current = if (synced) s.lyrics.lineAt(positionMs, offset).coerceAtLeast(0) else -1
+                    // Konum sık değişir; ekran yalnız söylenen satır değişince yenilenir
+                    val position = vm.player.position.collectAsStateWithLifecycle()
+                    val current by remember(s.lyrics, offset) {
+                        androidx.compose.runtime.derivedStateOf { if (synced) s.lyrics.lineAt(position.value, offset).coerceAtLeast(0) else -1 }
+                    }
                     val listState = rememberLazyListState()
                     if (synced) LaunchedEffect(current) { listState.animateScrollToItem((current - 2).coerceAtLeast(0)) }
                     LazyColumn(state = listState, contentPadding = PaddingValues(vertical = if (synced) 120.dp else 16.dp),
@@ -146,7 +149,7 @@ fun LyricsPane(
                                 Modifier.fillMaxWidth()
                                     .then(if (synced && (aligning || !learnOn)) Modifier.clickable {
                                         val t = s.lyrics.synced[i].timeMs
-                                        if (aligning) vm.setLyricsOffset(song.id, t - positionMs)
+                                        if (aligning) vm.setLyricsOffset(song.id, t - vm.player.position.value)
                                         else onSeek((t - offset).coerceAtLeast(0))
                                     } else Modifier)
                                     .padding(vertical = 8.dp)

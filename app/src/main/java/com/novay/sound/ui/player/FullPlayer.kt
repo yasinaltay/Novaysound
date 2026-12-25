@@ -86,8 +86,6 @@ fun FullPlayer(
     var menu by remember { mutableStateOf(false) }
     var showSpeed by rememberSaveable { mutableStateOf(false) }
     var showVideo by remember { mutableStateOf<Pair<Long, Boolean>?>(null) }  // başlangıç konumu, önceden çalıyor muydu
-    var dragging by remember { mutableStateOf(false) }
-    var dragValue by remember { mutableFloatStateOf(0f) }
     var dragTotal by remember { mutableFloatStateOf(0f) }
     val bg = MaterialTheme.colorScheme.background
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -149,7 +147,7 @@ fun FullPlayer(
                             leadingIcon = { Icon(Ph.OndemandVideo, null) },
                             onClick = {
                                 menu = false
-                                showVideo = state.positionMs to state.isPlaying
+                                showVideo = player.position.value to state.isPlaying
                                 player.pause()
                             })
                         if (!song.isRadio) DropdownMenuItem(text = { Text("Sanatçıya git") }, leadingIcon = { Icon(Ph.Person, null) },
@@ -181,7 +179,7 @@ fun FullPlayer(
                 if (shown == 2) {
                     RelatedPane(song, vm, Modifier.fillMaxSize())
                 } else if (shown == 1) {
-                    LyricsPane(song, state.positionMs, vm, onSeek = player::seekTo, modifier = Modifier.fillMaxSize())
+                    LyricsPane(song, vm, onSeek = player::seekTo, modifier = Modifier.fillMaxSize())
                 } else {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         // Yana kaydır: önceki / sonraki. Sol ya da sağ yarıya çift dokun: 10 sn geri / ileri
@@ -252,23 +250,7 @@ fun FullPlayer(
                     Spacer(Modifier.size(8.dp))
                     Text("CANLI YAYIN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            } else Column {
-            val duration = state.durationMs.coerceAtLeast(1L)
-            val position = if (dragging) dragValue else state.positionMs.toFloat() / duration
-            Slider(
-                value = position.coerceIn(0f, 1f),
-                onValueChange = { dragging = true; dragValue = it },
-                onValueChangeFinished = { player.seekTo((dragValue * duration).toLong()); dragging = false },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Row(Modifier.fillMaxWidth()) {
-                Text(formatDuration((position * duration).toLong()).ifEmpty { "0:00" },
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.weight(1f))
-                Text(formatDuration(state.durationMs),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            }
+            } else SeekBar(song.id, state.durationMs, player)
 
             Spacer(Modifier.height(8.dp))
 
@@ -342,6 +324,31 @@ fun FullPlayer(
         onCancel = vm.sleepTimer::cancel,
         onDismiss = { showSleep = false }
     )
+}
+
+/** Süre çubuğu ve sayaç: konum ve sürükleme yalnız burayı yeniler. */
+@Composable
+private fun SeekBar(songId: String, durationMs: Long, player: com.novay.sound.playback.PlayerConnection) {
+    val positionMs by player.position.collectAsStateWithLifecycle()
+    var dragging by remember(songId) { mutableStateOf(false) }
+    var dragValue by remember { mutableFloatStateOf(0f) }
+    val duration = durationMs.coerceAtLeast(1L)
+    val position = if (dragging) dragValue else positionMs.toFloat() / duration
+    Column {
+        Slider(
+            value = position.coerceIn(0f, 1f),
+            onValueChange = { dragging = true; dragValue = it },
+            onValueChangeFinished = { player.seekTo((dragValue * duration).toLong()); dragging = false },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(Modifier.fillMaxWidth()) {
+            Text(formatDuration((position * duration).toLong()).ifEmpty { "0:00" },
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.weight(1f))
+            Text(formatDuration(durationMs),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 @Composable

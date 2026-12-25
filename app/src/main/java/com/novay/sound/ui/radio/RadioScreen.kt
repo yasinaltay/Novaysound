@@ -190,7 +190,7 @@ fun RadioScreen(
             is RadioUi.Ready -> {
                 if (s.stations.isEmpty()) item { EmptyState(Ph.Radio, "İstasyon bulunamadı") }
                 val popularCount = if (query.isBlank()) s.stations.count { country.popularRank(it.title) >= 0 } else 0
-                itemsIndexed(s.stations, key = { _, st -> st.id }) { i, st ->
+                itemsIndexed(s.stations, key = { _, st -> st.id }, contentType = { _, _ -> "station" }) { i, st ->
                     if (query.isBlank() && i == 0 && popularCount > 0) SectionTitle("Popüler istasyonlar")
                     if (query.isBlank() && i == popularCount) SectionTitle("Diğer istasyonlar")
                     StationRow(st, st.id == currentId, st.id in favIds,

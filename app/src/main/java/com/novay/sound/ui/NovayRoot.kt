@@ -100,6 +100,7 @@ private val TABS = listOf(
 @Composable
 fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
     val state by vm.playerState.collectAsStateWithLifecycle()
+    val position = vm.player.position.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val accent by rememberArtworkAccent(state.song?.thumbnailUrl, settings.artworkColors, darkTheme, settings.accentColor)
 
@@ -146,7 +147,7 @@ fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
                     if (nav.currentBackStackEntryAsState().value?.destination?.route !in setOf("car", "wrapped")) Column {
-                        MiniPlayer(state, onOpen = { showPlayer = true },
+                        MiniPlayer(state, position = { position.value }, onOpen = { showPlayer = true },
                             onToggle = vm.player::togglePlay, onNext = vm.player::next, onPrevious = vm.player::previous,
                             onClose = vm.player::close)
                         BottomBar(nav, onHomeAgain = { homeToTop.tryEmit(Unit) })

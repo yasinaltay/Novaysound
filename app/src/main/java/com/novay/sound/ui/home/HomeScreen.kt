@@ -282,7 +282,7 @@ fun HomeScreen(
 private fun MixCard(mix: com.novay.sound.data.smart.Mix, onClick: () -> Unit) {
     Column(Modifier.width(156.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).clickable(onClick = onClick)) {
         androidx.compose.foundation.layout.Box(Modifier.size(156.dp)) {
-            com.novay.sound.ui.components.Artwork(mix.cover, Modifier.fillMaxSize(), corner = 10.dp, large = true)
+            com.novay.sound.ui.components.Artwork(mix.cover, Modifier.fillMaxSize(), corner = 10.dp, large = true, px = com.novay.sound.util.ArtworkUrls.CARD)
             // Kapağın altı koyulaşır, üstünde "MIX" yazısı her resimde okunur
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(
                 androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to androidx.compose.ui.graphics.Color.Transparent, 1f to com.novay.sound.ui.theme.BrandViolet.copy(alpha = 0.9f))
@@ -301,8 +301,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.pagerSection(
     title: String, songs: List<Song>, currentId: String?, actions: SongActions
 ) {
     if (songs.isEmpty()) return
-    item(key = "title_$title") { SectionHeader(title, { actions.play(songs, 0) }) }
-    item(key = "row_$title") { SongPager(songs, currentId, actions) }
+    item(key = "title_$title", contentType = "title") { SectionHeader(title, { actions.play(songs, 0) }) }
+    item(key = "row_$title", contentType = "pager") { SongPager(songs, currentId, actions) }
 }
 
 @Composable

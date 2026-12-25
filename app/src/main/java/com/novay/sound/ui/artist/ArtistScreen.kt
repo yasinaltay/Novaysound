@@ -184,7 +184,7 @@ private fun ArtistContent(
         }
         if (concerts.isNotEmpty()) {
             item { SectionTitle("Konserler") }
-            itemsIndexed(concerts, key = { _, c -> "c" + c.id }) { _, c ->
+            itemsIndexed(concerts, key = { _, c -> "c" + c.id }, contentType = { _, _ -> "concert" }) { _, c ->
                 androidx.compose.material3.ListItem(
                     headlineContent = { Text("${c.city} · ${c.venue}", maxLines = 1) },
                     supportingContent = { Text(c.date + if (c.country == "TR") " · Türkiye" else " · Almanya") },
@@ -195,7 +195,7 @@ private fun ArtistContent(
         }
         if (artist.popular.isNotEmpty()) {
             item { SectionTitle("Popüler") }
-            itemsIndexed(artist.popular, key = { _, s -> "p" + s.id }) { i, song ->
+            itemsIndexed(artist.popular, key = { _, s -> "p" + s.id }, contentType = { _, _ -> "song" }) { i, song ->
                 SongRow(song, song.id == currentId, actions, onClick = { actions.play(artist.popular, i) })
             }
         }

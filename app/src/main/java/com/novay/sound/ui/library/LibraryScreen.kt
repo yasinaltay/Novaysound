@@ -224,7 +224,7 @@ fun LibraryScreen(
                         Text("Yeni çalma listesi", style = MaterialTheme.typography.titleMedium)
                     }
                 }
-                items(playlists, key = { it.playlist.id }) { p ->
+                items(playlists, key = { it.playlist.id }, contentType = { "playlist" }) { p ->
                     Row(
                         Modifier.fillMaxWidth().clickable { onOpenPlaylist(p.playlist.id) }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -292,9 +292,13 @@ private fun LocalTab(vm: LibraryViewModel, currentId: String?, actions: SongActi
 /** İndirilenler (kalıcı) + otomatik önbellekte tamamı olanlar. */
 @Composable
 private fun DownloadsTab(cached: List<Song>, currentId: String?, actions: SongActions) {
-    val items = LocalDownloads.current.values.sortedByDescending { it.updatedAt }
-    val done = items.filter { it.state == DlState.DONE }.map { it.song }
-    val pending = items.filter { it.state != DlState.DONE }.map { it.song }
+    val items = LocalDownloads.current
+    // Yüzde her saniye değişir; sıralama yalnız indirme eklenince, silinince ya da bitince yapılır
+    val finished = items.mapValues { it.value.state == DlState.DONE }
+    val (done, pending) = remember(finished) {
+        items.values.sortedByDescending { it.updatedAt }.partition { it.state == DlState.DONE }
+            .let { (a, b) -> a.map { it.song } to b.map { it.song } }
+    }
     if (items.isEmpty() && cached.isEmpty()) {
         EmptyState(Ph.CloudOff, "İndirilmiş şarkı yok.\nŞarkı menüsünden \"İndir\" diyerek internetsiz dinleyebilirsin.")
         return
@@ -303,19 +307,19 @@ private fun DownloadsTab(cached: List<Song>, currentId: String?, actions: SongAc
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         if (done.isNotEmpty()) {
             item { PlayShuffleRow(onPlay = { actions.play(done, 0) }, onShuffle = { actions.play(done.shuffled(), 0) }) }
-            itemsIndexed(done, key = { _, s -> "d" + s.id }) { i, song ->
+            itemsIndexed(done, key = { _, s -> "d" + s.id }, contentType = { _, _ -> "song" }) { i, song ->
                 SongRow(song, song.id == currentId, removable, onClick = { actions.play(done, i) })
             }
         }
         if (pending.isNotEmpty()) {
             item { SectionTitle("İndiriliyor") }
-            itemsIndexed(pending, key = { _, s -> "p" + s.id }) { _, song ->
+            itemsIndexed(pending, key = { _, s -> "p" + s.id }, contentType = { _, _ -> "song" }) { _, song ->
                 SongRow(song, song.id == currentId, removable, onClick = { })
             }
         }
         if (cached.isNotEmpty()) {
             item { SectionTitle("Önbellekte (otomatik)") }
-            itemsIndexed(cached, key = { _, s -> "c" + s.id }) { i, song ->
+            itemsIndexed(cached, key = { _, s -> "c" + s.id }, contentType = { _, _ -> "song" }) { i, song ->
                 SongRow(song, song.id == currentId, actions, onClick = { actions.play(cached, i) })
             }
         }
@@ -332,7 +336,7 @@ fun SongList(
     if (songs.isEmpty()) { empty(); return }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item { PlayShuffleRow(onPlay = { actions.play(songs, 0) }, onShuffle = { actions.play(songs.shuffled(), 0) }) }
-        itemsIndexed(songs, key = { _, s -> s.id }) { i, song ->
+        itemsIndexed(songs, key = { _, s -> s.id }, contentType = { _, _ -> "song" }) { i, song ->
             SongRow(song, song.id == currentId, actions, onClick = { actions.play(songs, i) })
         }
     }

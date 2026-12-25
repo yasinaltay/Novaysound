@@ -81,6 +81,8 @@ import com.novay.sound.playback.PlayerState
 import com.novay.sound.ui.MainViewModel
 import com.novay.sound.ui.UpdateUi
 import com.novay.sound.ui.components.Artwork
+import com.novay.sound.util.ArtworkUrls
+import kotlinx.coroutines.flow.collectLatest
 import com.novay.sound.ui.home.HomeViewModel
 import com.novay.sound.ui.radio.RadioUi
 import com.novay.sound.ui.radio.RadioViewModel
@@ -285,7 +287,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.updateRow(update: Upd
 
 private fun androidx.compose.foundation.lazy.LazyListScope.songRow(title: String, songs: List<Song>, play: (List<Song>, Int) -> Unit) {
     if (songs.isEmpty()) return
-    item(key = title) {
+    item(key = title, contentType = "songs") {
         Column {
             RowTitle(title)
             LazyRow(contentPadding = PaddingValues(horizontal = 32.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -305,7 +307,7 @@ private fun SongCard(song: Song, size: Int = 180, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Column(Modifier.width(size.dp)) {
         TvFocusable(onClick = onClick, modifier = Modifier.onFocusChanged { focused = it.hasFocus }) {
-            Artwork(song.thumbnailUrl, Modifier.size(size.dp), corner = 0.dp, large = true)
+            Artwork(song.thumbnailUrl, Modifier.size(size.dp), corner = 0.dp, large = true, px = ArtworkUrls.CARD)
         }
         Spacer(Modifier.height(10.dp))
         Text(song.title, color = if (focused) Color.White else Color.White.copy(alpha = 0.85f), fontSize = 15.sp,
@@ -321,7 +323,7 @@ private fun SongGrid(songs: List<Song>, play: (List<Song>, Int) -> Unit, header:
         contentPadding = PaddingValues(32.dp), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         if (header != null) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { header() }
-        itemsIndexed(songs, key = { _, s -> s.id }) { i, s -> SongCard(s, 170) { play(songs, i) } }
+        itemsIndexed(songs, key = { _, s -> s.id }, contentType = { _, _ -> "song" }) { i, s -> SongCard(s, 170) { play(songs, i) } }
     }
 }
 
@@ -425,7 +427,7 @@ private fun TvRadio(vm: MainViewModel, currentId: String?, play: (List<Song>, In
             Text("Henüz favori istasyon yok. Telefondaki uygulamadan ❤ ile ekleyebilirsin ya da burada bir istasyonu açıp Çalıyor ekranında ❤'ye bas.",
                 color = Color.White.copy(alpha = 0.7f), fontSize = 16.sp)
         }
-        itemsIndexed(stations, key = { _, s -> s.id }) { i, s ->
+        itemsIndexed(stations, key = { _, s -> s.id }, contentType = { _, _ -> "station" }) { i, s ->
             val playing = s.id == currentId
             Column(Modifier.width(170.dp)) {
                 TvFocusable(onClick = { play(stations, i) }) {
@@ -496,9 +498,11 @@ private fun TvNowPlaying(vm: MainViewModel, state: PlayerState, rvm: RadioViewMo
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Kapak boyutu ekran yüksekliğine göre: kontroller her zaman ekrana sığsın
         val cover = (maxHeight * 0.40f).coerceIn(150.dp, 300.dp)
-        // Kapaktan yumuşak arka plan
-        Artwork(song.thumbnailUrl, Modifier.fillMaxSize().graphicsLayer { alpha = 0.18f }, corner = 0.dp)
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xEE0B0B10), Color(0xCC0B0B10)))))
+        // Kapaktan çok hafif arka plan: tek resim, tek çizim (üst üste saydam katmanlar Fire Stick'i yoruyordu)
+        coil3.compose.AsyncImage(
+            model = com.novay.sound.util.ArtworkUrls.best(song.thumbnailUrl, large = false), contentDescription = null, alpha = 0.03f,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize()
+        )
 
         Row(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -508,17 +512,7 @@ private fun TvNowPlaying(vm: MainViewModel, state: PlayerState, rvm: RadioViewMo
                 Text(state.liveTitle ?: song.artist, color = Color.White.copy(alpha = 0.7f), fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(12.dp))
                 if (!song.isRadio && state.durationMs > 0) {
-                    LinearProgressIndicator(
-                        progress = { (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) },
-                        modifier = Modifier.width(cover + 60.dp).height(5.dp).clip(RoundedCornerShape(3.dp)),
-                        color = Color(0xFFFF3D77), trackColor = Color.White.copy(alpha = 0.2f)
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row(Modifier.width(cover + 60.dp)) {
-                        Text(fmt(state.positionMs), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
-                        Spacer(Modifier.weight(1f))
-                        Text(fmt(state.durationMs), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
-                    }
+                    TvProgress(vm, state.durationMs, cover + 60.dp)
                 } else if (song.isRadio) {
                     Text("● CANLI", color = Color(0xFFFF3D77), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
@@ -545,30 +539,42 @@ private fun TvNowPlaying(vm: MainViewModel, state: PlayerState, rvm: RadioViewMo
             }
             if (!song.isRadio) {
                 Spacer(Modifier.width(24.dp))
-                Box(Modifier.weight(1f).fillMaxHeight()) { TvLyrics(lyrics, state.positionMs + (offsets[song.id] ?: 0L)) }
+                Box(Modifier.weight(1f).fillMaxHeight()) { TvLyrics(lyrics, offsets[song.id] ?: 0L, vm) }
             }
         }
     }
 }
 
 @Composable
-private fun TvLyrics(lyrics: Lyrics?, positionMs: Long) {
+private fun TvLyrics(lyrics: Lyrics?, offsetMs: Long, vm: MainViewModel) {
     when {
         lyrics == null -> Text("Şarkı sözü bulunamadı", color = Color.White.copy(alpha = 0.45f), fontSize = 20.sp, modifier = Modifier.align0())
         lyrics.isSynced -> {
             val lines = lyrics.synced
-            val current = lyrics.lineAt(positionMs).coerceAtLeast(0)
+            val position = vm.player.position.collectAsStateWithLifecycle()
+            val current = remember(lyrics, offsetMs) {
+                androidx.compose.runtime.derivedStateOf { lyrics.lineAt(position.value, offsetMs).coerceAtLeast(0) }
+            }
             val list = rememberLazyListState()
-            LaunchedEffect(current) { runCatching { list.animateScrollToItem((current - 3).coerceAtLeast(0)) } }
+            LaunchedEffect(current) {
+                androidx.compose.runtime.snapshotFlow { current.value }
+                    .collectLatest { runCatching { list.animateScrollToItem((it - 3).coerceAtLeast(0)) } }
+            }
             LazyColumn(state = list, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(vertical = 80.dp)) {
                 itemsIndexed(lines) { i, l ->
                     Text(
                         l.text.ifBlank { "♪" },
-                        color = when { i == current -> Color.White; i < current -> Color.White.copy(alpha = 0.35f); else -> Color.White.copy(alpha = 0.55f) },
-                        fontSize = if (i == current) 26.sp else 21.sp,
-                        fontWeight = if (i == current) FontWeight.Bold else FontWeight.Medium,
-                        lineHeight = 34.sp
+                        color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp,
+                        // Söylenen satır yalnız çizimde büyür: yazı yeniden ölçülmez, liste zıplamaz
+                        modifier = Modifier.fillMaxWidth(0.84f).graphicsLayer {
+                            val now = current.value
+                            val zoom = if (i == now) 1.17f else 1f
+                            scaleX = zoom; scaleY = zoom
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                            alpha = if (i == now) 1f else if (i < now) 0.35f else 0.55f
+                            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+                        }
                     )
                 }
             }
@@ -576,6 +582,23 @@ private fun TvLyrics(lyrics: Lyrics?, positionMs: Long) {
         else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 40.dp)) {
             item { Text(lyrics.plain.orEmpty(), color = Color.White.copy(alpha = 0.85f), fontSize = 22.sp, lineHeight = 34.sp) }
         }
+    }
+}
+
+/** Süre çubuğu ve sayaç: konum yalnız burayı yeniler. */
+@Composable
+private fun TvProgress(vm: MainViewModel, durationMs: Long, width: androidx.compose.ui.unit.Dp) {
+    val position = vm.player.position.collectAsStateWithLifecycle()
+    LinearProgressIndicator(
+        progress = { (position.value.toFloat() / durationMs).coerceIn(0f, 1f) },
+        modifier = Modifier.width(width).height(5.dp).clip(RoundedCornerShape(3.dp)),
+        color = Color(0xFFFF3D77), trackColor = Color.White.copy(alpha = 0.2f)
+    )
+    Spacer(Modifier.height(6.dp))
+    Row(Modifier.width(width)) {
+        Text(fmt(position.value), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        Spacer(Modifier.weight(1f))
+        Text(fmt(durationMs), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
     }
 }
 

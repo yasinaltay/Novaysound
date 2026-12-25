@@ -168,7 +168,7 @@ fun PlaylistScreen(
             }
             LazyColumn(Modifier.fillMaxSize(), state = lazyState, contentPadding = PaddingValues(bottom = 16.dp)) {
                 item(key = "header") { PlayShuffleRow(onPlay = { actions.play(local, 0) }, onShuffle = { actions.play(local.shuffled(), 0) }) }
-                itemsIndexed(local, key = { _, s -> s.id }) { i, song ->
+                itemsIndexed(local, key = { _, s -> s.id }, contentType = { _, _ -> "song" }) { i, song ->
                     ReorderableItem(reorder, key = song.id) { dragging ->
                         Row(
                             Modifier.background(if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent),
@@ -213,7 +213,7 @@ fun PlaylistScreen(
                     Text("Şu an öneri bulunamadı, ↻ ile tekrar dene.", Modifier.padding(16.dp),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                itemsIndexed(suggestions, key = { _, s -> "sugg_" + s.id }) { i, song ->
+                itemsIndexed(suggestions, key = { _, s -> "sugg_" + s.id }, contentType = { _, _ -> "suggestion" }) { i, song ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
                             SongRow(song, song.id == currentId, actions, onClick = { actions.play(suggestions, i) })

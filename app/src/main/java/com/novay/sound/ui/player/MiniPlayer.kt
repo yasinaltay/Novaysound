@@ -43,6 +43,7 @@ import com.novay.sound.ui.components.Artwork
 @Composable
 fun MiniPlayer(
     state: PlayerState,
+    position: () -> Long,
     onOpen: () -> Unit,
     onToggle: () -> Unit,
     onNext: () -> Unit,
@@ -50,7 +51,7 @@ fun MiniPlayer(
     onClose: () -> Unit = {}
 ) {
     val song = state.song ?: return
-    val progress = if (state.durationMs > 0) state.positionMs.toFloat() / state.durationMs else 0f
+    val duration = state.durationMs
     val scheme = MaterialTheme.colorScheme
     // Sola kaydır: sonraki, sağa kaydır: önceki. Kart parmağı izler, bırakınca yerine yaylanır.
     val scope = rememberCoroutineScope()
@@ -75,7 +76,7 @@ fun MiniPlayer(
     }
     Column(Modifier.fillMaxWidth().background(scheme.surfaceContainer)) {
         LinearProgressIndicator(
-            progress = { progress.coerceIn(0f, 1f) },
+            progress = { if (duration > 0) (position().toFloat() / duration).coerceIn(0f, 1f) else 0f },
             modifier = Modifier.fillMaxWidth().height(2.dp),
             trackColor = scheme.onSurface.copy(alpha = 0.10f),
             gapSize = 0.dp,

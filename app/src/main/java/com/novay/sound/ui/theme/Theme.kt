@@ -1,8 +1,6 @@
 package com.novay.sound.ui.theme
 
 import android.content.Context
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -14,6 +12,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -135,8 +134,10 @@ fun NovayTheme(
     accent: Color = defaultAccent(darkTheme),
     content: @Composable () -> Unit
 ) {
+    // Renk şeması değişince bütün ekran yenilenir: yalnız gerçekten değiştiğinde yeniden kur
+    val scheme = remember(darkTheme, pureBlack, accent) { if (darkTheme) darkScheme(accent, pureBlack) else lightScheme(accent) }
     MaterialTheme(
-        colorScheme = if (darkTheme) darkScheme(accent, pureBlack) else lightScheme(accent),
+        colorScheme = scheme,
         typography = NovayTypography,
         content = content
     )
@@ -163,7 +164,7 @@ fun BrandTitle(modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modi
     )
 }
 
-/** Kapak görselinden vurgu rengi (temaya uyarlanmış, yumuşak geçişli). */
+/** Kapak görselinden vurgu rengi (temaya uyarlanmış). */
 @Composable
 fun rememberArtworkAccent(url: String?, enabled: Boolean, dark: Boolean, choice: Int = 0): State<Color> {
     val context = LocalContext.current
@@ -172,7 +173,8 @@ fun rememberArtworkAccent(url: String?, enabled: Boolean, dark: Boolean, choice:
         raw = if (enabled && url != null) extractColor(context, url) else null
     }
     val target = raw?.let { adaptAccent(it, dark) } ?: defaultAccent(dark, choice)
-    return animateColorAsState(target, tween(700), label = "accent")
+    // Geçiş animasyonu yok: her karede bütün uygulamayı yeniden boyatıyordu
+    return rememberUpdatedState(target)
 }
 
 private suspend fun extractColor(context: Context, url: String): Color? =

@@ -24,11 +24,11 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** Konum burada değil: [PlayerConnection.position] saniyede iki kez değişir, bütün ekranı yeniletmesin. */
 data class PlayerState(
     val song: Song? = null,
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
-    val positionMs: Long = 0,
     val durationMs: Long = 0,
     val queue: List<Song> = emptyList(),
     val currentIndex: Int = -1,
@@ -54,8 +54,13 @@ class PlayerConnection @Inject constructor(
     private val _state = MutableStateFlow(PlayerState())
     val state = _state.asStateFlow()
 
+    private val _position = MutableStateFlow(0L)
+    /** Çalma konumu (ms). Yalnız süreyi gösteren parçalar dinler. */
+    val position = _position.asStateFlow()
+
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = refresh()
+        override fun onEvents(player: Player, events: Player.Events) =
+            refresh(queueChanged = events.contains(Player.EVENT_TIMELINE_CHANGED))
     }
 
     /** Açık ekranlar. Yeni ekran, eskisi kapanmadan açılabilir: bağlantı son ekran kapanınca kesilir. */
@@ -96,16 +101,17 @@ class PlayerConnection @Inject constructor(
         controller?.let(block) ?: run { pending += block; connect() }
     }
 
-    private fun refresh() {
+    /** [queueChanged]: sıra yüzlerce şarkı olabilir, yalnız değiştiğinde baştan okunur. */
+    private fun refresh(queueChanged: Boolean = true) {
         val c = controller ?: return
-        val queue = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).toSongOrNull() }
+        val queue = if (queueChanged) (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).toSongOrNull() } else _state.value.queue
+        _position.value = c.currentPosition
         val song = c.currentMediaItem?.toSongOrNull()
         _state.value = PlayerState(
             song = song,
             liveTitle = if (song?.isRadio == true) c.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() && it != song.title } else null,
             isPlaying = c.isPlaying,
             isBuffering = c.playbackState == Player.STATE_BUFFERING,
-            positionMs = c.currentPosition,
             durationMs = c.duration.takeIf { it > 0 } ?: 0,
             queue = queue,
             currentIndex = c.currentMediaItemIndex,
@@ -123,9 +129,9 @@ class PlayerConnection @Inject constructor(
             while (isActive) {
                 delay(500)
                 val c = controller ?: break
-                _state.update {
-                    it.copy(positionMs = c.currentPosition, durationMs = c.duration.takeIf { d -> d > 0 } ?: 0)
-                }
+                _position.value = c.currentPosition
+                val duration = c.duration.takeIf { it > 0 } ?: 0
+                if (duration != _state.value.durationMs) _state.update { it.copy(durationMs = duration) }
             }
         }
     }

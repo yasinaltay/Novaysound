@@ -321,7 +321,7 @@ fun SearchScreen(
 
                 if (state.songs.isEmpty() && state.artists.isEmpty() && state.albums.isEmpty()) EmptyState(Ph.Search, "Sonuç bulunamadı")
                 LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(vertical = 8.dp)) {
-                    items(state.albums, key = { "al" + it.url }) { a ->
+                    items(state.albums, key = { "al" + it.url }, contentType = { "album" }) { a ->
                         Row(
                             Modifier.fillMaxWidth().clickable { onOpenAlbum(a.url) }.padding(horizontal = 16.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -335,7 +335,7 @@ fun SearchScreen(
                             }
                         }
                     }
-                    items(state.artists, key = { it.url }) { a ->
+                    items(state.artists, key = { it.url }, contentType = { "artist" }) { a ->
                         Row(
                             Modifier.fillMaxWidth().clickable { onOpenArtist(a.url) }.padding(horizontal = 16.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -356,7 +356,7 @@ fun SearchScreen(
                         Text("Sözleri doğrulanamadı, olası şarkılar:", style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                     }
-                    itemsIndexed(state.songs, key = { _, s -> s.id }) { i, song ->
+                    itemsIndexed(state.songs, key = { _, s -> s.id }, contentType = { _, _ -> "song" }) { i, song ->
                         if (state.verified.isNotEmpty() && i == state.verified.size) Text(
                             "Diğer olasılıklar", style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)

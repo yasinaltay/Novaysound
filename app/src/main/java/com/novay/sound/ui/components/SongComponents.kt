@@ -17,10 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -75,34 +74,37 @@ val LocalNowPlaying = compositionLocalOf { NowPlaying() }
 /** Çalan şarkının kapağı üstünde zıplayan 3 çubuk. */
 @Composable
 fun EqualizerBars(modifier: Modifier = Modifier, color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.White, animate: Boolean = true) {
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "eq")
-    val heights = listOf(0, 180, 360).map { delay ->
-        if (animate) t.animateFloat(
-            initialValue = 0.25f, targetValue = 1f,
-            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                androidx.compose.animation.core.tween(420, delayMillis = delay, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                androidx.compose.animation.core.RepeatMode.Reverse
-            ), label = "bar$delay"
-        ).value else 0.4f
-    }
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
-        heights.forEach { h ->
-            Box(
-                Modifier.width(3.dp).fillMaxHeight(h)
-                    .clip(RoundedCornerShape(2.dp)).background(color)
+    // Yükseklikler yalnız çizimde okunur: her karede yerleşim hesaplanmaz
+    val heights = if (animate) {
+        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "eq")
+        listOf(0, 180, 360).map { delay ->
+            t.animateFloat(
+                initialValue = 0.25f, targetValue = 1f,
+                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                    androidx.compose.animation.core.tween(420, delayMillis = delay, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                    androidx.compose.animation.core.RepeatMode.Reverse
+                ), label = "bar$delay"
             )
         }
-    }
+    } else null
+    Spacer(modifier.drawBehind {
+        val w = 3.dp.toPx()
+        val radius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx())
+        repeat(3) { i ->
+            val h = size.height * (heights?.get(i)?.value ?: 0.4f)
+            drawRoundRect(color, androidx.compose.ui.geometry.Offset(i * 5.dp.toPx(), size.height - h), androidx.compose.ui.geometry.Size(w, h), radius)
+        }
+    })
 }
 
 /** İndirme durumları tüm ekranlara buradan dağıtılır. */
 val LocalDownloads = compositionLocalOf<Map<String, DownloadItem>> { emptyMap() }
 
 @Composable
-fun Artwork(url: String?, modifier: Modifier = Modifier, corner: Dp = 8.dp, large: Boolean = false) {
+fun Artwork(url: String?, modifier: Modifier = Modifier, corner: Dp = 8.dp, large: Boolean = false, px: Int = if (large) 1080 else 300) {
     // Kare, bantsız kapak; bulunamazsa sıradaki yedeğe geç (eski videolarda hq720 olmayabilir)
-    val candidates = remember(url, large) {
-        val first = com.novay.sound.util.ArtworkUrls.best(url, large)
+    val candidates = remember(url, large, px) {
+        val first = com.novay.sound.util.ArtworkUrls.best(url, large, px)
         (listOf(first) + com.novay.sound.util.ArtworkUrls.candidates(url)).filterNotNull().distinct()
     }
     var index by remember(candidates) { mutableStateOf(0) }
@@ -302,18 +304,15 @@ fun SongCard(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.94f else 1f, label = "press")
     val now = LocalNowPlaying.current
     val current = now.id == song.id
-    // İlk görünüşte hafif belirme
-    val appear = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(Unit) { appear.animateTo(1f, androidx.compose.animation.core.tween(350)) }
 
     Column(
         modifier = modifier.width(140.dp)
-            .graphicsLayer { scaleX = scale; scaleY = scale; alpha = appear.value }
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Box {
-            Artwork(song.thumbnailUrl, Modifier.fillMaxWidth().aspectRatio(1f), corner = 14.dp, large = true)
+            Artwork(song.thumbnailUrl, Modifier.fillMaxWidth().aspectRatio(1f), corner = 14.dp, large = true, px = com.novay.sound.util.ArtworkUrls.CARD)
             Box(
                 Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp)
                     .clip(androidx.compose.foundation.shape.CircleShape)
