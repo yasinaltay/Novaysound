@@ -169,6 +169,7 @@ class ArtworkUrlsTest {
     }
     @org.junit.Test fun youtubeMusic() {
         org.junit.Assert.assertEquals("https://lh3.googleusercontent.com/abc=w1080-h1080-l90-rj", A.best("https://lh3.googleusercontent.com/abc=w120-h120-l90-rj"))
+        org.junit.Assert.assertEquals("https://lh3.googleusercontent.com/abc=w544-h544-l90-rj", A.best("https://lh3.googleusercontent.com/abc=w120-h120-l90-rj", px = A.CARD))
     }
     @org.junit.Test fun digerleri() {
         org.junit.Assert.assertEquals("https://radio.example/logo.png", A.best("https://radio.example/logo.png"))

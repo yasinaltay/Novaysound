@@ -138,7 +138,8 @@ fun LyricsPane(
                         androidx.compose.runtime.derivedStateOf { if (synced) s.lyrics.lineAt(position.value, offset).coerceAtLeast(0) else -1 }
                     }
                     val listState = rememberLazyListState()
-                    if (synced) LaunchedEffect(current) { listState.animateScrollToItem((current - 2).coerceAtLeast(0)) }
+                    // Söylenen satır üstteki 120 dp boşluğun altında durur: satırlar uzun olsa da ekranda kalır
+                    if (synced) LaunchedEffect(current) { listState.animateScrollToItem(current) }
                     LazyColumn(state = listState, contentPadding = PaddingValues(vertical = if (synced) 120.dp else 16.dp),
                         modifier = Modifier.fillMaxSize()) {
                         itemsIndexed(lines) { i, line ->

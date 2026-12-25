@@ -558,10 +558,10 @@ private fun TvLyrics(lyrics: Lyrics?, offsetMs: Long, vm: MainViewModel) {
             val list = rememberLazyListState()
             LaunchedEffect(current) {
                 androidx.compose.runtime.snapshotFlow { current.value }
-                    .collectLatest { runCatching { list.animateScrollToItem((it - 3).coerceAtLeast(0)) } }
+                    .collectLatest { runCatching { list.animateScrollToItem(it) } }
             }
             LazyColumn(state = list, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(vertical = 80.dp)) {
+                contentPadding = PaddingValues(vertical = 150.dp)) {
                 itemsIndexed(lines) { i, l ->
                     Text(
                         l.text.ifBlank { "♪" },
