@@ -1,0 +1,143 @@
+package com.novay.speed
+
+import android.Manifest
+import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.RectF
+import android.location.Location
+import android.view.View
+import androidx.car.app.model.ListTemplate
+import androidx.car.app.model.Row
+import androidx.car.app.navigation.model.NavigationTemplate
+import androidx.car.app.testing.ScreenController
+import androidx.car.app.testing.TestCarContext
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Çizim ve şablon testleri. Görüntüler build/ekranlar klasörüne yazılır, CI'da incelenir. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class ScreenTest {
+    private val app get() = ApplicationProvider.getApplicationContext<Application>()
+    private val out = File("build/ekranlar").apply { mkdirs() }
+
+    @Before fun izin() = shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+
+    private fun save(b: Bitmap, name: String) = File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+    private fun render(d: Design, m: DashModel, w: Int, h: Int, map: Boolean = false, r: DashRenderer = DashRenderer()): Bitmap {
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        if (map) c.drawColor(0xFF38414E.toInt())
+        r.draw(c, RectF(0f, 0f, w.toFloat(), h.toFloat()), d, m, m.speed.toFloat(), 1.2f, 0.3f, map)
+        return b
+    }
+
+    @Test fun tasarimlarCizilir() {
+        val uzun = MainActivity.SAMPLE.copy(
+            speed = 188, limit = 120, title = "Çok uzun bir şarkı adı burada yazıyor ve sığmıyor", subtitle = "Uzun isimli bir sanatçı ve arkadaşları",
+            tripMeters = 1_234_000.0, tripMinutes = 754
+        )
+        for (d in Design.entries) {
+            save(render(d, MainActivity.SAMPLE, 1140, 630), "${d.key}-1-normal")
+            save(render(d, uzun, 1400, 620), "${d.key}-2-genis-uzun")
+            save(render(d, MainActivity.SAMPLE.copy(limit = SpeedLimits.NONE), 800, 600, map = true), "${d.key}-3-dar-harita")
+            save(render(d, DashModel(clock = "21:10"), 1140, 630), "${d.key}-4-gps-yok")
+        }
+        save(render(Design.WAVES, DashModel(needsPermission = true), 1140, 630), "izin")
+        assertEquals(17, out.listFiles { f -> f.name != "telefon.png" }!!.size)
+    }
+
+    @Test fun dugmelereDokunma() {
+        for (d in Design.entries) for ((w, h) in listOf(1140 to 630, 1400 to 620, 800 to 600)) {
+            val r = DashRenderer()
+            render(d, MainActivity.SAMPLE, w, h, r = r)
+            val found = HashMap<Tap, Int>()
+            for (y in 0 until h step 4) for (x in 0 until w step 4) r.hit(x.toFloat(), y.toFloat())?.let { found.merge(it, 1, Int::plus) }
+            assertEquals("$d $w", Tap.entries.toSet(), found.keys)
+            // En küçük hedef bile yaklaşık 60 x 60 piksel
+            found.forEach { (t, n) -> assertTrue("$d $w $t $n", n * 16 > 1_500) }
+            assertNull(r.hit(1f, 1f))
+        }
+    }
+
+    @Test fun arabaSablonu() {
+        val car = TestCarContext.createCarContext(app)
+        val screen = DashScreen(car)
+        val c = ScreenController(screen)
+        c.moveToState(Lifecycle.State.RESUMED)
+        val t = screen.onGetTemplate() as NavigationTemplate
+        assertEquals(4, t.actionStrip!!.actions.size)
+        assertNotNull(t.mapActionStrip)
+        c.moveToState(Lifecycle.State.DESTROYED)
+    }
+
+    @Test fun izinYoksaIzinDugmesi() {
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        val t = DashScreen(TestCarContext.createCarContext(app)).onGetTemplate() as NavigationTemplate
+        assertEquals("İzin ver", t.actionStrip!!.actions.single().title.toString())
+    }
+
+    @Test fun arabaAyarlari() {
+        val car = TestCarContext.createCarContext(app)
+        val s = Settings(car)
+        s.design = Design.BIG
+        val main = CarSettingsScreen(car).onGetTemplate() as ListTemplate
+        val rows = main.singleList!!.items.map { it as Row }
+        assertEquals("Tasarım", rows[0].title.toString())
+        assertEquals("Sade büyük rakam", rows[0].texts[0].toString())
+        val designs = CarDesignScreen(car).onGetTemplate() as ListTemplate
+        val d = designs.singleList!!.items.map { it as Row }
+        assertEquals(4, d.size)
+        assertEquals("Seçili", d[3].texts[0].toString())
+    }
+
+    @Test fun telefonEkrani() {
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val root = a.findViewById<View>(android.R.id.content)
+        val page = (root as android.view.ViewGroup).getChildAt(0) as android.widget.ScrollView
+        val inner = page.getChildAt(0)
+        inner.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+        inner.layout(0, 0, 1000, inner.measuredHeight)
+        val b = Bitmap.createBitmap(1000, inner.measuredHeight, Bitmap.Config.ARGB_8888)
+        inner.draw(Canvas(b).apply { drawColor(0xFF0D0A12.toInt()) })
+        save(b, "telefon")
+        // Üçüncü tasarıma dokun
+        val cards = ArrayList<View>()
+        fun walk(v: View) { if (v is android.widget.LinearLayout && v.isClickable) cards += v; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i)) }
+        walk(inner)
+        assertEquals(4, cards.size)
+        cards[2].performClick()
+        assertEquals(Design.DIALS, Settings(a).design)
+    }
+
+    @Test fun gpsHizi() {
+        val s = Settings(app)
+        var n = 0
+        val t = DriveTracker(app, CoroutineScope(Dispatchers.Main), s) { n++ }
+        assertTrue(!t.hasFix)
+        t.onLocation(Location("gps").apply { latitude = 51.72; longitude = 10.25; speed = 23.9f })
+        assertEquals(86, t.speed); assertTrue(t.hasFix); assertEquals(1, n)
+        t.onLocation(Location("gps").apply { latitude = 51.72; longitude = 10.25; speed = 0.5f })
+        assertEquals(0, t.speed)
+        t.stop()
+        assertNotNull(s.trip)
+    }
+}
