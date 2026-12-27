@@ -1,5 +1,6 @@
 name: APK Build
 on: {push: {branches: ['deneme/ses-olcum']}}
+permissions: {contents: write}
 jobs:
   olcum:
     runs-on: ubuntu-latest
@@ -13,5 +14,11 @@ jobs:
           V=$(curl -sL https://repo1.maven.org/maven2/com/alphacephei/vosk-android/maven-metadata.xml | sed -n 's:.*<release>\(.*\)</release>.*:\1:p')
           curl -sL -o v.aar https://repo1.maven.org/maven2/com/alphacephei/vosk-android/$V/vosk-android-$V.aar; curl -sL https://repo1.maven.org/maven2/com/alphacephei/vosk-android/$V/vosk-android-$V.pom | grep -A4 "<dependency>" | sed 's/^/POM /'
           mkdir a; cd a; unzip -q ../v.aar; find . -name "*.so" -exec ls -l {} \; | sed 's/^/SO /'; for s in $(find . -name "*.so"); do readelf -lW $s | grep LOAD | awk '{print $NF}' | sort -u | sed "s:^:HIZA $s :"; done; unzip -q classes.jar -d c; find c -name "*.class" | sed 's/^/SINIF /'; javap -cp c org.vosk.Recognizer org.vosk.Model | sed 's/^/API /'; cd ../olcum
-          for n in dfki fahrettin fettah; do for e in onnx onnx.json; do curl -sfL -o tr_TR-$n-medium.$e https://huggingface.co/rhasspy/piper-voices/resolve/main/tr/tr_TR/$n/medium/tr_TR-$n-medium.$e || echo yok $n; done; done
-          python3 a.py
+          python3 b.py
+          mkdir -p lib; curl -sSL -o lib/vosk.jar https://repo1.maven.org/maven2/com/alphacephei/vosk/0.3.45/vosk-0.3.45.jar; curl -sSL -o lib/jna.jar https://repo1.maven.org/maven2/net/java/dev/jna/jna/5.13.0/jna-5.13.0.jar; curl -sSL -o lib/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          which kotlinc; kotlinc k/*.kt -cp lib/vosk.jar:lib/jna.jar:lib/json.jar -include-runtime -d m.jar 2>&1 | grep -v warning | head
+          java -cp m.jar:lib/vosk.jar:lib/jna.jar:lib/json.jar MainKt 2>/dev/null
+          curl -sfL -o p.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/tr/tr_TR/dfki/medium/tr_TR-dfki-medium.onnx; curl -sfL -o p.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/tr/tr_TR/dfki/medium/tr_TR-dfki-medium.onnx.json
+          mkdir -p ../dosya; i=0
+          for t in "hey müzik tarkan çal" "hey novay sonraki şarkı" "hey novay bunu beğendim" "hey novay" "sezen aksu çal" "hey ne var ne yok. bugün hava çok güzel. kapıyı aç lütfen. bir sonraki şarkıyı bekliyorum. hey oğlum buraya gel."; do i=$((i+1)); echo "$t" | piper -m p.onnx -f x.wav >/dev/null 2>&1; ffmpeg -y -loglevel error -i x.wav -af "adelay=500,apad=pad_dur=1.2" -ar 16000 -ac 1 -bitexact -map_metadata -1 ../dosya/s$i.wav; done; ls -l ../dosya
+          cd ../dosya; git init -q; git config user.name ci; git config user.email ci@x; git add -A; git commit -qm "Test sesleri"; git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/deneme-sesler
