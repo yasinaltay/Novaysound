@@ -34,6 +34,10 @@ class WakePhraseTest {
     }
 
     @Test fun heyMuzik() {
+        assertEquals(VoiceAction.Play("tarkandan kuzu kuzu çal"), hear("hey müzikte arkandan kuzu kuzu çal"))
+        assertEquals(VoiceAction.Play("tarkandan kuzu kuzu çal"), hear("hey no vay arkandan kuzu kuzu çal"))
+        assertEquals(VoiceAction.Pause, hear("hey müzik dörder"))
+        assertEquals(WakePhrase.Result.Ignore, WakePhrase.decide("hey müzik ton"))
         assertEquals(VoiceAction.Next, hear("hey müzik sonraki şarkı"))
         assertEquals(VoiceAction.Louder, (WakePhrase.decide("müzik sesi aç", "hey müzik") as WakePhrase.Result.Do).action)
         assertEquals(WakePhrase.Result.Ignore, WakePhrase.decide("müziğin sesi çok açık", "müzik hey müzik"))

@@ -42,6 +42,10 @@ object WakePhrase {
         val f = words.map { TextFold.fold(it).filter(Char::isLetterOrDigit) }
 
         // "hey müzik ..." modelin bildiği kelimeler: birebir
+        // "hey müzik tarkandan" -> "hey müzikte arkandan"
+        val glued = f.indexOf("muzikte")
+        if (glued > 0 && f[glued - 1] in heads && f.getOrNull(glued + 1)?.startsWith("arka") == true)
+            return command(words.drop(glued + 1), sure = true)
         val music = f.indexOf("muzik")
         if (music >= 0 && ((music > 0 && f[music - 1] in heads) || (music <= 1 && "hey müzik" in grammarText)))
             return command(words.drop(music + 1), sure = true)
