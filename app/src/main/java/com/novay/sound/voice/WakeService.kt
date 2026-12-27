@@ -50,7 +50,7 @@ import javax.inject.Inject
  */
 @AndroidEntryPoint
 class WakeService : Service() {
-    enum class State { OFF, STARTING, LISTENING, AWAKE }
+    enum class State { OFF, STARTING, LISTENING, CHECKING, AWAKE }
 
     @Inject lateinit var player: PlayerConnection
     @Inject lateinit var library: LibraryRepository
@@ -134,7 +134,8 @@ class WakeService : Service() {
         if (!running) return
         when (e) {
             WakeEngine.Event.Woke -> { _state.value = State.AWAKE; beep(ToneGenerator.TONE_PROP_BEEP) }
-            WakeEngine.Event.Slept -> { _state.value = State.LISTENING; beep(ToneGenerator.TONE_PROP_NACK) }
+            WakeEngine.Event.Checking -> _state.value = State.CHECKING
+            is WakeEngine.Event.Slept -> { _state.value = State.LISTENING; if (e.wasAwake) beep(ToneGenerator.TONE_PROP_NACK) }
             is WakeEngine.Event.Command -> {
                 _state.value = State.LISTENING
                 beep(ToneGenerator.TONE_PROP_ACK)
@@ -201,6 +202,9 @@ class WakeService : Service() {
 
         private val _state = MutableStateFlow(State.OFF)
         val state = _state.asStateFlow()
+
+        /** Komut anlaşılsın diye müzik kısılsın mı? */
+        val wantsQuiet get() = _state.value == State.CHECKING || _state.value == State.AWAKE
 
         /** Araç modu ekranı önde mi? */
         val carScreen = MutableStateFlow(false)

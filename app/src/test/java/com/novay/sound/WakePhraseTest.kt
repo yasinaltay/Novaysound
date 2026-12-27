@@ -3,13 +3,11 @@ package com.novay.sound
 import com.novay.sound.voice.VoiceAction
 import com.novay.sound.voice.WakePhrase
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Soldaki yazılar Türkçe ses modelinin farklı seslerden gerçekten duyduklarıdır (yapay seslerle ölçüldü). */
 class WakePhraseTest {
-    private fun hear(text: String) = WakePhrase.find(text)?.let { VoiceAction.parse(it.command, it.sure) }
+    private fun hear(text: String) = (WakePhrase.decide(text) as? WakePhrase.Result.Do)?.action
 
     @Test fun duyulanSozlerdenKomut() {
         val next = VoiceAction.Next
@@ -26,14 +24,24 @@ class WakePhraseTest {
         ).forEach { (said, want) -> assertEquals(said, want, hear(said)) }
     }
 
-    @Test fun yalnizSozUyandirir() = listOf("hey no vay", "zeyno vay", "hey no ay", "hey no bay").forEach {
-        val m = WakePhrase.find(it)
-        assertTrue(it, m != null && m.sure && m.command.isEmpty())
+    @Test fun yalnizSozUyandirir() = listOf("hey no vay", "zeyno vay", "hey no ay", "hey no bay", "hey normal", "hey olay", "hey müzik")
+        .forEach { assertEquals(it, WakePhrase.Result.Wait, WakePhrase.decide(it)) }
+
+    @Test fun sozuTamDuyulmayanKomut() {
+        assertEquals(VoiceAction.Play("tarkan çal"), hear("vay tarkan çal"))
+        assertEquals(VoiceAction.Like, hear("no vay bunu beğendim"))
+        assertEquals(VoiceAction.Play("kral fm çal"), hear("vay kral fm aç"))
+    }
+
+    @Test fun heyMuzik() {
+        assertEquals(VoiceAction.Next, hear("hey müzik sonraki şarkı"))
+        assertEquals(VoiceAction.Louder, (WakePhrase.decide("müzik sesi aç", "hey müzik") as WakePhrase.Result.Do).action)
+        assertEquals(WakePhrase.Result.Ignore, WakePhrase.decide("müziğin sesi çok açık", "müzik hey müzik"))
     }
 
     @Test fun gunlukKonusmaUyandirmaz() = listOf(
         "bugün hava çok güzel haydi dışarı çıkalım", "hey ne var ne yok", "hayır ona söyleme yarın gelecek", "evet nova diye bir araba vardı",
         "hey oğlum buraya gel", "ne olay ama", "bir sonraki şarkıyı bekliyorum", "hey ahmet nasılsın", "ay ne güzel bir şarkı bu",
-        "hey ne yapıyorsun sen", "müziğin sesi çok açık", "kapıyı aç lütfen", "hey sen de mi geldin", "zeynep ne zaman gelecek"
-    ).forEach { assertNull(it, hear(it)); assertTrue(it, WakePhrase.find(it)?.sure != true) }
+        "hey ne yapıyorsun sen", "müziğin sesi çok açık", "kapıyı aç lütfen", "hey ne olur kapıyı aç", "hey sen de mi geldin", "zeynep ne zaman gelecek"
+    ).forEach { assertEquals(it, WakePhrase.Result.Ignore, WakePhrase.decide(it)) }
 }

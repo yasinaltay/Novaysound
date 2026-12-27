@@ -14,16 +14,18 @@ sealed interface VoiceAction {
     data class Play(val query: String) : VoiceAction
 
     companion object {
-        private val next = Regex("^(bir )?(sonraki|sonra ki|siradaki|diger|baska)( (sarki|sarkiyi|sarkiya|parca|parcaya|sarti|sayfa|cal|gec|ac))*$|^(sarkiyi )?(gec|atla|degistir)$")
-        private val previous = Regex("^(bir )?(onceki|oncekini)( (sarki|sarkiyi|sarkiya|parca|parcaya|sarti|cal|ac|don))*$|^geri( don| al)?$")
+        private val next = Regex("^(bir )?(sonraki|sonra ki|siradaki|diger|baska)( (sarki|sarkiyi|sarkiya|parca|parcaya|sarti|isaret|isareti|sayfa|cal|gec|ac))*$|^(sarkiyi )?(gec|atla|degistir)$")
+        private val previous = Regex("^(bir )?(onceki|oncekini)( (sarki|sarkiyi|sarkiya|parca|parcaya|sarti|isaret|isareti|cal|ac|don))*$|^geri( don| al)?$")
         private val pause = Regex("^(muzigi |sarkiyi )?(dur|durdur|durdu|duraklat|kapat|sus|yeter)$")
         private val resume = Regex("^(devam|devam et|devam ettir|oynat|baslat|muzigi ac|muzik ac)$")
-        private val louder = Regex("^(muzigin |muzigi |biraz )?(sesi|sesini|ses)( biraz)? (ac|arttir|artir|yukselt)$")
+        private val louder = Regex("^(muzigin |muzigi |biraz )?(sesi|sesini|ses)( biraz)? (ac|agac|arttir|artir|yukselt)$")
         private val quieter = Regex("^(muzigin |muzigi |biraz )?(sesi|sesini|ses)( biraz)? (kis|kiz|azalt|dusur)$")
         private val like = Regex("^(bunu |bu sarkiyi |sarkiyi )?(begen|begendim|begendi|sevdim)$|^(bunu |sarkiyi )?favorilere ekle$")
         /** "çal" kısa bir söz, model bazen yanlış yazıyor. */
         private val playEnd = Regex("\\s+(çal|çalsana|çalar mısın|aç|oynat|dinlet|çam|can|cam|çan|çağ|çağın|çağı|çaldı|çalın|sal|ağaç|kaç)$")
         private val realPlay = Regex("\\s+(çal|çalsana|çalar mısın|aç|oynat|dinlet)$")
+
+        private val radio = Regex("(^| )(radyo|radyosu|fm)( |$)")
 
         /** [sure] değilse yalnız açık bir komut kabul edilir: konuşurken yanlışlıkla şarkı değişmesin. */
         fun parse(said: String, sure: Boolean): VoiceAction? {
@@ -38,7 +40,8 @@ sealed interface VoiceAction {
                 louder.matches(f) -> Louder
                 quieter.matches(f) -> Quieter
                 like.matches(f) -> Like
-                realPlay.containsMatchIn(" $s") -> play(s)
+                // "kapıyı aç" konuşmadır: emin değilken "aç" yalnız radyo için geçer
+                realPlay.containsMatchIn(" $s") && (sure || !f.endsWith(" ac") || radio.containsMatchIn(f)) -> play(s)
                 sure -> play(s)
                 else -> null
             }

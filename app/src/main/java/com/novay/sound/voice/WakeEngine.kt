@@ -9,93 +9,112 @@ import kotlin.math.sqrt
 
 /**
  * Mikrofondan gelen sesi (16 kHz, tek kanal) dinler. Ses telefonda işlenir, saklanmaz ve gönderilmez.
- * Mikrofondan bağımsızdır: test ses dosyasıyla da çalıştırılabilir. Tek iş parçacığından kullanılmalı.
+ * Sürekli çalışan hafif tanıma yalnız uyandırma sözünü arar; şüphelenince son saniyeler serbest tanımayla
+ * doğrulanır ([WakePhrase]). Mikrofondan bağımsızdır: test ses dosyasıyla çalıştırır. Tek iş parçacığından kullanılmalı.
  */
 class WakeEngine(modelDir: File) : Closeable {
     sealed interface Event {
-        /** "Hey Novay" duyuldu, komut bekleniyor: müzik kısılmalı. */
+        /** Uyandırma sözüne benzer bir şey duyuldu: cümlenin sonu anlaşılsın diye müzik kısılmalı. */
+        data object Checking : Event
+        /** Söz tek başına söylendi, komut bekleniyor. */
         data object Woke : Event
         data class Command(val action: VoiceAction) : Event
-        /** Uyanmıştı ama komut gelmedi ya da anlaşılmadı. */
-        data object Slept : Event
+        /** Bitti; [wasAwake]: komut bekleniyordu ama gelmedi ya da anlaşılmadı. */
+        data class Slept(val wasAwake: Boolean) : Event
     }
 
+    private enum class Mode { IDLE, CHECKING, AWAKE }
+
     private val model = Model(modelDir.path)
-    private val rec = Recognizer(model, SAMPLE_RATE.toFloat())
-    private var awake = false
-    /** Söz tek başına söylendi: sıradaki cümle doğrudan komuttur. */
-    private var expectCommand = false
-    private var awakeSamples = 0L
+    private val light = Recognizer(model, SAMPLE_RATE.toFloat(), WakePhrase.GRAMMAR)
+    private val full = Recognizer(model, SAMPLE_RATE.toFloat())
+    private var mode = Mode.IDLE
+    private var modeSamples = 0L
     private var quietSamples = 0L
-    private val before = ArrayDeque<ShortArray>()
+    private var suspectText = ""
+    /** Son [KEEP] parça: şüphelenince sözün başı da yazıya dökülsün. */
+    private val recent = ArrayDeque<ShortArray>()
 
     fun feed(samples: ShortArray, count: Int): List<Event> {
+        if (count <= 0) return emptyList()
         val out = ArrayList<Event>(2)
-        // Ortam sessizken tanıma çalışmaz: pil harcamasın. Sözün başı kaçmasın diye son 0,4 sn saklanır.
-        if (rms(samples, count) < SILENCE) quietSamples += count else quietSamples = 0
-        if (!awake && quietSamples > SAMPLE_RATE * 2) {
-            if (before.isEmpty()) rec.reset()
-            before.addLast(samples.copyOf(count))
-            while (before.size > 4) before.removeFirst()
-            return out
-        }
-        while (before.isNotEmpty()) before.removeFirst().let { rec.acceptWaveForm(it, it.size) }
-
-        if (awake) awakeSamples += count
-        if (rec.acceptWaveForm(samples, count)) {
-            handle(JSONObject(rec.result).optString("text"), out)
-        } else if (!awake) {
-            val partial = JSONObject(rec.partialResult).optString("partial")
-            if (WakePhrase.find(partial)?.sure == true) wake(out)
-        }
-        // Müzik sürerken cümle sonu bulunamayabilir: en fazla 7 sn bekle
-        if (awake && awakeSamples > SAMPLE_RATE * MAX_AWAKE_SEC) {
-            handle(JSONObject(rec.finalResult).optString("text"), out)
-            if (awake) sleep(out)
-        }
+        if (mode == Mode.IDLE) listen(samples, count, out) else follow(samples, count, out)
         return out
     }
 
-    private fun handle(text: String, out: MutableList<Event>) {
-        if (text.isBlank()) return
-        val wake = WakePhrase.find(text)
-        val action = when {
-            wake != null -> VoiceAction.parse(wake.command, wake.sure || awake)
-            expectCommand -> VoiceAction.parse(text, sure = true)
-            else -> null
-        }
-        when {
-            action != null -> { awake = false; expectCommand = false; out += Event.Command(action) }
-            wake != null && (wake.sure || awake) -> { wake(out); expectCommand = true; awakeSamples = 0 }
-            awake -> sleep(out)
+    private fun listen(samples: ShortArray, count: Int, out: MutableList<Event>) {
+        recent.addLast(samples.copyOf(count))
+        while (recent.size > KEEP) recent.removeFirst()
+        // Ortam sessizken tanıma durur: pil harcamasın
+        if (rms(samples, count) < SILENCE) quietSamples += count else quietSamples = 0
+        if (quietSamples > SAMPLE_RATE * 2) return
+
+        val text = if (light.acceptWaveForm(samples, count)) text(light.result, "text") else text(light.partialResult, "partial")
+        if (!WakePhrase.suspicious(text)) return
+        suspectText = text
+        light.reset()
+        full.reset()
+        mode = Mode.CHECKING
+        modeSamples = 0
+        out += Event.Checking
+        val replay = recent.toList()
+        recent.clear()
+        replay.forEach { if (mode == Mode.CHECKING) follow(it, it.size, out, live = false) }
+    }
+
+    private fun follow(samples: ShortArray, count: Int, out: MutableList<Event>, live: Boolean = true) {
+        if (live) modeSamples += count
+        if (full.acceptWaveForm(samples, count)) handle(text(full.result, "text"), out, live)
+        // Müzik sürerken cümle sonu bulunamayabilir: sonsuza kadar bekleme
+        if (mode != Mode.IDLE && modeSamples > SAMPLE_RATE * MAX_SEC) {
+            handle(text(full.finalResult, "text"), out, live)
+            if (mode != Mode.IDLE) sleep(out)
         }
     }
 
-    private fun wake(out: MutableList<Event>) {
-        if (awake) return
-        awake = true
-        awakeSamples = 0
-        out += Event.Woke
+    private fun handle(text: String, out: MutableList<Event>, live: Boolean) {
+        if (text.isBlank()) return
+        when (val r = WakePhrase.decide(text, suspectText)) {
+            is WakePhrase.Result.Do -> { reset(); out += Event.Command(r.action) }
+            WakePhrase.Result.Wait -> { if (mode != Mode.AWAKE) out += Event.Woke; mode = Mode.AWAKE; modeSamples = 0 }
+            WakePhrase.Result.Ignore -> {
+                val action = if (mode == Mode.AWAKE) VoiceAction.parse(text, sure = true) else null
+                when {
+                    action != null -> { reset(); out += Event.Command(action) }
+                    // Sözden hemen önce biten başka bir cümle olabilir: asıl cümleyi bekle
+                    mode == Mode.CHECKING && (!live || modeSamples < SAMPLE_RATE / 2) -> {}
+                    mode == Mode.CHECKING -> sleep(out)
+                }
+            }
+        }
     }
 
     private fun sleep(out: MutableList<Event>) {
-        awake = false
-        expectCommand = false
-        out += Event.Slept
+        out += Event.Slept(mode == Mode.AWAKE)
+        reset()
     }
 
+    private fun reset() {
+        mode = Mode.IDLE
+        quietSamples = 0
+        recent.clear()
+        light.reset()
+    }
+
+    private fun text(json: String, key: String) = JSONObject(json).optString(key)
+
     private fun rms(s: ShortArray, n: Int): Double {
-        if (n == 0) return 0.0
         var sum = 0.0
         for (i in 0 until n) sum += s[i].toDouble() * s[i]
         return sqrt(sum / n)
     }
 
-    override fun close() { rec.close(); model.close() }
+    override fun close() { light.close(); full.close(); model.close() }
 
     companion object {
         const val SAMPLE_RATE = 16_000
         private const val SILENCE = 60.0
-        private const val MAX_AWAKE_SEC = 7
+        private const val MAX_SEC = 7
+        private const val KEEP = 18 // 1,8 sn
     }
 }

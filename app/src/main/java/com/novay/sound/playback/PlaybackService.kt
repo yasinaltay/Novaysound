@@ -266,7 +266,7 @@ class PlaybackService : MediaLibraryService() {
         restoreQueue()
         scope.launch { sleepTimer.fire.collect { fadeOutAndPause() } }
         scope.launch {
-            com.novay.sound.voice.WakeService.state.map { it == com.novay.sound.voice.WakeService.State.AWAKE }
+            com.novay.sound.voice.WakeService.state.map { com.novay.sound.voice.WakeService.wantsQuiet }
                 .distinctUntilChanged().drop(1).collect { applyMaster() }
         }
         scope.launch {
@@ -850,7 +850,7 @@ class PlaybackService : MediaLibraryService() {
     /** Navigasyon konuşurken ya da "Hey Novay" komut beklerken müzik kısılır. */
     private fun applyMaster() {
         crossfader.master = when {
-            com.novay.sound.voice.WakeService.state.value == com.novay.sound.voice.WakeService.State.AWAKE -> 0.12f
+            com.novay.sound.voice.WakeService.wantsQuiet -> 0.12f
             ducked -> 0.25f
             else -> 1f
         }

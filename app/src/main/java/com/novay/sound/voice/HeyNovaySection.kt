@@ -84,7 +84,7 @@ fun HeyNovaySection(on: Boolean, client: OkHttpClient, onChange: (Boolean) -> Un
         if (error != null) TextButton(onClick = { attempt++ }) { Text("Tekrar dene") }
     }
     Text(
-        "Komutlar: … çal, … aç, sonraki şarkı, önceki şarkı, dur, devam et, sesi aç, sesi kıs, bunu beğendim.\n" +
+        "\"Hey Müzik\" de olur. Komutlar: … çal, … aç, sonraki şarkı, önceki şarkı, dur, devam et, sesi aç, sesi kıs, bunu beğendim.\n" +
             "Yalnız telefon şarjdayken ya da Araç modu ekranı açıkken dinler. Şarjdayken uygulamayı bir kez açman yeter, sonra ekran kapansa da dinler. " +
             "Ses telefonda işlenir, kaydedilmez ve gönderilmez.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp)

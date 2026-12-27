@@ -78,7 +78,7 @@ fun CarModeScreen(vm: MainViewModel, onClose: () -> Unit) {
         when (wake) {
             com.novay.sound.voice.WakeService.State.AWAKE -> Text("🎙 Seni dinliyorum…", style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            com.novay.sound.voice.WakeService.State.LISTENING -> Text("\"Hey Novay\" de", style = MaterialTheme.typography.titleMedium,
+            com.novay.sound.voice.WakeService.State.LISTENING, com.novay.sound.voice.WakeService.State.CHECKING -> Text("\"Hey Novay\" de", style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> {}
         }
