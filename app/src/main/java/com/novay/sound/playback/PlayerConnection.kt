@@ -176,7 +176,7 @@ class PlayerConnection @Inject constructor(
         play(listOf(song))
         scope.launch {
             val more = runCatching { youtube.radio(song.id) }.getOrDefault(emptyList())
-                .filter { it.id != song.id }.take(30)
+                .let { com.novay.sound.playback.SongRequest.similar(song, it) }.take(30)
             if (more.isNotEmpty()) withController { c ->
                 // Liste gelene kadar başka bir şey açıldıysa onun sırasına karışma
                 if (c.mediaItemCount == 0 || c.getMediaItemAt(0).videoId != song.id) return@withController

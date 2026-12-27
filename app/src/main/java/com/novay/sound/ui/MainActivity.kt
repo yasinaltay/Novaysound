@@ -66,6 +66,28 @@ class MainActivity : ComponentActivity() {
         player.attach(this)
     }
 
+    /** "Hey Novay" yalnız uygulama ekrandayken başlatılabilir (Android kuralı): açılışta ve şarja takılınca dene. */
+    private val plugged = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) = startWake()
+    }
+
+    private fun startWake() = com.novay.sound.voice.WakeService.startIfAllowed(
+        this, vm.settings.value.on(com.novay.sound.data.settings.Toggle.HEY_NOVAY)
+    )
+
+    override fun onResume() {
+        super.onResume()
+        androidx.core.content.ContextCompat.registerReceiver(this, plugged,
+            android.content.IntentFilter(Intent.ACTION_POWER_CONNECTED), androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
+        // Ayarlar açılışta biraz sonra okunur
+        window.decorView.postDelayed({ if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) startWake() }, 1_500)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        unregisterReceiver(plugged)
+    }
+
     override fun onStop() {
         super.onStop()
         player.detach(this, keepConnected = isChangingConfigurations)

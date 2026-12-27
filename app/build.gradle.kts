@@ -15,8 +15,8 @@ android {
         applicationId = "com.novay.sound"
         minSdk = 26
         targetSdk = 35
-        versionCode = 66
-        versionName = "0.22.1"
+        versionCode = 67
+        versionName = "0.23.0"
         vectorDrawables { useSupportLibrary = true }
         // Sanal telefonda (emülatör) çalışan testler: app/src/androidTest
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -133,6 +133,9 @@ dependencies {
     implementation(libs.mlkit.translate)
     implementation(libs.mlkit.language.id)
     implementation(libs.kotlinx.coroutines.play.services)
+
+    // "Hey Novay": telefonda çalışan ses tanıma (internetsiz, ücretsiz)
+    implementation(libs.vosk.android)
 
     // Testler
     testImplementation(libs.junit)

@@ -39,6 +39,7 @@ enum class Toggle(val key: String, val default: Boolean, val title: String, val 
     AUTO_PLAY_CAR("f_auto_play_car", false, "Arabaya binince çal", "Android Auto bağlanınca kaldığın şarkıdan devam et"),
     CAR_SOUND("f_car_sound", true, "Araba ses ayarı", "Android Auto'dayken bas/tiz güçlendirme ve ses dengeleme (cihaza özel profil yoksa)"),
     AUTO_SEARCH_PLAY("f_auto_search_play", true, "Sesle aramada hemen çal", "Auto'da 🔍 ile \"Tarkan çal\" ya da \"Tarkan'ın şarkılarını çal\" deyince müzik hemen başlar"),
+    HEY_NOVAY("f_hey_novay", false, "Hey Novay (deneysel)", "Araç modunda ya da şarjdayken dokunmadan sesli komut"),
     AUTO_LYRICS("f_auto_lyrics", true, "Çalıyor ekranında şarkı sözü", "Android Auto'da şarkının altında o an söylenen söz satırı"),
     AUTO_SPEED("f_auto_speed", false, "Çalıyor ekranında hız", "Android Auto'da şarkının altında hız ve hız sınırı, ör. 87 km/h · Sınır 100. Sınır için yaklaşık 2 km'lik bölge haritası indirilir, tam konumun gönderilmez")
 }

@@ -52,6 +52,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
@@ -263,6 +265,10 @@ class PlaybackService : MediaLibraryService() {
         // Kaldığın yerden devam: her şey hazır olduktan sonra (aksi halde açılışta çökme)
         restoreQueue()
         scope.launch { sleepTimer.fire.collect { fadeOutAndPause() } }
+        scope.launch {
+            com.novay.sound.voice.WakeService.state.map { it == com.novay.sound.voice.WakeService.State.AWAKE }
+                .distinctUntilChanged().drop(1).collect { applyMaster() }
+        }
         scope.launch {
             sleepTimer.state.collect { player.pauseAtEndOfMediaItems = it.endOfSong }
         }
@@ -841,10 +847,19 @@ class PlaybackService : MediaLibraryService() {
         if (am.requestAudioFocus(req) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED) unduck()
     }
 
+    /** Navigasyon konuşurken ya da "Hey Novay" komut beklerken müzik kısılır. */
+    private fun applyMaster() {
+        crossfader.master = when {
+            com.novay.sound.voice.WakeService.state.value == com.novay.sound.voice.WakeService.State.AWAKE -> 0.12f
+            ducked -> 0.25f
+            else -> 1f
+        }
+    }
+
     private fun unduck() {
         if (!ducked) return
         ducked = false
-        crossfader.master = 1f
+        applyMaster()
     }
 
     private fun abandonCarFocus() {
@@ -880,7 +895,7 @@ class PlaybackService : MediaLibraryService() {
                 } else if (!ducked) {
                     // Navigasyon / sesli asistan: durdurma, kıs
                     ducked = true
-                    crossfader.master = 0.25f
+                    applyMaster()
                 }
             }
         }
@@ -1095,7 +1110,9 @@ class PlaybackService : MediaLibraryService() {
             val existing = (0 until player.mediaItemCount)
                 .map { player.getMediaItemAt(it).videoId }.toSet() +
                 runCatching { library.getRecent().take(25).map { it.id } }.getOrDefault(emptyList())
+            val current = player.currentMediaItem?.toSongOrNull()
             val more = runCatching { youtube.radio(seed) }.getOrDefault(emptyList())
+                .let { if (current != null) SongRequest.similar(current, it) else it }
                 .filter { it.id !in existing }
                 .take(25)
             // Liste gelirken sıra değişmiş ya da başka yerden uzatılmış olabilir
@@ -1417,7 +1434,7 @@ class PlaybackService : MediaLibraryService() {
             val sim = req.similarTo
             if (sim != null) {
                 val seed = searchSongs(sim).firstOrNull()
-                if (seed != null) return list(listOf(seed) + runCatching { youtube.radio(seed.id) }.getOrDefault(emptyList()))
+                if (seed != null) return list(listOf(seed) + SongRequest.similar(seed, runCatching { youtube.radio(seed.id) }.getOrDefault(emptyList())))
             } else {
                 val songs = searchSongs(req.searchQuery())
                 if (songs.isNotEmpty()) return list(hidden.filter(songs).ifEmpty { songs }.shuffled())
@@ -1428,6 +1445,8 @@ class PlaybackService : MediaLibraryService() {
         VoiceCommand.artist(q)?.let { names ->
             val found = searchSongs(names.first())
             val own = found.filter { s -> names.any { s.artist.lowercase(tr).contains(it) || s.title.lowercase(tr).startsWith(it) } }
+            // "Tarkan'ın Kuzu Kuzu şarkısını çal": sanatçı değil, tek şarkı
+            if (own.isEmpty() && SongRequest.query(q) != q) return songThenSimilar(q)
             (own.ifEmpty { found }).takeIf { it.isNotEmpty() }?.let { return list(it.shuffled()) }
         }
 
@@ -1440,9 +1459,19 @@ class PlaybackService : MediaLibraryService() {
             val seed = VoiceCommand.seedQuery(q).takeIf { it.isNotBlank() }?.let { searchSongs(it).firstOrNull() }
             if (seed != null) {
                 val rest = runCatching { youtube.radio(seed.id) }.getOrDefault(emptyList())
-                return list(listOf(seed) + rest)
+                return list(listOf(seed) + SongRequest.similar(seed, rest))
             }
         }
-        return list(searchSongs(q.ifBlank { query }))
+        return songThenSimilar(q.ifBlank { query })
+    }
+
+    /** Tek şarkı istendi: önce o, sonra benzer türde şarkılar (arama sonucundaki öbür kayıtları değil). */
+    private suspend fun songThenSimilar(q: String): MediaItemsWithStartPosition {
+        val found = searchSongs(SongRequest.query(q))
+        if (SongRequest.isArtistOnly(q, found)) return list(found)
+        val seed = SongRequest.pick(q, found) ?: return list(emptyList())
+        val similar = runCatching { youtube.radio(seed.id) }.getOrDefault(emptyList())
+        // Benzerler gelmediyse sonuçlardaki başka şarkılar
+        return list(listOf(seed) + SongRequest.similar(seed, similar).ifEmpty { SongRequest.similar(seed, found) })
     }
 }

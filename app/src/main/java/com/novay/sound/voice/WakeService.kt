@@ -1,0 +1,223 @@
+package com.novay.sound.voice
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.media.ToneGenerator
+import android.media.audiofx.AcousticEchoCanceler
+import android.os.BatteryManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import com.novay.sound.R
+import com.novay.sound.data.repository.LibraryRepository
+import com.novay.sound.data.settings.SettingsRepository
+import com.novay.sound.data.settings.Toggle
+import com.novay.sound.playback.PlayerConnection
+import com.novay.sound.playback.VoiceFeedback
+import com.novay.sound.ui.MainActivity
+import com.novay.sound.util.CrashLogger
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/**
+ * "Hey Novay" (deneysel): dokunmadan sesli komut. Yalnız Araç modu ekranı açıkken ya da telefon şarjdayken dinler.
+ * Android, mikrofonu yalnız uygulama ekrandayken başlatmaya izin verir: [startIfAllowed] ekrandan çağrılır,
+ * sonra ekran kapansa da dinleme sürer.
+ */
+@AndroidEntryPoint
+class WakeService : Service() {
+    enum class State { OFF, STARTING, LISTENING, AWAKE }
+
+    @Inject lateinit var player: PlayerConnection
+    @Inject lateinit var library: LibraryRepository
+    @Inject lateinit var settings: SettingsRepository
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var thread: Thread? = null
+    @Volatile private var running = false
+
+    private val power = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = stopIfNotNeeded()
+    }
+
+    override fun onBind(intent: Intent?) = null
+
+    override fun onCreate() {
+        super.onCreate()
+        player.attach(this)
+        ContextCompat.registerReceiver(this, power, IntentFilter(Intent.ACTION_POWER_DISCONNECTED), ContextCompat.RECEIVER_EXPORTED)
+        scope.launch { settings.settings.map { it.on(Toggle.HEY_NOVAY) }.distinctUntilChanged().collect { if (!it) stopSelf() } }
+        scope.launch { carScreen.collect { stopIfNotNeeded() } }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        } catch (e: Exception) {
+            CrashLogger.log("Hey Novay: mikrofon başlatılamadı", e)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (!running) {
+            running = true
+            _state.value = State.STARTING
+            thread = Thread(::listen, "hey-novay").apply { start() }
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun stopIfNotNeeded() { if (!needed(this)) stopSelf() }
+
+    @SuppressLint("MissingPermission")
+    private fun listen() {
+        var engine: WakeEngine? = null
+        var record: AudioRecord? = null
+        var echo: AcousticEchoCanceler? = null
+        try {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
+            engine = WakeEngine(VoiceModel.dir(this))
+            val min = AudioRecord.getMinBufferSize(WakeEngine.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            record = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, WakeEngine.SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 32_000))
+            if (record.state != AudioRecord.STATE_INITIALIZED) error("Mikrofon açılamadı")
+            // Telefonun kendi çaldığı müziği mikrofondan ayıkla (telefon destekliyorsa)
+            if (AcousticEchoCanceler.isAvailable()) echo = AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true }
+            record.startRecording()
+            if (running) _state.value = State.LISTENING
+            val am = getSystemService(AudioManager::class.java)
+            val buf = ShortArray(1_600) // 0,1 sn
+            while (running) {
+                val n = record.read(buf, 0, buf.size)
+                if (n < 0) error("Mikrofon okunamadı: $n")
+                if (am.mode != AudioManager.MODE_NORMAL) continue // telefon görüşmesi
+                engine.feed(buf, n).forEach { e -> scope.launch { onEvent(e) } }
+            }
+        } catch (e: Throwable) {
+            CrashLogger.log("Hey Novay durdu", e)
+            scope.launch { stopSelf() }
+        } finally {
+            runCatching { record?.stop() }
+            runCatching { echo?.release() }
+            runCatching { record?.release() }
+            runCatching { engine?.close() }
+        }
+    }
+
+    private var likeJob: Job? = null
+
+    private fun onEvent(e: WakeEngine.Event) {
+        if (!running) return
+        when (e) {
+            WakeEngine.Event.Woke -> { _state.value = State.AWAKE; beep(ToneGenerator.TONE_PROP_BEEP) }
+            WakeEngine.Event.Slept -> { _state.value = State.LISTENING; beep(ToneGenerator.TONE_PROP_NACK) }
+            is WakeEngine.Event.Command -> {
+                _state.value = State.LISTENING
+                beep(ToneGenerator.TONE_PROP_ACK)
+                run(e.action)
+            }
+        }
+    }
+
+    private fun run(a: VoiceAction) {
+        when (a) {
+            VoiceAction.Next -> player.next()
+            VoiceAction.Previous -> player.previous()
+            VoiceAction.Pause -> player.pause()
+            VoiceAction.Resume -> player.resume()
+            VoiceAction.Louder -> volume(AudioManager.ADJUST_RAISE)
+            VoiceAction.Quieter -> volume(AudioManager.ADJUST_LOWER)
+            VoiceAction.Like -> likeJob = scope.launch {
+                val song = player.state.value.song?.takeIf { !it.isRadio } ?: return@launch
+                library.setLiked(song, true)
+                VoiceFeedback.messages.tryEmit("♥ ${song.title}")
+            }
+            is VoiceAction.Play -> { player.playQuery(a.query); VoiceFeedback.messages.tryEmit("🎙 ${a.query}") }
+        }
+    }
+
+    private fun volume(direction: Int) {
+        val am = getSystemService(AudioManager::class.java)
+        repeat(3) { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI) }
+    }
+
+    private fun beep(tone: Int) {
+        runCatching {
+            val t = ToneGenerator(AudioManager.STREAM_MUSIC, 60)
+            t.startTone(tone, 180)
+            scope.launch { kotlinx.coroutines.delay(400); t.release() }
+        }
+    }
+
+    private fun notification(): android.app.Notification {
+        getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel("wake", "Hey Novay", NotificationManager.IMPORTANCE_LOW))
+        return NotificationCompat.Builder(this, "wake")
+            .setSmallIcon(R.drawable.ic_stat_music)
+            .setContentTitle("\"Hey Novay\" dinleniyor")
+            .setContentText("Ses telefonda işlenir, kaydedilmez")
+            .setOngoing(true)
+            .setContentIntent(PendingIntent.getActivity(this, 71, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            .addAction(0, "Durdur", PendingIntent.getService(this, 72, Intent(this, WakeService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE))
+            .build()
+    }
+
+    override fun onDestroy() {
+        running = false
+        _state.value = State.OFF
+        unregisterReceiver(power)
+        player.detach(this, keepConnected = false)
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val NOTIFICATION = 7301
+        private const val ACTION_STOP = "com.novay.sound.action.STOP_WAKE"
+
+        private val _state = MutableStateFlow(State.OFF)
+        val state = _state.asStateFlow()
+
+        /** Araç modu ekranı önde mi? */
+        val carScreen = MutableStateFlow(false)
+
+        fun hasPermission(context: Context) =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+        private fun charging(context: Context) = context.getSystemService(BatteryManager::class.java)?.isCharging == true ||
+            (context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+
+        private fun needed(context: Context) = carScreen.value || charging(context)
+
+        /** Uygulama ekrandayken çağrılır. [enabled]: ayar açık mı? */
+        fun startIfAllowed(context: Context, enabled: Boolean) {
+            if (!enabled || _state.value != State.OFF || !hasPermission(context) || !VoiceModel.isReady(context) || !needed(context)) return
+            runCatching { ContextCompat.startForegroundService(context, Intent(context, WakeService::class.java)) }
+                .onFailure { CrashLogger.log("Hey Novay başlatılamadı", it) }
+        }
+    }
+}

@@ -52,6 +52,14 @@ fun CarModeScreen(vm: MainViewModel, onClose: () -> Unit) {
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
     }
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val heyNovay = settings.on(com.novay.sound.data.settings.Toggle.HEY_NOVAY)
+    val wake by com.novay.sound.voice.WakeService.state.collectAsStateWithLifecycle()
+    androidx.lifecycle.compose.LifecycleResumeEffect(heyNovay) {
+        com.novay.sound.voice.WakeService.carScreen.value = true
+        com.novay.sound.voice.WakeService.startIfAllowed(view.context, heyNovay)
+        onPauseOrDispose { com.novay.sound.voice.WakeService.carScreen.value = false }
+    }
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == Activity.RESULT_OK) {
             r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(vm::playFromSearch)
@@ -67,6 +75,13 @@ fun CarModeScreen(vm: MainViewModel, onClose: () -> Unit) {
             IconButton(onClick = onClose, modifier = Modifier.size(56.dp)) { Icon(Ph.Close, "Kapat", Modifier.size(32.dp)) }
         }
 
+        when (wake) {
+            com.novay.sound.voice.WakeService.State.AWAKE -> Text("🎙 Seni dinliyorum…", style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            com.novay.sound.voice.WakeService.State.LISTENING -> Text("\"Hey Novay\" de", style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> {}
+        }
         Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Artwork(song?.thumbnailUrl, Modifier.size(110.dp), corner = 16.dp, large = true)
             Column(Modifier.weight(1f).padding(start = 16.dp)) {

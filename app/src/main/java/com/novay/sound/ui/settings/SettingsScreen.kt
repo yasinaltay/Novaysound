@@ -98,7 +98,7 @@ class SettingsViewModel @Inject constructor(
     private val repo: SettingsRepository,
     @PlaybackCache private val cache: SimpleCache,
     @DownloadCache private val downloadCache: SimpleCache,
-    private val okHttp: okhttp3.OkHttpClient,
+    val okHttp: okhttp3.OkHttpClient,
     private val concerts: com.novay.sound.data.concerts.ConcertRepository,
     val hidden: com.novay.sound.data.hidden.HiddenRepository
 ) : ViewModel() {
@@ -247,6 +247,10 @@ fun SettingsScreen(
                 ChipRow("Hız nerede görünsün", listOf(2, 1, 0), s.autoSpeedStyle,
                     { when (it) { 2 -> "Kapakta (büyük)"; 1 -> "Başlık satırında"; else -> "Alt satırda" } }) { vm.setInt("auto_speed_style", it) }
             }
+        }
+
+        SettingsCard("Sesli komut", Ph.Mic, "Dokunmadan \"Hey Novay\"") {
+            com.novay.sound.voice.HeyNovaySection(s.on(Toggle.HEY_NOVAY), vm.okHttp) { vm.setToggle(Toggle.HEY_NOVAY, it) }
         }
 
         SettingsCard("Bluetooth", Ph.Headphones, "Araba ya da kulaklık bağlanınca çal") { BluetoothSection(s, vm) }

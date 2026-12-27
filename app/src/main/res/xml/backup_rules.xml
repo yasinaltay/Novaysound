@@ -3,6 +3,7 @@
 <full-backup-content>
     <exclude domain="file" path="audio_cache/" />
     <exclude domain="file" path="downloads/" />
+    <exclude domain="file" path="voice/" />
     <exclude domain="file" path="crash_log.txt" />
     <exclude domain="file" path="widget_art.png" />
     <exclude domain="database" path="exoplayer_internal.db" />
