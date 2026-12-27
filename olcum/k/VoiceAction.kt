@@ -16,7 +16,7 @@ sealed interface VoiceAction {
     companion object {
         private val next = Regex("^(bir )?(sonraki|sonra ki|siradaki|diger|baska)( (sarki|sarkiyi|sarkiya|parca|parcaya|sarti|isaret|isareti|sayfa|cal|gec|ac))*$|^(sarkiyi )?(gec|atla|degistir)$")
         private val previous = Regex("^(bir )?(onceki|oncekini)( (sarki|sarkiyi|sarkiya|parca|parcaya|sarti|isaret|isareti|cal|ac|don))*$|^geri( don| al)?$")
-        private val pause = Regex("^(muzigi |sarkiyi )?(dur|durdur|durdu|duraklat|kapat|sus|yeter)$")
+        private val pause = Regex("^(muzigi |sarkiyi )?(dur|durdur|durdu|duraklat|kapat|sus|yeter)$|^(dort|dorder|dogru|dogrudur|zordur|durdurdu)$") // ikinci grup: modelin "dur" yerine yazdıkları
         private val resume = Regex("^(devam|devam et|devam ettir|oynat|baslat|muzigi ac|muzik ac)$")
         private val louder = Regex("^(muzigin |muzigi |biraz )?(sesi|sesini|ses)( biraz)? (ac|agac|arttir|artir|yukselt)$")
         private val quieter = Regex("^(muzigin |muzigi |biraz )?(sesi|sesini|ses)( biraz)? (kis|kiz|azalt|dusur)$")
@@ -48,6 +48,12 @@ sealed interface VoiceAction {
         }
 
         private fun play(s: String): VoiceAction? =
-            " $s".replace(playEnd, "").trim().takeIf { it.length >= 2 }?.let { Play("$it çal") }
+            " $s".replace(playEnd, "").trim()
+                // "çal" denmemiş tek kelime büyük olasılıkla yanlış duyulmuş bir komuttur
+                .takeIf { it.length >= 2 && (playEnd.containsMatchIn(" $s") || ' ' in it) }
+                ?.let { Play(it.replace(tarkan, "tarkandan ") + " çal") }
+
+        /** Model "tarkandan"ı bilmiyor, "arkandan" yazıyor. */
+        private val tarkan = Regex("^(?:müzikte )?(?:arkandan|arkamdan|tarkan'dan)\\s+")
     }
 }
