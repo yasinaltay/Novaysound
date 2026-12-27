@@ -75,7 +75,10 @@ class HeyNovayTest {
         tap(By.desc("Ayarlar"))
         tap(By.text("Sesli komut"), swipe = true)
         Thread.sleep(1_000)
-        tap(By.checkable(true))
+        // Açılan bölüm mini oynatıcının altında kalabilir: yukarı kaydır
+        device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 3, 40)
+        Thread.sleep(1_000)
+        tap(By.checkable(true), swipe = true)
         waitFor("Dinleme başlamadı: ${WakeService.state.value}", 120_000) { WakeService.state.value == WakeService.State.LISTENING }
         shot("h1_hey_novay_ayar")
         // Uygulama ekrandan çıkınca da sürmeli
@@ -91,7 +94,10 @@ class HeyNovayTest {
         tap(By.desc("Ayarlar"))
         tap(By.text("Sesli komut"), swipe = true)
         Thread.sleep(1_000)
-        tap(By.checkable(true))
+        // Açılan bölüm mini oynatıcının altında kalabilir: yukarı kaydır
+        device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 3, 40)
+        Thread.sleep(1_000)
+        tap(By.checkable(true), swipe = true)
         waitFor("Kapatılınca durmadı", 10_000) { WakeService.state.value == WakeService.State.OFF }
         device.pressHome()
     }
