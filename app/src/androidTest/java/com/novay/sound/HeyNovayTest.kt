@@ -2,6 +2,12 @@ package com.novay.sound
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.UiDevice
+import android.content.Intent
+import com.novay.sound.ui.MainActivity
+import com.novay.sound.voice.WakeService
 import com.novay.sound.voice.VoiceAction
 import com.novay.sound.voice.VoiceModel
 import com.novay.sound.voice.WakeEngine
@@ -44,5 +50,49 @@ class HeyNovayTest {
             assertTrue("Konuşma uyandırdı", WakeEngine.Event.Woke !in e.hear("s6"))
         }
         VoiceModel.delete(ctx)
+    }
+
+    /** Ayarlardan aç: izin var, model iner, telefon şarjda (sanal telefon hep şarjda) -> servis dinlemeye başlar. */
+    @Test fun ayarlardanAcilincaDinler() {
+        val ctx = inst.targetContext
+        val device = UiDevice.getInstance(inst)
+        fun fresh() { if (android.os.Build.VERSION.SDK_INT >= 34) inst.uiAutomation.clearCache() }
+        fun shot(name: String) { Thread.sleep(500); device.executeShellCommand("screencap -p /data/local/tmp/ekranlar/$name.png") }
+        fun waitFor(what: String, ms: Long, ok: () -> Boolean) {
+            val end = System.currentTimeMillis() + ms
+            while (System.currentTimeMillis() < end) { fresh(); if (runCatching(ok).getOrDefault(false)) return; Thread.sleep(300) }
+            shot("hata_hey_novay")
+            throw AssertionError(what)
+        }
+        fun tap(sel: BySelector, swipe: Boolean = false) = waitFor("Ekranda yok: $sel", 25_000) {
+            val o = device.findObject(sel)
+            if (o == null) { if (swipe) device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 2, 40); false }
+            else { val c = o.visibleCenter; device.click(c.x, c.y); true }
+        }
+        device.executeShellCommand("mkdir -p /data/local/tmp/ekranlar")
+        listOf("RECORD_AUDIO", "POST_NOTIFICATIONS").forEach { device.executeShellCommand("pm grant ${ctx.packageName} android.permission.$it") }
+        ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        tap(By.desc("Ayarlar"))
+        tap(By.text("Sesli komut"), swipe = true)
+        Thread.sleep(1_000)
+        tap(By.checkable(true))
+        waitFor("Dinleme başlamadı: ${WakeService.state.value}", 120_000) { WakeService.state.value == WakeService.State.LISTENING }
+        shot("h1_hey_novay_ayar")
+        // Uygulama ekrandan çıkınca da sürmeli
+        device.pressHome()
+        Thread.sleep(3_000)
+        assertEquals(WakeService.State.LISTENING, WakeService.state.value)
+        ctx.startActivity(Intent(ctx, MainActivity::class.java).setAction("com.novay.sound.action.CAR_MODE").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        waitFor("Araç modunda bilgi yok", 15_000) { device.hasObject(By.textContains("Hey Novay")) }
+        shot("h2_arac_modu")
+        // Kapatılınca mikrofon bırakılır
+        device.executeShellCommand("cmd statusbar collapse")
+        ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        tap(By.desc("Ayarlar"))
+        tap(By.text("Sesli komut"), swipe = true)
+        Thread.sleep(1_000)
+        tap(By.checkable(true))
+        waitFor("Kapatılınca durmadı", 10_000) { WakeService.state.value == WakeService.State.OFF }
+        device.pressHome()
     }
 }
