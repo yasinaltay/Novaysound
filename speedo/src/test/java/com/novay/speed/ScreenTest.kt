@@ -65,8 +65,8 @@ class ScreenTest {
             save(render(d, MainActivity.SAMPLE.copy(limit = SpeedLimits.NONE), 800, 600, map = true), "${d.key}-3-dar-harita")
             save(render(d, DashModel(clock = "21:10"), 1140, 630), "${d.key}-4-gps-yok")
         }
-        save(render(Design.WAVES, DashModel(needsPermission = true), 1140, 630), "izin")
-        assertEquals(17, out.listFiles { f -> f.name != "telefon.png" }!!.size)
+        save(render(Design.DAY, DashModel(needsPermission = true), 1140, 630), "izin")
+        assertEquals(Design.entries.size * 4 + 1, out.listFiles { f -> f.name != "telefon.png" }!!.size)
     }
 
     @Test fun dugmelereDokunma() {
@@ -109,7 +109,7 @@ class ScreenTest {
         assertEquals("Sade büyük rakam", rows[0].texts[0].toString())
         val designs = CarDesignScreen(car).onGetTemplate() as ListTemplate
         val d = designs.singleList!!.items.map { it as Row }
-        assertEquals(4, d.size)
+        assertEquals(Design.entries.size, d.size)
         assertEquals("Seçili", d[3].texts[0].toString())
     }
 
@@ -127,7 +127,7 @@ class ScreenTest {
         val cards = ArrayList<View>()
         fun walk(v: View) { if (v is android.widget.LinearLayout && v.isClickable) cards += v; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i)) }
         walk(inner)
-        assertEquals(4, cards.size)
+        assertEquals(Design.entries.size, cards.size)
         cards[2].performClick()
         assertEquals(Design.DIALS, Settings(a).design)
     }

@@ -20,7 +20,7 @@ import com.google.android.gms.maps.model.MapColorScheme
 import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
 
-/** Temaların arkasındaki Google haritası: koyu renk, gidiş yönüne döner, arabayı takip eder. */
+/** Temaların arkasındaki Google haritası: temaya göre koyu ya da açık, gidiş yönüne döner, arabayı takip eder. */
 class MapLayer(context: Context, private var design: Design) {
     private var map: GoogleMap? = null
     private var car: Marker? = null
@@ -29,7 +29,7 @@ class MapLayer(context: Context, private var design: Design) {
     private var area: Rect? = null
     private var closed = false
 
-    val view = MapView(context, GoogleMapOptions().mapColorScheme(MapColorScheme.DARK)).apply {
+    val view = MapView(context, GoogleMapOptions().mapColorScheme(scheme(design))).apply {
         onCreate(null); onStart(); onResume()
     }
 
@@ -50,11 +50,14 @@ class MapLayer(context: Context, private var design: Design) {
     fun setDesign(d: Design) {
         if (d == design) return
         design = d
+        map?.mapColorScheme = scheme(d)
         applyPadding()
         last?.let { move(it, false) }
     }
 
     fun setVisibleArea(r: Rect?) { area = r?.takeIf { !it.isEmpty }?.let { Rect(it) }; applyPadding() }
+
+    private fun scheme(d: Design) = if (d == Design.DAY) MapColorScheme.LIGHT else MapColorScheme.DARK
 
     /** Araba işareti, tasarımda boş kalan yere denk gelsin. */
     private fun applyPadding() {
@@ -67,6 +70,7 @@ class MapLayer(context: Context, private var design: Design) {
             Design.WAVES -> Triple((aw * 0.38f).toInt(), (ah * 0.3f).toInt(), (aw * 0.4f).toInt())
             Design.ROAD -> Triple(0, (ah * 0.35f).toInt(), 0)
             Design.DIALS -> Triple(0, 0, 0)
+            Design.DAY -> Triple((aw * 0.3f).toInt(), (ah * 0.1f).toInt(), 0)
             Design.BIG -> Triple((aw * 0.55f).toInt(), (ah * 0.3f).toInt(), (aw * 0.1f).toInt())
         }
         m.setPadding(a.left + l, a.top + t, w - a.right + r, h - a.bottom)

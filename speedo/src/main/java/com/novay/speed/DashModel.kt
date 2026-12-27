@@ -8,7 +8,8 @@ enum class Design(val key: String, val title: String, val about: String) {
     WAVES("dalga", "Dalgalar", "Yuvarlak gösterge ve hareketli çizgiler"),
     ROAD("yol", "Gece yolu", "Ufka giden yol, üstte büyük hız"),
     DIALS("kadran", "Çift kadran", "Solda müzik, sağda hız"),
-    BIG("sade", "Sade büyük rakam", "Tek bakışta okunan dev rakam");
+    BIG("sade", "Sade büyük rakam", "Tek bakışta okunan dev rakam"),
+    DAY("gunduz", "Gündüz", "Açık renk, haritayla en güzeli");
 
     companion object {
         fun of(key: String?) = entries.firstOrNull { it.key == key } ?: WAVES

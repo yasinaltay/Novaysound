@@ -18,7 +18,7 @@ import kotlin.math.sin
 enum class Tap { PREV, PLAY, NEXT }
 
 /**
- * Dört tasarımı çizer. Ölçüler en az 380 x 210 birimlik bir sahneye göredir; sahne ekrana
+ * Tasarımları çizer. Ölçüler en az 380 x 210 birimlik bir sahneye göredir; sahne ekrana
  * sığacak kadar büyütülür, artan yer kenarlara dağıtılır. Arabada ve telefondaki önizlemede aynı kod çalışır.
  */
 class DashRenderer {
@@ -51,6 +51,9 @@ class DashRenderer {
     private val muted = Color.parseColor("#B3B3B3")
     private val red = Color.parseColor("#E5484D")
     private val redSoft = Color.parseColor("#FF9592")
+    private val navy = Color.parseColor("#042C53")
+    private val slate = Color.parseColor("#5E5E5E")
+    private val blue = Color.parseColor("#185FA5")
     private val orange = Color.parseColor("#FF7A45")
     private val waveColors = intArrayOf(
         Color.parseColor("#FF7A45"), Color.parseColor("#FF7463"), Color.parseColor("#F56C86"), Color.parseColor("#E565A6"),
@@ -81,24 +84,27 @@ class DashRenderer {
             Design.ROAD -> Color.parseColor("#07111C")
             Design.DIALS -> Color.parseColor("#120C0A")
             Design.BIG -> Color.BLACK
+            Design.DAY -> Color.parseColor("#EEF0EC")
         }
-        if (map) c.drawColor(alpha(back, 0x59)) else c.drawColor(back)
+        // Gündüz teması açık renk: harita karartılmaz
+        if (map && design == Design.DAY) Unit else if (map) c.drawColor(alpha(back, 0x59)) else c.drawColor(back)
 
         c.save()
         c.translate(left, top)
         c.scale(scale, scale)
-        if (m.needsPermission) permission(c) else when (design) {
+        if (m.needsPermission) permission(c, design == Design.DAY) else when (design) {
             Design.WAVES -> waves(c, m, speed, time, map)
             Design.ROAD -> road(c, m, speed, road, map)
             Design.DIALS -> dials(c, m, speed, map)
             Design.BIG -> big(c, m, speed, map)
+            Design.DAY -> day(c, m, speed, road, map)
         }
         c.restore()
     }
 
-    private fun permission(c: Canvas) {
-        label(c, "Konum izni gerekli", w / 2, h / 2 - 6, 20f, white, Paint.Align.CENTER, medium)
-        label(c, "Sağ üstteki \"İzin ver\" düğmesine bas, telefonda onayla", w / 2, h / 2 + 16, 12f, muted, Paint.Align.CENTER, max = w - 24)
+    private fun permission(c: Canvas, light: Boolean) {
+        label(c, "Konum izni gerekli", w / 2, h / 2 - 6, 20f, if (light) navy else white, Paint.Align.CENTER, medium)
+        label(c, "Sağ üstteki \"İzin ver\" düğmesine bas, telefonda onayla", w / 2, h / 2 + 16, 12f, if (light) slate else muted, Paint.Align.CENTER, max = w - 24)
     }
 
     // ---------------- 1. Dalgalar ----------------
@@ -276,6 +282,57 @@ class DashRenderer {
         controls(c, m, w - 80f, oy + 185f, 46f, false)
     }
 
+    // ---------------- 5. Gündüz ----------------
+
+    private fun day(c: Canvas, m: DashModel, speed: Float, phase: Float, map: Boolean) {
+        if (!map) dayRoads(c, phase)
+        card(c, 10f, 10f, 128f, 98f)
+        label(c, if (m.hasFix) speed.roundToInt().toString() else "–", 69f, 64f, 52f, if (m.over) Color.parseColor("#C4202B") else navy, Paint.Align.CENTER, medium)
+        label(c, if (m.hasFix) "km/h" else "GPS bekleniyor", 69f, 84f, 12f, slate, Paint.Align.CENTER, max = 108f)
+        card(c, 10f, 104f, 128f, 130f)
+        label(c, "${Format.km(m.tripMeters)} · ${Format.minutes(m.tripMinutes)}", 69f, 121f, 11f, navy, Paint.Align.CENTER, max = 108f)
+        sign(c, m, w - 34f, 34f, 20f)
+
+        val t = h - 56f
+        card(c, 10f, t, w - 10f, h - 8f)
+        label(c, m.title, 26f, t + 21f, 14.5f, navy, face = medium, max = w - 180f)
+        label(c, m.subtitle, 26f, t + 38f, 12f, slate, max = w - 180f)
+        val p = part(m)
+        if (p > 0f) {
+            line.strokeWidth = 2.5f; line.color = blue
+            c.drawLine(24f, h - 9.5f, 24f + (w - 48f) * p, h - 9.5f, line)
+        }
+        controls(c, m, w - 78f, t + 23f, 46f, false, blue)
+    }
+
+    private fun card(c: Canvas, l: Float, t: Float, r: Float, b: Float) {
+        oval.set(l, t, r, b)
+        fill.color = white; c.drawRoundRect(oval, 12f, 12f, fill)
+        line.color = Color.parseColor("#D1D1D1"); line.strokeWidth = 1f; c.drawRoundRect(oval, 12f, 12f, line)
+    }
+
+    /** Harita kapalıyken: hızla akan sade sokak deseni. */
+    private fun dayRoads(c: Canvas, phase: Float) {
+        val step = 120f
+        val cx = w / 2 + 34f
+        var y = -step + phase * step
+        while (y < h) {
+            fill.color = Color.parseColor("#E0E3DC")
+            for (x in floatArrayOf(cx - 210f, cx - 122f, cx + 68f, cx + 152f)) c.drawRect(x, y + 14f, x + 66f, y + 48f, fill)
+            fill.color = Color.parseColor("#C5E3C0")
+            c.drawRect(cx - 122f, y + 76f, cx - 56f, y + 110f, fill); c.drawRect(cx + 152f, y + 76f, cx + 218f, y + 110f, fill)
+            fill.color = white; c.drawRect(0f, y + 58f, w, y + 66f, fill)
+            y += step
+        }
+        fill.color = white
+        for (x in floatArrayOf(cx - 134f, cx - 48f, cx + 56f, cx + 142f)) c.drawRect(x, 0f, x + 6f, h, fill)
+        fill.color = Color.parseColor("#FFD98A"); c.drawRect(cx - 9f, 0f, cx + 9f, h, fill)
+        path.rewind(); path.moveTo(cx, h * 0.42f - 14f); path.lineTo(cx + 11f, h * 0.42f + 12f)
+        path.lineTo(cx, h * 0.42f + 6f); path.lineTo(cx - 11f, h * 0.42f + 12f); path.close()
+        line.color = white; line.strokeWidth = 4f; c.drawPath(path, line)
+        fill.color = blue; c.drawPath(path, fill)
+    }
+
     // ---------------- Ortak parçalar ----------------
 
     private fun alpha(color: Int, a: Int) = (color and 0x00FFFFFF) or (a shl 24)
@@ -357,7 +414,7 @@ class DashRenderer {
     }
 
     /** Geri, çal/duraklat, ileri. [accent]: ortadaki düğme renkli daire. */
-    private fun controls(c: Canvas, m: DashModel, cx: Float, cy: Float, gap: Float, accent: Boolean) {
+    private fun controls(c: Canvas, m: DashModel, cx: Float, cy: Float, gap: Float, accent: Boolean, color: Int = white) {
         val r = if (accent) 15f else 14f
         val big = if (accent) 21f else 14f
         if (accent) {
@@ -365,7 +422,7 @@ class DashRenderer {
             c.drawCircle(cx - gap, cy, r, fill); c.drawCircle(cx + gap, cy, r, fill)
             fill.color = orange; c.drawCircle(cx, cy, big, fill)
         }
-        fill.color = white
+        fill.color = color
         skip(c, cx - gap, cy, -1f); skip(c, cx + gap, cy, 1f)
         if (accent) fill.color = Color.parseColor("#26100A")
         if (m.playing) {
