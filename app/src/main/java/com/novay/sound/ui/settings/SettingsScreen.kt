@@ -249,7 +249,7 @@ fun SettingsScreen(
             }
         }
 
-        SettingsCard("Sesli komut", Ph.Mic, "Dokunmadan \"Hey Novay\"") {
+        SettingsCard("Sesli komut", Ph.Mic, "Dokunmadan \"Hey Müzik\"") {
             com.novay.sound.voice.HeyNovaySection(s.on(Toggle.HEY_NOVAY), vm.okHttp) { vm.setToggle(Toggle.HEY_NOVAY, it) }
         }
 

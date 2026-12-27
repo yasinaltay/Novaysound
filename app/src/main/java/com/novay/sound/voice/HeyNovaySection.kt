@@ -61,8 +61,8 @@ fun HeyNovaySection(on: Boolean, client: OkHttpClient, onChange: (Boolean) -> Un
 
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text("Hey Novay (deneysel)", style = MaterialTheme.typography.bodyLarge)
-            Text("Dokunmadan konuş: \"Hey Novay, Tarkan'dan Kuzu Kuzu çal\"", style = MaterialTheme.typography.bodySmall,
+            Text("Hey Müzik / Hey Novay (deneysel)", style = MaterialTheme.typography.bodyLarge)
+            Text("Dokunmadan konuş: \"Hey Müzik, Tarkan'dan Kuzu Kuzu çal\"", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = on, onCheckedChange = { want ->
@@ -84,7 +84,7 @@ fun HeyNovaySection(on: Boolean, client: OkHttpClient, onChange: (Boolean) -> Un
         if (error != null) TextButton(onClick = { attempt++ }) { Text("Tekrar dene") }
     }
     Text(
-        "\"Hey Müzik\" de olur. Komutlar: … çal, … aç, sonraki şarkı, önceki şarkı, dur, devam et, sesi aç, sesi kıs, bunu beğendim.\n" +
+        "\"Hey Müzik\" daha iyi anlaşılıyor. Komutlar: … çal, … aç, sonraki şarkı, önceki şarkı, dur, devam et, sesi aç, sesi kıs, bunu beğendim.\n" +
             "Yalnız telefon şarjdayken ya da Araç modu ekranı açıkken dinler. Şarjdayken uygulamayı bir kez açman yeter, sonra ekran kapansa da dinler. " +
             "Ses telefonda işlenir, kaydedilmez ve gönderilmez.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp)
