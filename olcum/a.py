@@ -3,7 +3,7 @@ from vosk import Model,KaldiRecognizer,SetLogLevel
 SetLogLevel(-1)
 m=Model("model")
 for w in "hey novay nova novak navay no vay ne hay ey hayır sonraki önceki dur devam sesi aç kıs beğendim çal tarkan sezen aksu müslüm gürses favorileri karadeniz radyo durdur geç atla asistan müzik kanka dinle".split():
-    print("KELIME",w,m.vosk_model_find_word(w.encode() if isinstance(w,str) else w) if hasattr(m,'vosk_model_find_word') else None)
+    print("KELIME",w,m.vosk_model_find_word(w) if hasattr(m,'vosk_model_find_word') else None)
 P=["hey novay","hey novay tarkan çal","hey novay sonraki şarkı","hey novay dur","hey novay sesi aç","hey novay bunu beğendim","hey novay sezen aksu çal","hey novay karadeniz türküleri çal","hey novay kral fm aç","hey novay müslüm gürses affet çal","hey novay taylor swift çal","hey novay önceki şarkı","hey novay devam et","hey novay ne çalıyor"]
 N=["bugün hava çok güzel haydi dışarı çıkalım","hey ne var ne yok","hayır ona söyleme yarın gelecek","evet nova diye bir araba vardı","hey oğlum buraya gel","ne olay ama","her akşam aynı şey oluyor","kasım ayı novembır demek","ankara yolunda trafik çok yoğun","bir sonraki şarkıyı bekliyorum","hey ahmet nasılsın","ay ne güzel bir şarkı bu"]
 def tts(t,v,o):
