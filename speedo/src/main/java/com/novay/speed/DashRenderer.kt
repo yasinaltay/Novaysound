@@ -1,0 +1,387 @@
+package com.novay.speed
+
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.text.TextPaint
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+enum class Tap { PREV, PLAY, NEXT }
+
+/**
+ * Dört tasarımı çizer. Ölçüler en az 380 x 210 birimlik bir sahneye göredir; sahne ekrana
+ * sığacak kadar büyütülür, artan yer kenarlara dağıtılır. Arabada ve telefondaki önizlemede aynı kod çalışır.
+ */
+class DashRenderer {
+    companion object {
+        const val MIN_W = 380f
+        const val MIN_H = 210f
+        const val SCALE_MAX = 240f
+        /** Hızın kadrandaki açısı: 0 sol altta (135°), 240 sağ altta (405°). */
+        fun angle(speed: Float) = 135f + (speed / SCALE_MAX).coerceIn(0f, 1f) * 270f
+    }
+
+    private class Button(val tap: Tap, val x: Float, val y: Float, val r: Float)
+    private val buttons = ArrayList<Button>(3)
+    private var scale = 1f
+    private var left = 0f
+    private var top = 0f
+    private var w = MIN_W
+    private var h = MIN_H
+
+    private val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    private val italic: Typeface = Typeface.create("sans-serif-medium", Typeface.ITALIC)
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val text = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private val path = Path()
+    private val oval = RectF()
+
+    private val white = Color.WHITE
+    private val soft = Color.parseColor("#D1D1D1")
+    private val muted = Color.parseColor("#B3B3B3")
+    private val red = Color.parseColor("#E5484D")
+    private val redSoft = Color.parseColor("#FF9592")
+    private val orange = Color.parseColor("#FF7A45")
+    private val waveColors = intArrayOf(
+        Color.parseColor("#FF7A45"), Color.parseColor("#FF7463"), Color.parseColor("#F56C86"), Color.parseColor("#E565A6"),
+        Color.parseColor("#C45FC4"), Color.parseColor("#9A5CE0"), Color.parseColor("#7F77DD")
+    )
+
+    /** Dokunulan yer bir düğmeyse onu verir (ekran pikseli). */
+    fun hit(x: Float, y: Float): Tap? {
+        val sx = (x - left) / scale
+        val sy = (y - top) / scale
+        // Araba ekranında parmakla kolay basılsın: düğmeden 8 birim geniş alan
+        return buttons.filter { (sx - it.x).pow(2) + (sy - it.y).pow(2) <= (it.r + 8f).pow(2) }
+            .minByOrNull { (sx - it.x).pow(2) + (sy - it.y).pow(2) }?.tap
+    }
+
+    /**
+     * [area] ekranın kapanmayan kısmı, [speed] yumuşatılmış hız, [time] saniye (çizgilerin hareketi),
+     * [road] 0-1 arası yol çizgisi konumu, [map] arkada harita var.
+     */
+    fun draw(c: Canvas, area: RectF, design: Design, m: DashModel, speed: Float, time: Float, road: Float, map: Boolean) {
+        scale = max(0.01f, min(area.width() / MIN_W, area.height() / MIN_H))
+        left = area.left; top = area.top
+        w = area.width() / scale; h = area.height() / scale
+        buttons.clear()
+
+        val back = when (design) {
+            Design.WAVES -> Color.parseColor("#0D0A12")
+            Design.ROAD -> Color.parseColor("#07111C")
+            Design.DIALS -> Color.parseColor("#120C0A")
+            Design.BIG -> Color.BLACK
+        }
+        if (map) c.drawColor(alpha(back, 0x59)) else c.drawColor(back)
+
+        c.save()
+        c.translate(left, top)
+        c.scale(scale, scale)
+        if (m.needsPermission) permission(c) else when (design) {
+            Design.WAVES -> waves(c, m, speed, time, map)
+            Design.ROAD -> road(c, m, speed, road, map)
+            Design.DIALS -> dials(c, m, speed, map)
+            Design.BIG -> big(c, m, speed, map)
+        }
+        c.restore()
+    }
+
+    private fun permission(c: Canvas) {
+        label(c, "Konum izni gerekli", w / 2, h / 2 - 6, 20f, white, Paint.Align.CENTER, medium)
+        label(c, "Sağ üstteki \"İzin ver\" düğmesine bas, telefonda onayla", w / 2, h / 2 + 16, 12f, muted, Paint.Align.CENTER, max = w - 24)
+    }
+
+    // ---------------- 1. Dalgalar ----------------
+
+    private fun waves(c: Canvas, m: DashModel, speed: Float, time: Float, map: Boolean) {
+        val oy = (h - MIN_H) / 2
+        val cx = w - 104f
+        val cy = oy + 105f
+        val end = cx - 60f
+        if (map) panel(c, 8f, oy + 58f, 178f, oy + 206f, 0xB3)
+        line.strokeWidth = 1.1f
+        for (i in waveColors.indices) {
+            path.rewind()
+            var x = 0f
+            while (x <= end) {
+                val k = x / end
+                val e = k * k * (3 - 2 * k)
+                val swing = oy + 44f + sin(x / 34f + time * 1.3f + i * 0.32f) * (16f + i * 2f) * (1 - e * 0.7f)
+                val y = swing * (1 - e) + (cy - 48f + i * 16f) * e
+                if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
+                x += 5f
+            }
+            line.color = alpha(waveColors[i], 0xBF)
+            c.drawPath(path, line)
+        }
+        fill.color = if (map) alpha(Color.parseColor("#0D0A12"), 0xD9) else Color.parseColor("#0D0A12")
+        c.drawCircle(cx, cy, 84f, fill)
+        line.strokeWidth = 1f
+        for (i in waveColors.indices) { line.color = waveColors[i]; c.drawCircle(cx, cy, 82f + i * 2.6f, line) }
+        ticks(c, cx, cy, 64f, 60f, 56f, 45f, muted, soft)
+        arc(c, cx, cy, 71f, speed, 5f, if (m.over) red else orange)
+        val a = angle(speed) * PI.toFloat() / 180f
+        fill.color = white
+        c.drawCircle(cx + 71f * cos(a), cy + 71f * sin(a), 5f, fill)
+        number(c, m, speed, cx, cy + 10f, 44f, Paint.Align.CENTER, italic)
+        label(c, "km/h", cx, cy + 25f, 11f, Color.parseColor("#F4C0D1"), Paint.Align.CENTER)
+        label(c, Format.km(m.tripMeters), cx, cy + 47f, 11.5f, white, Paint.Align.CENTER, medium)
+        label(c, Format.minutes(m.tripMinutes), cx, cy + 60f, 10.5f, muted, Paint.Align.CENTER)
+        sign(c, m, w - 17f, oy + 17f, 14f)
+
+        label(c, if (m.hasFix) "Novay Sound" else "GPS bekleniyor", 18f, oy + 78f, 11f, Color.parseColor("#ED93B1"), max = 150f)
+        label(c, m.title, 18f, oy + 99f, 17f, white, face = medium, max = 154f)
+        label(c, m.subtitle, 18f, oy + 115f, 12f, muted, max = 150f)
+        progress(c, m, 18f, 148f, oy + 128f, orange)
+        controls(c, m, 82f, oy + 178f, 46f, true)
+    }
+
+    // ---------------- 2. Gece yolu ----------------
+
+    private fun road(c: Canvas, m: DashModel, speed: Float, phase: Float, map: Boolean) {
+        val cx = w / 2
+        val horizon = h * 0.457f
+        val bottom = h + 1f
+        if (!map) {
+            fill.color = Color.parseColor("#0F2C47"); c.drawCircle(cx, horizon, 44f, fill)
+            fill.color = Color.parseColor("#0B1D30")
+            mountains(c, 0f, cx, horizon); mountains(c, cx, w, horizon)
+            fill.color = Color.parseColor("#091725"); c.drawRect(0f, horizon, w, bottom, fill)
+            val foot = 130f
+            path.rewind(); path.moveTo(cx - 12f, horizon); path.lineTo(cx + 12f, horizon)
+            path.lineTo(cx + foot, bottom); path.lineTo(cx - foot, bottom); path.close()
+            fill.color = Color.parseColor("#10263A"); c.drawPath(path, fill)
+            line.color = Color.parseColor("#38BDF8"); line.strokeWidth = 2f
+            c.drawLine(cx - 12f, horizon, cx - foot, bottom, line)
+            c.drawLine(cx + 12f, horizon, cx + foot, bottom, line)
+            fill.color = Color.parseColor("#B5D4F4")
+            for (i in 0 until 5) {
+                val a = ((i + phase) / 5f).pow(2)
+                val b = min(((i + phase + 0.45f) / 5f).pow(2), 1f)
+                val y1 = horizon + a * (h - horizon); val y2 = horizon + b * (h - horizon)
+                val w1 = 0.6f + a * 5f; val w2 = 0.6f + b * 5f
+                path.rewind(); path.moveTo(cx - w1, y1); path.lineTo(cx + w1, y1)
+                path.lineTo(cx + w2, y2); path.lineTo(cx - w2, y2); path.close()
+                c.drawPath(path, fill)
+            }
+        } else panel(c, cx - 62f, 8f, cx + 62f, 92f, 0xB3)
+
+        number(c, m, speed, cx, 64f, 58f, Paint.Align.CENTER, medium)
+        label(c, if (m.hasFix) "km/h" else "GPS bekleniyor", cx, 82f, 12f, Color.parseColor("#9CC7F2"), Paint.Align.CENTER)
+        if (map) panel(c, 8f, 8f, 84f, 48f, 0xB3)
+        label(c, Format.km(m.tripMeters), 16f, 26f, 13f, white, face = medium)
+        label(c, Format.minutes(m.tripMinutes), 16f, 41f, 11f, Color.parseColor("#9CC7F2"))
+        sign(c, m, w - 34f, 34f, 20f)
+
+        val t = h - 52f
+        fill.color = alpha(Color.parseColor("#0D2237"), if (map) 0xE6 else 0xFF)
+        oval.set(10f, t, w - 10f, h - 8f); c.drawRoundRect(oval, 10f, 10f, fill)
+        label(c, m.title, 24f, t + 19f, 14f, white, face = medium, max = w - 180f)
+        label(c, m.subtitle, 24f, t + 35f, 11f, Color.parseColor("#9CC7F2"), max = w - 180f)
+        controls(c, m, w - 78f, t + 22f, 46f, false)
+    }
+
+    private fun mountains(c: Canvas, x1: Float, x2: Float, y: Float) {
+        val d = x2 - x1
+        path.rewind(); path.moveTo(x1, y)
+        path.lineTo(x1 + d * 0.26f, y - 24f); path.lineTo(x1 + d * 0.48f, y - 6f)
+        path.lineTo(x1 + d * 0.73f, y - 32f); path.lineTo(x2, y); path.close()
+        c.drawPath(path, fill)
+    }
+
+    // ---------------- 3. Çift kadran ----------------
+
+    private fun dials(c: Canvas, m: DashModel, speed: Float, map: Boolean) {
+        val r = 86f
+        val cy = h / 2
+        val lx = max(r + 6f, w * 0.26f)
+        val rx = w - lx
+        val amber = Color.parseColor("#EF9F27")
+        val face = alpha(Color.parseColor("#1B1310"), if (map) 0xE0 else 0xFF)
+        for (x in floatArrayOf(lx, rx)) {
+            fill.color = face; c.drawCircle(x, cy, r, fill)
+            line.color = Color.parseColor("#5A3A24"); line.strokeWidth = 2f; c.drawCircle(x, cy, r, line)
+        }
+        // Müzik kadranı: çerçevedeki halka şarkının ilerleyişi
+        line.strokeWidth = 5f; line.color = Color.parseColor("#3A2A20"); c.drawCircle(lx, cy, 76f, line)
+        val p = part(m)
+        if (p > 0f) {
+            line.color = amber; oval.set(lx - 76f, cy - 76f, lx + 76f, cy + 76f)
+            c.drawArc(oval, -90f, p * 360f, false, line)
+        }
+        note(c, lx, cy - 42f, amber)
+        label(c, m.title, lx, cy, 15f, white, Paint.Align.CENTER, medium, 128f)
+        label(c, m.subtitle, lx, cy + 16f, 11.5f, soft, Paint.Align.CENTER, max = 122f)
+        controls(c, m, lx, cy + 44f, 36f, false)
+
+        ticks(c, rx, cy, 79f, 74f, 70f, 57f, Color.parseColor("#FAC775"), soft)
+        val a = angle(speed) * PI.toFloat() / 180f
+        line.color = red; line.strokeWidth = 3.5f
+        c.drawLine(rx + 30f * cos(a), cy + 30f * sin(a), rx + 69f * cos(a), cy + 69f * sin(a), line)
+        fill.color = Color.parseColor("#120C0A"); c.drawCircle(rx, cy, 29f, fill)
+        line.color = if (m.over) red else amber; line.strokeWidth = 1.5f; c.drawCircle(rx, cy, 29f, line)
+        number(c, m, speed, rx, cy + 9f, 26f, Paint.Align.CENTER, medium)
+        label(c, "km/h", rx, cy + 50f, 11.5f, Color.parseColor("#FAC775"), Paint.Align.CENTER)
+
+        val mid = w / 2
+        // Saat ve yol, kadranların arasında kalan üst ve alt boşlukta
+        label(c, m.clock, mid, cy - 84f, 12f, soft, Paint.Align.CENTER)
+        label(c, if (m.hasFix) Format.km(m.tripMeters) else "GPS yok", mid, cy + 92f, 11.5f, soft, Paint.Align.CENTER)
+        sign(c, m, w - 17f, cy - 84f, 14f)
+    }
+
+    private fun note(c: Canvas, x: Float, y: Float, color: Int) {
+        fill.color = color
+        c.drawCircle(x - 6f, y + 8f, 4.5f, fill)
+        c.drawCircle(x + 9f, y + 5f, 4.5f, fill)
+        c.drawRect(x - 3.8f, y - 9f, x - 1.5f, y + 8f, fill)
+        c.drawRect(x + 11.2f, y - 12f, x + 13.5f, y + 5f, fill)
+        path.rewind(); path.moveTo(x - 3.8f, y - 9f); path.lineTo(x + 13.5f, y - 12f)
+        path.lineTo(x + 13.5f, y - 7f); path.lineTo(x - 3.8f, y - 4f); path.close()
+        c.drawPath(path, fill)
+    }
+
+    // ---------------- 4. Sade büyük rakam ----------------
+
+    private fun big(c: Canvas, m: DashModel, speed: Float, map: Boolean) {
+        val oy = (h - MIN_H) / 2
+        if (map) { panel(c, 8f, oy + 8f, 236f, oy + 140f, 0xB3); panel(c, 8f, oy + 162f, w - 8f, oy + 208f, 0xCC) }
+        number(c, m, speed, 20f, oy + 110f, 112f, Paint.Align.LEFT, medium)
+        label(c, if (m.hasFix) "km/h" else "GPS bekleniyor", 26f, oy + 132f, 14f, muted)
+        val rx = w - 52f
+        if (map) panel(c, rx - 42f, oy + 84f, rx + 42f, oy + 126f, 0xB3)
+        sign(c, m, rx, oy + 44f, 30f)
+        label(c, Format.km(m.tripMeters), rx, oy + 101f, 13f, white, Paint.Align.CENTER, medium)
+        label(c, Format.minutes(m.tripMinutes), rx, oy + 118f, 12f, muted, Paint.Align.CENTER)
+
+        val count = 24
+        val step = (w - 44f + 3f) / count
+        for (i in 0 until count) {
+            fill.color = if (i * 10 < speed) (if (m.over) red else orange) else alpha(Color.parseColor("#3A3A3A"), if (map) 0xE0 else 0xFF)
+            oval.set(22f + i * step, oy + 146f, 22f + i * step + step - 3f, oy + 154f)
+            c.drawRoundRect(oval, 2f, 2f, fill)
+        }
+        label(c, m.title, 22f, oy + 183f, 15f, white, face = medium, max = w - 190f)
+        label(c, m.subtitle, 22f, oy + 199f, 12f, muted, max = w - 190f)
+        controls(c, m, w - 80f, oy + 185f, 46f, false)
+    }
+
+    // ---------------- Ortak parçalar ----------------
+
+    private fun alpha(color: Int, a: Int) = (color and 0x00FFFFFF) or (a shl 24)
+
+    /** Harita üstünde yazı okunsun diye koyu zemin. */
+    private fun panel(c: Canvas, l: Float, t: Float, r: Float, b: Float, a: Int) {
+        fill.color = alpha(Color.parseColor("#0A0C12"), a)
+        oval.set(l, t, r, b)
+        c.drawRoundRect(oval, 10f, 10f, fill)
+    }
+
+    private fun label(
+        c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int,
+        align: Paint.Align = Paint.Align.LEFT, face: Typeface = Typeface.DEFAULT, max: Float = 0f
+    ) {
+        if (s.isEmpty()) return
+        text.textSize = size; text.color = color; text.textAlign = align; text.typeface = face
+        c.drawText(if (max > 0f) fit(s, max) else s, x, y, text)
+    }
+
+    /** Sığmayan yazının sonunu "…" ile keser. */
+    private fun fit(s: String, max: Float): String {
+        if (text.measureText(s) <= max) return s
+        val n = text.breakText(s, true, max - text.measureText("…"), null)
+        return s.take(n).trimEnd() + "…"
+    }
+
+    private fun number(c: Canvas, m: DashModel, speed: Float, x: Float, y: Float, size: Float, align: Paint.Align, face: Typeface) =
+        label(c, if (m.hasFix) speed.roundToInt().toString() else "–", x, y, size, if (m.over) redSoft else white, align, face)
+
+    private fun ticks(c: Canvas, cx: Float, cy: Float, outer: Float, small: Float, large: Float, num: Float, color: Int, numColor: Int) {
+        line.strokeCap = Paint.Cap.BUTT
+        for (s in 0..240 step 10) {
+            val a = angle(s.toFloat()) * PI.toFloat() / 180f
+            val major = s % 40 == 0
+            val hot = s >= 200
+            val inner = if (major) large else small
+            line.color = if (hot) red else color; line.strokeWidth = if (major) 1.7f else 0.9f
+            c.drawLine(cx + outer * cos(a), cy + outer * sin(a), cx + inner * cos(a), cy + inner * sin(a), line)
+            if (major) label(c, s.toString(), cx + num * cos(a), cy + num * sin(a) + 3.5f, 10f, if (hot) redSoft else numColor, Paint.Align.CENTER)
+        }
+        line.strokeCap = Paint.Cap.ROUND
+    }
+
+    private fun arc(c: Canvas, cx: Float, cy: Float, r: Float, speed: Float, width: Float, color: Int) {
+        val sweep = angle(speed) - 135f
+        if (sweep <= 0.3f) return
+        line.color = color; line.strokeWidth = width
+        oval.set(cx - r, cy - r, cx + r, cy + r)
+        c.drawArc(oval, 135f, sweep, false, line)
+    }
+
+    /** Hız sınırı levhası. Sınır bilinmiyorsa hiç çizilmez. */
+    private fun sign(c: Canvas, m: DashModel, x: Float, y: Float, r: Float) {
+        val limit = m.limit ?: return
+        fill.color = white; c.drawCircle(x, y, r, fill)
+        if (limit == SpeedLimits.NONE) {
+            line.color = Color.parseColor("#555555"); line.strokeWidth = r * 0.1f
+            c.drawCircle(x, y, r * 0.93f, line)
+            for (k in -1..1) c.drawLine(x - r * 0.5f + k * r * 0.2f, y + r * 0.5f + k * r * 0.2f, x + r * 0.5f + k * r * 0.2f, y - r * 0.5f + k * r * 0.2f, line)
+            return
+        }
+        line.color = Color.parseColor("#D9202A"); line.strokeWidth = r * 0.22f
+        c.drawCircle(x, y, r * 0.88f, line)
+        val s = limit.toString()
+        val size = r * if (s.length >= 3) 0.72f else 0.95f
+        label(c, s, x, y + size * 0.36f, size, Color.BLACK, Paint.Align.CENTER, medium)
+    }
+
+    private fun part(m: DashModel) = if (m.durationMs > 0) (m.positionMs.toFloat() / m.durationMs).coerceIn(0f, 1f) else 0f
+
+    private fun progress(c: Canvas, m: DashModel, x1: Float, x2: Float, y: Float, color: Int) {
+        if (m.durationMs <= 0) return
+        line.strokeWidth = 3f; line.color = Color.parseColor("#4A4452"); c.drawLine(x1, y, x2, y, line)
+        val p = part(m)
+        if (p > 0f) { line.color = color; c.drawLine(x1, y, x1 + (x2 - x1) * p, y, line) }
+        label(c, Format.time(m.positionMs), x1, y + 16f, 10.5f, muted)
+        label(c, Format.time(m.durationMs), x2, y + 16f, 10.5f, muted, Paint.Align.RIGHT)
+    }
+
+    /** Geri, çal/duraklat, ileri. [accent]: ortadaki düğme renkli daire. */
+    private fun controls(c: Canvas, m: DashModel, cx: Float, cy: Float, gap: Float, accent: Boolean) {
+        val r = if (accent) 15f else 14f
+        val big = if (accent) 21f else 14f
+        if (accent) {
+            fill.color = Color.parseColor("#2A2233")
+            c.drawCircle(cx - gap, cy, r, fill); c.drawCircle(cx + gap, cy, r, fill)
+            fill.color = orange; c.drawCircle(cx, cy, big, fill)
+        }
+        fill.color = white
+        skip(c, cx - gap, cy, -1f); skip(c, cx + gap, cy, 1f)
+        if (accent) fill.color = Color.parseColor("#26100A")
+        if (m.playing) {
+            c.drawRect(cx - 7f, cy - 9f, cx - 2f, cy + 9f, fill); c.drawRect(cx + 2f, cy - 9f, cx + 7f, cy + 9f, fill)
+        } else {
+            path.rewind(); path.moveTo(cx - 6f, cy - 10f); path.lineTo(cx + 10f, cy); path.lineTo(cx - 6f, cy + 10f); path.close()
+            c.drawPath(path, fill)
+        }
+        buttons += Button(Tap.PREV, cx - gap, cy, r)
+        buttons += Button(Tap.PLAY, cx, cy, big)
+        buttons += Button(Tap.NEXT, cx + gap, cy, r)
+    }
+
+    private fun skip(c: Canvas, x: Float, y: Float, d: Float) {
+        path.rewind(); path.moveTo(x - 5f * d, y - 6.5f); path.lineTo(x + 4f * d, y); path.lineTo(x - 5f * d, y + 6.5f); path.close()
+        c.drawPath(path, fill)
+        c.drawRect(min(x + 4f * d, x + 6.2f * d), y - 6.5f, max(x + 4f * d, x + 6.2f * d), y + 6.5f, fill)
+    }
+}
