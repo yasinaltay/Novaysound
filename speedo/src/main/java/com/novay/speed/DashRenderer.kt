@@ -315,18 +315,19 @@ class DashRenderer {
     private fun dayRoads(c: Canvas, phase: Float) {
         val step = 120f
         val cx = w / 2 + 34f
-        var y = -step + phase * step
-        while (y < h) {
+        // Sahnenin dışına da taşar: Auto'nun üst şeridi açıkken kenarlar boş kalmasın
+        var y = -2 * step + phase * step
+        while (y < h + step) {
             fill.color = Color.parseColor("#E0E3DC")
             for (x in floatArrayOf(cx - 210f, cx - 122f, cx + 68f, cx + 152f)) c.drawRect(x, y + 14f, x + 66f, y + 48f, fill)
             fill.color = Color.parseColor("#C5E3C0")
             c.drawRect(cx - 122f, y + 76f, cx - 56f, y + 110f, fill); c.drawRect(cx + 152f, y + 76f, cx + 218f, y + 110f, fill)
-            fill.color = white; c.drawRect(0f, y + 58f, w, y + 66f, fill)
+            fill.color = white; c.drawRect(-w, y + 58f, 2 * w, y + 66f, fill)
             y += step
         }
         fill.color = white
-        for (x in floatArrayOf(cx - 134f, cx - 48f, cx + 56f, cx + 142f)) c.drawRect(x, 0f, x + 6f, h, fill)
-        fill.color = Color.parseColor("#FFD98A"); c.drawRect(cx - 9f, 0f, cx + 9f, h, fill)
+        for (x in floatArrayOf(cx - 134f, cx - 48f, cx + 56f, cx + 142f)) c.drawRect(x, -h, x + 6f, 2 * h, fill)
+        fill.color = Color.parseColor("#FFD98A"); c.drawRect(cx - 9f, -h, cx + 9f, 2 * h, fill)
         path.rewind(); path.moveTo(cx, h * 0.42f - 14f); path.lineTo(cx + 11f, h * 0.42f + 12f)
         path.lineTo(cx, h * 0.42f + 6f); path.lineTo(cx - 11f, h * 0.42f + 12f); path.close()
         line.color = white; line.strokeWidth = 4f; c.drawPath(path, line)
