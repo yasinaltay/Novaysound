@@ -49,6 +49,8 @@ class DriveTracker(
     private val failed = HashMap<RoadTile, Pair<Int, Long>>()
     private val trip = TripMeter(settings.trip)
 
+    var last: Location? = null
+        private set
     var speed = 0
         private set
     var limit: Int? = null
@@ -86,6 +88,7 @@ class DriveTracker(
     fun onLocation(loc: Location) {
         val now = SystemClock.elapsedRealtime()
         lastFixAt = now
+        last = loc
         val kmh = if (loc.hasSpeed()) loc.speed * 3.6f else 0f
         // Dururken GPS titremesi: 3 km/h altı 0
         speed = if (kmh < 3f) 0 else kmh.roundToInt()

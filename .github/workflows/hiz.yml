@@ -42,6 +42,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Araba ekranını sanal telefonda dene
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         with:
           api-level: 34
           arch: x86_64
@@ -55,6 +57,7 @@ jobs:
           V=$(grep -oP 'versionName = "\K[^"]+' speedo/build.gradle.kts)
           echo "version=$V" >> "$GITHUB_OUTPUT"
           cp speedo/build/outputs/bundle/release/*.aab "NovayHiz-v$V.aab"
+          cp speedo/build/outputs/apk/release/*.apk "NovayHiz-v$V.apk"
           jarsigner -verify "NovayHiz-v$V.aab" | tail -3
           ls -la *.aab speedo/build/outputs/apk/release/*.apk
       - uses: actions/upload-artifact@v4
@@ -77,6 +80,10 @@ jobs:
         with:
           tag_name: hiz-v${{ steps.ver.outputs.version }}
           name: Novay Hız v${{ steps.ver.outputs.version }}
-          body: Play Console'a (dahili test) yüklenecek dosya. Telefona elle kurulmaz.
-          files: NovayHiz-v${{ steps.ver.outputs.version }}.aab
+          body: |
+            .apk telefona kurulur (gösterge telefonda tam ekran açılır, Android Auto listesinde çıkmaz).
+            .aab Play Console'a (dahili test) yüklenir, telefona kurulmaz.
+          files: |
+            NovayHiz-v${{ steps.ver.outputs.version }}.apk
+            NovayHiz-v${{ steps.ver.outputs.version }}.aab
           make_latest: false

@@ -50,6 +50,11 @@ class MainActivity : Activity() {
         allow = Button(this).apply { text = "Konum izni ver"; setOnClickListener { askPermission() } }
         page.addView(allow, margins(top = 4))
 
+        page.addView(Button(this).apply {
+            text = "Göstergeyi telefonda aç"
+            setOnClickListener { startActivity(Intent(this@MainActivity, DriveActivity::class.java)) }
+        }, margins(top = 8))
+
         page.addView(text("Tasarım", 20f, Color.WHITE, true), margins(top = 20))
         Design.entries.forEach { page.addView(card(it), margins(top = 12)) }
 

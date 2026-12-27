@@ -33,6 +33,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Gösterge telefonda tam ekran -->
+        <activity
+            android:name=".DriveActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+
         <!-- Android Auto: hız göstergesi -->
         <service android:name=".SpeedCarAppService" android:exported="true">
             <intent-filter>
