@@ -18,6 +18,9 @@ object VoiceQueue {
         "official", "video", "audio", "lyrics", "lyric", "klip", "sozleri", "ft", "feat", "extended", "radio", "original", "orijinal"
     )
 
+    /** Kesme işaretinden sonra kalan ekler: "Tarkan'dan" -> tarkan, dan. */
+    private val suffixes = setOf("da", "de", "ta", "te", "dan", "den", "tan", "ten", "in", "un", "nin", "nun", "i", "u", "yi", "yu")
+
     private fun words(s: String) = TextFold.fold(s).split(split).filter { it.isNotEmpty() }
 
     /** Şarkı adının asıl kelimeleri: "Kuzu Kuzu (Remix)" -> [kuzu, kuzu]. */
@@ -44,7 +47,7 @@ object VoiceQueue {
 
     /** Sadece sanatçı mı söylendi ("tarkan çal")? O zaman o sanatçının şarkıları çalar. */
     fun isArtistOnly(query: String, top: Song): Boolean {
-        val said = words(query)
+        val said = words(query).filter { it !in suffixes }
         val artist = words(top.artist)
         // "tarkandan", "tarkanı": Türkçe ek en fazla 4 harf
         return said.isNotEmpty() && said.all { q -> artist.any { q == it || (it.length >= 3 && q.startsWith(it) && q.length - it.length <= 4) } }
