@@ -1401,7 +1401,7 @@ class PlaybackService : MediaLibraryService() {
      *  - "<liste adı>" -> kendi çalma listen
      *  - "TRT FM aç", "Power radyo" -> radyo istasyonu
      *  - "Tarkan radyosu" -> o sanatçı/şarkıdan sonsuz radyo
-     *  - diğer her şey -> arama
+     *  - "Tarkan çal" -> sanatçının şarkıları   - "Tarkan'dan Kuzu Kuzu" -> o şarkı, sonra benzerleri
      */
     private suspend fun playFromSearch(query: String): MediaItemsWithStartPosition {
         val tr = java.util.Locale.forLanguageTag("tr")
@@ -1443,6 +1443,14 @@ class PlaybackService : MediaLibraryService() {
                 return list(listOf(seed) + rest)
             }
         }
-        return list(searchSongs(q.ifBlank { query }))
+        // Şarkı istendi: önce o, arkasından benzerleri. Sadece sanatçı söylendiyse onun şarkıları.
+        val found = searchSongs(q.ifBlank { query })
+        val top = found.firstOrNull() ?: return list(found)
+        if (VoiceQueue.isArtistOnly(q, top)) return list(VoiceQueue.build(found, emptyList()))
+        // Benzerler gecikirse müzik beklemesin: sıra bitince "Sonsuz radyo" zaten ekler
+        // (ağ isteği yarıda kesilemediği için ayrı işte: 6 sn dolunca onu beklemeden devam edilir)
+        val radio = scope.async { runCatching { youtube.radio(top.id) }.getOrDefault(emptyList()) }
+        val similar = kotlinx.coroutines.withTimeoutOrNull(6_000) { radio.await() }.orEmpty()
+        return list(VoiceQueue.build(found, similar))
     }
 }
