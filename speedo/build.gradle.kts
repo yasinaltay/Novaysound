@@ -71,6 +71,6 @@ dependencies {
     // Sanal telefonda araba ekranı testi: src/androidTest
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
-    androidTestImplementation("androidx.test:rules:1.6.1")
-    androidTestImplementation("androidx.car.app:app-testing:1.7.0")
+    // Robolectric gerçek (sanal) telefonda çalışmaz, sadece Auto taklidi lazım
+    androidTestImplementation("androidx.car.app:app-testing:1.7.0") { exclude(group = "org.robolectric") }
 }

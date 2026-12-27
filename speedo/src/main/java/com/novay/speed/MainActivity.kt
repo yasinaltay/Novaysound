@@ -36,7 +36,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         settings = Settings(this)
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#0D0A12")); clipToPadding = false; addView(page) }
+        val scroll = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#0D0A12")); clipToPadding = false; setPadding(dp(16), dp(16), dp(16), dp(24)); addView(page) }
         ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             v.setPadding(b.left + dp(16), b.top + dp(16), b.right + dp(16), b.bottom + dp(24))

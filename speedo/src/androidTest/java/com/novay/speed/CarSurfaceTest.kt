@@ -19,10 +19,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.rule.GrantPermissionRule
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
@@ -30,13 +28,12 @@ import java.io.ByteArrayOutputStream
 /** Auto'nun yaptığı gibi bir yüzey verir ve tasarımın gerçekten o yüzeye çizildiğine bakar. */
 @RunWith(AndroidJUnit4::class)
 class CarSurfaceTest {
-    @get:Rule val izin: GrantPermissionRule =
-        GrantPermissionRule.grant(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-
     private val ins = InstrumentationRegistry.getInstrumentation()
 
     @Test fun tasarimlarYuzeyeCizilir() {
         ins.uiAutomation.executeShellCommand("mkdir -p /data/local/tmp/hiz").close()
+        for (p in listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            ins.uiAutomation.grantRuntimePermission("com.novay.speed", p)
         val app = ApplicationProvider.getApplicationContext<Application>()
         val settings = Settings(app)
         settings.design = Design.WAVES
