@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.RectF
 import android.location.Location
 import android.view.View
+import androidx.car.app.HandshakeInfo
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.navigation.model.NavigationTemplate
@@ -39,6 +40,9 @@ class ScreenTest {
     private val out = File("build/ekranlar").apply { mkdirs() }
 
     @Before fun izin() = shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+
+    /** Gerçekte Auto bağlanırken bildirir: destekli Car App API düzeyi 7. */
+    private fun car() = TestCarContext.createCarContext(app).apply { updateHandshakeInfo(HandshakeInfo("com.google.android.projection.gearhead", 7)) }
 
     private fun save(b: Bitmap, name: String) = File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
@@ -79,7 +83,7 @@ class ScreenTest {
     }
 
     @Test fun arabaSablonu() {
-        val car = TestCarContext.createCarContext(app)
+        val car = car()
         val screen = DashScreen(car)
         val c = ScreenController(screen)
         c.moveToState(Lifecycle.State.RESUMED)
@@ -91,12 +95,12 @@ class ScreenTest {
 
     @Test fun izinYoksaIzinDugmesi() {
         shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-        val t = DashScreen(TestCarContext.createCarContext(app)).onGetTemplate() as NavigationTemplate
+        val t = DashScreen(car()).onGetTemplate() as NavigationTemplate
         assertEquals("İzin ver", t.actionStrip!!.actions.single().title.toString())
     }
 
     @Test fun arabaAyarlari() {
-        val car = TestCarContext.createCarContext(app)
+        val car = car()
         val s = Settings(car)
         s.design = Design.BIG
         val main = CarSettingsScreen(car).onGetTemplate() as ListTemplate

@@ -7,7 +7,6 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextPaint
-import android.text.TextUtils
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -294,7 +293,14 @@ class DashRenderer {
     ) {
         if (s.isEmpty()) return
         text.textSize = size; text.color = color; text.textAlign = align; text.typeface = face
-        c.drawText(if (max > 0f) TextUtils.ellipsize(s, text, max, TextUtils.TruncateAt.END).toString() else s, x, y, text)
+        c.drawText(if (max > 0f) fit(s, max) else s, x, y, text)
+    }
+
+    /** Sığmayan yazının sonunu "…" ile keser. */
+    private fun fit(s: String, max: Float): String {
+        if (text.measureText(s) <= max) return s
+        val n = text.breakText(s, true, max - text.measureText("…"), null)
+        return s.take(n).trimEnd() + "…"
     }
 
     private fun number(c: Canvas, m: DashModel, speed: Float, x: Float, y: Float, size: Float, align: Paint.Align, face: Typeface) =

@@ -16,6 +16,7 @@ android {
         targetSdk = 36
         versionCode = 2
         versionName = "2.0.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Arkadaki Google haritası: anahtar GitHub'da MAPS_API_KEY olarak durur, yoksa harita seçeneği kapalı kalır
         val mapsKey = System.getenv("MAPS_API_KEY").orEmpty()
@@ -66,4 +67,10 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core-ktx:1.6.1")
     testImplementation("androidx.car.app:app-testing:1.7.0")
+
+    // Sanal telefonda araba ekranı testi: src/androidTest
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:rules:1.6.1")
+    androidTestImplementation("androidx.car.app:app-testing:1.7.0")
 }
