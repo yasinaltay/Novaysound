@@ -30,6 +30,12 @@ jobs:
           # Geçici anahtarla imzalanan paketi Play sonraki güncellemede reddeder: anahtar şart
           test -n "$KEYSTORE_BASE64" || { echo "::error::KEYSTORE_BASE64 secret yok"; exit 1; }
           echo "$KEYSTORE_BASE64" | base64 -d > app/release.jks
+      # Robolectric'in indirdiği Android jar'ları sakla (Maven Central bazen bağlantıyı kesiyor)
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-hiz-4.14.1
+          restore-keys: robolectric-
       - name: Test et ve derle
         run: gradle -p speedo testReleaseUnitTest bundleRelease assembleRelease --no-daemon
         env:
