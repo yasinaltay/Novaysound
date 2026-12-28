@@ -1,0 +1,95 @@
+name: Novay Hız
+
+# Android Auto hız göstergesi (speedo/). Play Console'a yüklenecek .aab dosyası Releases'a konur.
+on:
+  push:
+    branches: [main, 'deneme/**']
+    paths: ['speedo/**', '.github/workflows/hiz.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+      - name: İmza anahtarını hazırla
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          # Geçici anahtarla imzalanan paketi Play sonraki güncellemede reddeder: anahtar şart
+          test -n "$KEYSTORE_BASE64" || { echo "::error::KEYSTORE_BASE64 secret yok"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 -d > app/release.jks
+      # Robolectric'in indirdiği Android jar'ları sakla (Maven Central bazen bağlantıyı kesiyor)
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-hiz-4.14.1
+          restore-keys: robolectric-
+      - name: Test et ve derle
+        run: gradle -p speedo testReleaseUnitTest bundleRelease assembleRelease --no-daemon
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+      - name: Emülatör hızlandırmasını aç (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Araba ekranını sanal telefonda dene
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash speedo/emulator.sh
+      - name: Sürüm adını oku
+        id: ver
+        run: |
+          V=$(grep -oP 'versionName = "\K[^"]+' speedo/build.gradle.kts)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          cp speedo/build/outputs/bundle/release/*.aab "NovayHiz-v$V.aab"
+          cp speedo/build/outputs/apk/release/*.apk "NovayHiz-v$V.apk"
+          jarsigner -verify "NovayHiz-v$V.aab" | tail -3
+          ls -la *.aab speedo/build/outputs/apk/release/*.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hiz-ekranlar
+          path: |
+            speedo/build/ekranlar/
+            speedo/build/reports/tests/
+          if-no-files-found: ignore
+      - name: Ekran görüntülerini paylaş
+        if: always() && startsWith(github.ref, 'refs/heads/deneme/')
+        run: |
+          cd speedo/build/ekranlar && git init -q && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Novay Hız ekran görüntüleri"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/deneme-ekranlar-hiz
+      # make_latest: false, çünkü Novay Sound kendi güncellemesini "son sürüm"den arıyor
+      - uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
+        with:
+          tag_name: hiz-v${{ steps.ver.outputs.version }}
+          name: Novay Hız v${{ steps.ver.outputs.version }}
+          body: |
+            .apk telefona kurulur (gösterge telefonda tam ekran açılır, Android Auto listesinde çıkmaz).
+            .aab Play Console'a (dahili test) yüklenir, telefona kurulmaz.
+          files: |
+            NovayHiz-v${{ steps.ver.outputs.version }}.apk
+            NovayHiz-v${{ steps.ver.outputs.version }}.aab
+          make_latest: false

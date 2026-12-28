@@ -3,6 +3,7 @@ name: APK Build
 on:
   push:
     branches: [main, 'deneme/**']   # deneme dallarında yayın yapılmaz, sadece test
+    paths-ignore: ['speedo/**', '.github/workflows/**']   # Novay Hız ayrı derlenir (hiz.yml)
   workflow_dispatch:
 
 permissions:

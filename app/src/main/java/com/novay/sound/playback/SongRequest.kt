@@ -4,8 +4,8 @@ import com.novay.sound.data.model.Song
 import com.novay.sound.util.TextFold
 
 /**
- * "Tarkan'dan Kuzu Kuzu çal": istenen tek şarkıyı bulur, ardına aynı şarkının başka kayıtlarını değil
- * benzer şarkıları koyar. Saf mantık: test edilebilir.
+ * "Tarkan'dan Kuzu Kuzu çal": arama sonuçları içinden istenen şarkıyı bulur. Arkasına ne geleceğini
+ * [VoiceQueue] seçer. Saf mantık: test edilebilir.
  */
 object SongRequest {
     private val songWord = Regex("\\s+(?:(?:adlı|isimli)\\s+)?(?:şarkısını|şarkısı|şarkıyı|parçasını|parçası|parçayı)$")
@@ -39,36 +39,8 @@ object SongRequest {
         return results.firstOrNull()
     }
 
-    /** Yalnız sanatçı adı söylendi ("tarkan"): o zaman sanatçının şarkıları çalınır. */
-    fun isArtistOnly(q: String, results: List<Song>): Boolean {
-        val f = plain(query(q))
-        return f.length >= 2 && results.take(5).count { plain(it.artist) == f } >= 2 && results.take(3).none { core(it.title) == f }
-    }
-
-    /** [seed]'den sonra çalınacaklar: aynı şarkının canlı, remix, cover kayıtları ve kendi içindeki kopyalar elenir. */
-    fun similar(seed: Song, candidates: List<Song>): List<Song> {
-        val seen = HashSet<String>()
-        return candidates.filter { it.id != seed.id && !sameSong(seed, it) && seen.add(core(it.title) + "|" + plain(it.artist)) }
-    }
-
-    fun sameSong(a: Song, b: Song): Boolean {
-        val x = core(a.title); val y = core(b.title)
-        if (x.isEmpty() || y.isEmpty()) return false
-        if (x == y) return true
-        // "Tarkan - Kuzu Kuzu" gibi sanatçı adı başlıkta kalmış kayıtlar
-        return x.length >= 6 && y.contains(x) && plain(b.title).contains(plain(a.artist)) && plain(a.artist).length >= 3
-    }
-
-    private val brackets = Regex("[(\\[{].*?[)\\]}]")
-    private val versions = Regex(
-        "(?<![\\p{L}])(?:feat|ft)\\.?\\s.*$|(?<![\\p{L}])(?:remix|mix|live|canlı|akustik|acoustic|cover|remastered|remaster|version|versiyon|" +
-            "official|video|klip|audio|lyrics?|sözleri|karaoke|enstrümantal|instrumental|slowed|reverb|sped up|konser)(?![\\p{L}])", RegexOption.IGNORE_CASE
-    )
-
-    /** Şarkı adının özü: "Kuzu Kuzu (Remix)" ve "KUZU-KUZU - Live" -> "kuzukuzu". */
-    fun core(title: String): String = plain(title.replace(brackets, " ").replace(versions, " ")).ifEmpty { plain(title) }
-
-    private fun plain(s: String) = TextFold.fold(s).filter { it.isLetterOrDigit() }
+    /** [seed]'den sonra çalınacaklar: aynı şarkının başka kayıtları ve kopyalar elenir. */
+    fun similar(seed: Song, candidates: List<Song>): List<Song> = VoiceQueue.build(listOf(seed), candidates).drop(1)
 
     /** Söylenen her kelime metinde bir kelimenin başında geçiyor mu? */
     private fun has(text: String, said: String): Boolean {

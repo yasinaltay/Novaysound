@@ -4,8 +4,6 @@ import com.novay.sound.data.model.Song
 import com.novay.sound.playback.SongRequest
 import com.novay.sound.playback.VoiceCommand
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SongRequestTest {
@@ -32,12 +30,5 @@ class SongRequestTest {
             s("5", "Tarkan - Kuzu Kuzu Harbiye", "Netd"), s("6", "Şımarık", "Tarkan"), s("7", "Şımarık (Official Video)", "Tarkan"), s("8", "Yalan", "Kenan Doğulu")
         ))
         assertEquals(listOf("6", "8"), next.map { it.id })
-    }
-
-    @Test fun sadeceSanatci() {
-        val r = listOf(kuzu, s("2", "Şımarık", "Tarkan"), s("3", "Yolla", "Tarkan"))
-        assertTrue(SongRequest.isArtistOnly("tarkan", r))
-        assertFalse(SongRequest.isArtistOnly("kuzu kuzu", r))
-        assertFalse(SongRequest.isArtistOnly("tarkan kuzu", r))
     }
 }

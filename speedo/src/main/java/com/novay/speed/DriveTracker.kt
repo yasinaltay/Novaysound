@@ -1,0 +1,140 @@
+package com.novay.speed
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/**
+ * GPS hızı, yolculuk ve hız sınırı. Sınır, telefona indirilen harita karesinden (yaklaşık 2 x 2 km)
+ * gidiş yönüne göre bulunur: sunucuya tam konum gönderilmez.
+ */
+class DriveTracker(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val settings: Settings,
+    private val onFix: (Location) -> Unit
+) {
+    companion object {
+        private val PERMISSIONS = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        fun hasPermission(c: Context) = PERMISSIONS.any { c.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+    }
+
+    private var lm: LocationManager? = null
+    private var lastFixAt = 0L
+    private var savedAt = 0L
+    private var limitFoundAt = 0L
+    private var roadId: Long? = null
+    private var loading: Job? = null
+    private val store = RoadTileStore(File(context.cacheDir, "roads"))
+    private val tiles = LinkedHashMap<RoadTile, List<Road>>()
+    /** İndirilemeyen kare: (deneme sayısı, bir sonraki deneme zamanı). */
+    private val failed = HashMap<RoadTile, Pair<Int, Long>>()
+    private val trip = TripMeter(settings.trip)
+
+    var last: Location? = null
+        private set
+    var speed = 0
+        private set
+    var limit: Int? = null
+        private set
+    /** Tünelde ya da sinyal yokken eski hız ekranda kalmasın. */
+    val hasFix get() = lastFixAt > 0 && SystemClock.elapsedRealtime() - lastFixAt <= 5_000
+    val tripMeters get() = trip.metersAt(System.currentTimeMillis())
+    val tripMinutes get() = trip.minutes(System.currentTimeMillis())
+
+    private val listener = LocationListener { onLocation(it) }
+
+    @SuppressLint("MissingPermission")
+    fun start() {
+        if (lm != null || !hasPermission(context)) return
+        val m = context.getSystemService(LocationManager::class.java) ?: return
+        val fine = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        // GPS sonradan açılırsa da çalışsın diye açık olup olmadığına bakılmaz
+        val provider = when {
+            fine && LocationManager.GPS_PROVIDER in m.allProviders -> LocationManager.GPS_PROVIDER
+            Build.VERSION.SDK_INT >= 31 -> LocationManager.FUSED_PROVIDER
+            else -> LocationManager.NETWORK_PROVIDER
+        }
+        runCatching { m.requestLocationUpdates(provider, 1_000L, 0f, listener, Looper.getMainLooper()) }
+            .onSuccess { lm = m }
+            .onFailure { Log.w("NovayHiz", "Konum başlatılamadı", it) }
+    }
+
+    fun stop() {
+        runCatching { lm?.removeUpdates(listener) }
+        lm = null
+        loading?.cancel()
+        settings.trip = trip.save()
+    }
+
+    fun onLocation(loc: Location) {
+        val now = SystemClock.elapsedRealtime()
+        lastFixAt = now
+        last = loc
+        val kmh = if (loc.hasSpeed()) loc.speed * 3.6f else 0f
+        // Dururken GPS titremesi: 3 km/h altı 0
+        speed = if (kmh < 3f) 0 else kmh.roundToInt()
+        trip.onFix(loc.latitude, loc.longitude, kmh, System.currentTimeMillis())
+        if (now - savedAt > 15_000) { savedAt = now; settings.trip = trip.save() }
+        updateLimit(loc, kmh, now)
+        onFix(loc)
+    }
+
+    private fun updateLimit(loc: Location, kmh: Float, now: Long) {
+        val here = RoadTile.of(loc.latitude, loc.longitude)
+        val moving = kmh >= 10f
+        val bearing = if (moving && loc.hasBearing()) loc.bearing else null
+        // Kareden çıkmadan sıradakini hazırla: 40 sn (en az 500 m) ilerisi
+        val ahead = bearing?.let {
+            val d = max(500.0, loc.speed * 40.0) / 111_320.0
+            val r = Math.toRadians(it.toDouble())
+            RoadTile.of(loc.latitude + d * cos(r), loc.longitude + d * sin(r) / cos(Math.toRadians(loc.latitude)))
+        }
+        load(here, ahead)
+
+        if (!moving && limit != null) return
+        val m = tiles[here]?.let { RoadMatcher.match(it, loc.latitude, loc.longitude, bearing, roadId) }
+        when {
+            m?.limit != null -> { limit = m.limit; limitFoundAt = now; roadId = m.roadId }
+            // Yol belli ama sınırı haritada yok: eski yolun sınırını gösterme
+            m != null -> { roadId = m.roadId; if (now - limitFoundAt > 5_000) limit = null }
+            now - limitFoundAt > 20_000 -> { limit = null; roadId = null }
+        }
+    }
+
+    private fun load(vararg wanted: RoadTile?) {
+        if (loading?.isActive == true) return
+        val now = SystemClock.elapsedRealtime()
+        val t = wanted.firstOrNull { it != null && it !in tiles && (failed[it]?.second ?: 0L) <= now } ?: return
+        loading = scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { store.load(t) } }
+            r.onSuccess {
+                failed.remove(t)
+                tiles[t] = it
+                while (tiles.size > 6) tiles.remove(tiles.keys.first())
+            }.onFailure {
+                // Sunucular yoğun olabilir: 30 sn, 1 dk, 2 dk, en fazla 5 dk arayla dene
+                val n = (failed[t]?.first ?: 0) + 1
+                failed[t] = n to SystemClock.elapsedRealtime() + minOf(300_000L, 30_000L shl (n - 1).coerceAtMost(4))
+            }
+        }
+    }
+}

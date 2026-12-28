@@ -1418,7 +1418,7 @@ class PlaybackService : MediaLibraryService() {
      *  - "<liste adı>" -> kendi çalma listen
      *  - "TRT FM aç", "Power radyo" -> radyo istasyonu
      *  - "Tarkan radyosu" -> o sanatçı/şarkıdan sonsuz radyo
-     *  - diğer her şey -> arama
+     *  - "Tarkan çal" -> sanatçının şarkıları   - "Tarkan'dan Kuzu Kuzu" -> o şarkı, sonra benzerleri
      */
     private suspend fun playFromSearch(query: String): MediaItemsWithStartPosition {
         val tr = java.util.Locale.forLanguageTag("tr")
@@ -1465,13 +1465,16 @@ class PlaybackService : MediaLibraryService() {
         return songThenSimilar(q.ifBlank { query })
     }
 
-    /** Tek şarkı istendi: önce o, sonra benzer türde şarkılar (arama sonucundaki öbür kayıtları değil). */
+    /** Şarkı istendi: önce o, arkasından benzerleri. Sadece sanatçı söylendiyse onun şarkıları. */
     private suspend fun songThenSimilar(q: String): MediaItemsWithStartPosition {
         val found = searchSongs(SongRequest.query(q))
-        if (SongRequest.isArtistOnly(q, found)) return list(found)
-        val seed = SongRequest.pick(q, found) ?: return list(emptyList())
-        val similar = runCatching { youtube.radio(seed.id) }.getOrDefault(emptyList())
-        // Benzerler gelmediyse sonuçlardaki başka şarkılar
-        return list(listOf(seed) + SongRequest.similar(seed, similar).ifEmpty { SongRequest.similar(seed, found) })
+        val top = found.firstOrNull() ?: return list(found)
+        if (VoiceQueue.isArtistOnly(q, top)) return list(VoiceQueue.build(found, emptyList()))
+        val seed = SongRequest.pick(q, found) ?: top
+        // Benzerler gecikirse müzik beklemesin: sıra bitince "Sonsuz radyo" zaten ekler
+        // (ağ isteği yarıda kesilemediği için ayrı işte: 6 sn dolunca onu beklemeden devam edilir)
+        val radio = scope.async { runCatching { youtube.radio(seed.id) }.getOrDefault(emptyList()) }
+        val similar = kotlinx.coroutines.withTimeoutOrNull(6_000) { radio.await() }.orEmpty()
+        return list(VoiceQueue.build(listOf(seed) + found.filter { it.id != seed.id }, similar))
     }
 }
