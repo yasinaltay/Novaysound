@@ -1,15 +1,23 @@
 import com.novay.sound.voice.*
 import java.io.File
-// Şimdiki sistem: her dosyada kaç kez uyandı?
+
 fun main() {
-    val e = WakeEngine(File("model")); val t = HashMap<String, DoubleArray>()
-    File("list.txt").readLines().filter { it.isNotBlank() }.forEach { l ->
+    val tag = System.getProperty("tag"); val e = WakeEngine(File("model")); val t = java.util.TreeMap<String, DoubleArray>()
+    val want = listOf("", "Play:tarkan", "Play:sezen", "Next", "Previous", "Pause", "Resume", "Louder", "Quieter", "Like")
+    val lines = File("list.txt").readLines().filter { it.isNotBlank() }; val t0 = System.nanoTime(); var audio = 0.0
+    lines.forEach { l ->
         val (f, group) = l.split("|")
-        val b = File(f).readBytes(); val s = ShortArray((b.size - 44) / 2 + 32000) { i -> if (44 + i * 2 + 1 < b.size) ((b[45 + i * 2].toInt() shl 8) or (b[44 + i * 2].toInt() and 255)).toShort() else 0 }
-        var woke = 0; var i = 0; val buf = ShortArray(1600)
+        val b = File(f).readBytes(); val s = ShortArray((b.size - 44) / 2 + 32000) { i -> if (45 + i * 2 < b.size) ((b[45 + i * 2].toInt() shl 8) or (b[44 + i * 2].toInt() and 255)).toShort() else 0 }
+        val got = ArrayList<String>(); var i = 0; val buf = ShortArray(1600)
         while (i < s.size) { val n = minOf(1600, s.size - i); s.copyInto(buf, 0, i, i + n); i += n
-            e.feed(buf, n).forEach { if (it is WakeEngine.Event.Command || it is WakeEngine.Event.Woke) woke++ } }
-        val r = t.getOrPut(group) { DoubleArray(4) }; r[0] += if (woke > 0) 1.0 else 0.0; r[1] += 1.0; r[2] += woke.toDouble(); r[3] += s.size / 16000.0 / 3600
+            e.feed(buf, n).forEach { when (it) { is WakeEngine.Event.Command -> got += (it.action as? VoiceAction.Play)?.let { p -> "Play:" + p.query } ?: it.action.toString(); WakeEngine.Event.Woke -> got += "Woke"; WakeEngine.Event.Checking -> got += "?"; else -> {} } } }
+        audio += s.size / 16000.0
+        val r = t.getOrPut(group) { DoubleArray(6) }; val real = got.filter { it != "?" }; val cmd = real.filter { it != "Woke" }
+        if (real.isNotEmpty()) r[0]++; r[1]++; r[2] += real.size.toDouble(); r[3] += s.size / 16000.0 / 3600; r[5] += got.count { it == "?" }.toDouble()
+        val j = Regex("_[nm](\\d+)_").find(f)?.groupValues?.get(1)?.toInt()
+        if (j != null) { val w = want[j]; if (if (w == "") cmd.isEmpty() && "Woke" in real else cmd.firstOrNull()?.startsWith(w) == true) r[4]++ }
+        else if (real.isNotEmpty() && (group.startsWith("uzun") || group.endsWith("normal"))) println("YANLIS $tag $f $real")
     }
-    t.toSortedMap().forEach { (k, v) -> println("ESKI %-28s dosya %d/%d  olay %d  saat %.2f".format(k, v[0].toInt(), v[1].toInt(), v[2].toInt(), v[3])) }
+    t.forEach { (k, v) -> println("KARSI %-14s %-26s uyandi %d/%d dogru %d olay %d suphe %d saat %.1f".format(tag, k, v[0].toInt(), v[1].toInt(), v[4].toInt(), v[2].toInt(), v[5].toInt(), v[3])) }
+    println("KARSI %s hiz: %.0f sn / %.0f sn ses".format(tag, (System.nanoTime() - t0) / 1e9, audio))
 }

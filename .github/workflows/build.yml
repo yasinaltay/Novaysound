@@ -13,23 +13,26 @@ jobs:
       - uses: actions/cache/restore@v4
         with: {path: olcum/cache, key: ses-v1, fail-on-cache-miss: true}
       - uses: actions/download-artifact@v4
-        with: {pattern: 'tts*', path: olcum/tts, run-id: 52604893899, github-token: '${{ github.token }}'}
+        with: {name: ozellik, path: olcum/cache, run-id: 52609038415, github-token: '${{ github.token }}'}
       - timeout-minutes: 8
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc; sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg >/dev/null
           pip install -q edge-tts gtts onnxruntime soundfile scipy numpy 2>&1 | tail -2
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu 2>&1 | tail -2;  df -h . | tail -1; pip list 2>/dev/null | grep -iE "piper|onnx"
-      - run: python ozellik.py
-      - uses: actions/upload-artifact@v4
-        with: {name: ozellik, path: olcum/cache/ozellik.npz, retention-days: 3}
+      - run: python test_ayir.py
       - run: python egit.py
       - run: python sinav.py
-      - run: python yeni.py
       - name: eski sistem
         run: |
           curl -sSL -o m.zip https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip; unzip -q m.zip; mv vosk-model-small-tr-0.3 model; mkdir -p lib
           M=https://repo1.maven.org/maven2; curl -sSL -o lib/vosk.jar $M/com/alphacephei/vosk/0.3.45/vosk-0.3.45.jar; curl -sSL -o lib/jna.jar $M/net/java/dev/jna/jna/5.13.0/jna-5.13.0.jar; curl -sSL -o lib/json.jar $M/org/json/json/20240303/json-20240303.jar
-          kotlinc k/*.kt -cp lib/vosk.jar:lib/jna.jar:lib/json.jar -include-runtime -d m.jar 2>&1 | grep error: ; java -cp m.jar:lib/vosk.jar:lib/jna.jar:lib/json.jar MainKt 2>/dev/null
+          curl -sSL -o lib/ort.jar $M/com/microsoft/onnxruntime/onnxruntime/1.20.0/onnxruntime-1.20.0.jar
+          CP=$(ls lib/*.jar | paste -sd:); for k in k k2; do kotlinc $k/*.kt -cp $CP -include-runtime -d $k.jar 2>&1 | grep error: || true; done
+          java -Dtag=ESKI -cp k.jar:$CP MainKt >e0.txt 2>/dev/null & 
+          java -Dtag=y0.7 -Dthr=0.7 -Dsure=2 -cp k2.jar:$CP MainKt >e1.txt 2>e1.err &
+          java -Dtag=y0.85 -Dthr=0.85 -Dsure=2 -cp k2.jar:$CP MainKt >e2.txt 2>/dev/null &
+          java -Dtag=y0.85s -Dthr=0.85 -Dsure=0.95 -cp k2.jar:$CP MainKt >e3.txt 2>/dev/null &
+          wait; tail -5 e1.err; cat e?.txt; java -Dtag=y0.5s -Dthr=0.5 -Dsure=0.95 -cp k2.jar:$CP MainKt 2>/dev/null
       - name: sonucu dala koy
         run: |
           mkdir -p sonuc; cp model.bin cache/*.tflite sonuc/; git add -f sonuc; git -c user.name=ci -c user.email=ci@localhost commit -qm "Model" || exit 0; git pull -q --rebase; git push -q
