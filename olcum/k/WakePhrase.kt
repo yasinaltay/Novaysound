@@ -18,6 +18,30 @@ object WakePhrase {
     /** Hafif dinleme uyandırma sözüne benzer bir şey duydu mu? */
     fun suspicious(grammarText: String): Boolean = suspect.containsMatchIn(grammarText)
 
+    /** Kısa komutlara odaklı dinleme: yankılı ve kısık seste serbest tanımadan daha güvenilir. */
+    const val COMMANDS = "[\"hey müzik\",\"hey no vay\",\"hey no bay\",\"hey no may\",\"hey no ay\",\"hey nur ay\"," +
+        "\"sonraki şarkı\",\"önceki şarkı\",\"dur\",\"durdur\",\"devam et\",\"sesi aç\",\"sesi kıs\",\"bunu beğendim\",\"hey\",\"[unk]\"]"
+
+    private val commandText = Regex("^(?:\\[unk] )*hey (?:müzik|(?:no|nur) (?:vay|bay|may|ay)) ([^\\[]+)$")
+    private val musicOnly = Regex("^(?:\\[unk] )*hey müzik(?: .*)?$")
+
+    /**
+     * Üç dinleyicinin ortak kararı. [heard]: serbest tanıma, [light]: şüpheyi başlatan hafif tanıma,
+     * [commands]: [COMMANDS] ile duyulan. [awake]: bip verildi, komut bekleniyor.
+     */
+    fun decide(heard: String, light: String, commands: String, awake: Boolean): Result {
+        val free = decide(heard, light)
+        // "… çal" açıkça duyulduysa şarkı isteğidir
+        if (free is Result.Do && free.action is VoiceAction.Play && VoiceAction.saysPlay(heard)) return free
+        val said = commandText.find(commands)?.groupValues?.get(1) ?: commands.takeIf { awake && '[' !in it }
+        said?.trim()?.let { VoiceAction.parse(it, sure = false) }?.let { return Result.Do(it) }
+        if (free is Result.Do && (free.action !is VoiceAction.Play || awake || VoiceAction.endsLikePlay(heard))) return free
+        if (awake) VoiceAction.parse(heard, sure = true)?.let { return Result.Do(it) }
+        if (free == Result.Wait) return free
+        // "Hey müzik" iki dinleyicide de kesin, gerisi anlaşılmadı: sessiz kalma, komutu sor
+        return if (!awake && "hey müzik" in light && musicOnly.matches(commands)) Result.Wait else Result.Ignore
+    }
+
     sealed interface Result {
         data class Do(val action: VoiceAction) : Result
         /** Söz tek başına söylendi: komut bekle. */

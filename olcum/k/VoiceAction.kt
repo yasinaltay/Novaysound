@@ -25,6 +25,9 @@ sealed interface VoiceAction {
         private val playEnd = Regex("\\s+(çal|çalsana|çalar mısın|aç|oynat|dinlet|çam|can|cam|çan|çağ|çağın|çağı|çaldı|çalın|sal|ağaç|kaç)$")
         private val realPlay = Regex("\\s+(çal|çalsana|çalar mısın|aç|oynat|dinlet)$")
 
+        fun saysPlay(s: String) = realPlay.containsMatchIn(" $s")
+        fun endsLikePlay(s: String) = playEnd.containsMatchIn(" $s")
+
         private val radio = Regex("(^| )(radyo|radyosu|fm)( |$)")
 
         /** [sure] değilse yalnız açık bir komut kabul edilir: konuşurken yanlışlıkla şarkı değişmesin. */

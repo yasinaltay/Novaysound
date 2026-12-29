@@ -18,4 +18,4 @@ jobs:
           mkdir -p lib; curl -sSL -o lib/vosk.jar https://repo1.maven.org/maven2/com/alphacephei/vosk/0.3.45/vosk-0.3.45.jar; curl -sSL -o lib/jna.jar https://repo1.maven.org/maven2/net/java/dev/jna/jna/5.13.0/jna-5.13.0.jar; curl -sSL -o lib/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
           which kotlinc; kotlinc k/*.kt -cp lib/vosk.jar:lib/jna.jar:lib/json.jar -include-runtime -d m.jar 2>&1 | grep -v warning | head
           java -cp m.jar:lib/vosk.jar:lib/jna.jar:lib/json.jar MainKt 2>/dev/null
-          kotlinc kold/*.kt -cp lib/vosk.jar:lib/jna.jar:lib/json.jar -include-runtime -d mo.jar 2>&1 | grep error: ; java -cp mo.jar:lib/vosk.jar:lib/jna.jar:lib/json.jar MainKt 2>/dev/null | grep TOPLAM | sed 's/^/ESKI /'
+          kotlinc kold/*.kt -cp lib/vosk.jar:lib/jna.jar:lib/json.jar -include-runtime -d mo.jar 2>&1 | grep error: || true; java -cp mo.jar:lib/vosk.jar:lib/jna.jar:lib/json.jar MainKt 2>/dev/null | grep TOPLAM | sed 's/^/ESKI /'
