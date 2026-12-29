@@ -250,7 +250,10 @@ fun SettingsScreen(
         }
 
         SettingsCard("Sesli komut", Ph.Mic, "Dokunmadan \"Hey Müzik\"") {
-            com.novay.sound.voice.HeyNovaySection(s.on(Toggle.HEY_NOVAY), vm.okHttp) { vm.setToggle(Toggle.HEY_NOVAY, it) }
+            com.novay.sound.voice.HeyNovaySection(
+                on = s.on(Toggle.HEY_NOVAY), onBattery = s.on(Toggle.HEY_NOVAY_BATTERY), client = vm.okHttp,
+                onBatteryChange = { vm.setToggle(Toggle.HEY_NOVAY_BATTERY, it) }, onChange = { vm.setToggle(Toggle.HEY_NOVAY, it) }
+            )
         }
 
         SettingsCard("Bluetooth", Ph.Headphones, "Araba ya da kulaklık bağlanınca çal") { BluetoothSection(s, vm) }

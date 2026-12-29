@@ -56,7 +56,7 @@ private fun TryArea() {
 
 /** Ayarlar: "Hey Novay" aç/kapat, mikrofon izni ve ses modelini indirme. */
 @Composable
-fun HeyNovaySection(on: Boolean, client: OkHttpClient, onChange: (Boolean) -> Unit) {
+fun HeyNovaySection(on: Boolean, onBattery: Boolean, client: OkHttpClient, onBatteryChange: (Boolean) -> Unit, onChange: (Boolean) -> Unit) {
     val context = LocalContext.current
     val progress by VoiceModel.progress.collectAsStateWithLifecycle()
     val state by WakeService.state.collectAsStateWithLifecycle()
@@ -75,12 +75,12 @@ fun HeyNovaySection(on: Boolean, client: OkHttpClient, onChange: (Boolean) -> Un
     }
     LifecycleResumeEffect(Unit) { check++; onPauseOrDispose { } }
 
-    LaunchedEffect(on, allowed, attempt) {
+    LaunchedEffect(on, onBattery, allowed, attempt) {
         if (!on || !allowed) return@LaunchedEffect
         error = null
         runCatching { VoiceModel.install(context.applicationContext, client) }
             .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error = it.message ?: "İndirilemedi" }
-            .onSuccess { WakeService.startIfAllowed(context, true) }
+            .onSuccess { WakeService.startIfAllowed(context, true, onBattery) }
     }
 
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -100,17 +100,26 @@ fun HeyNovaySection(on: Boolean, client: OkHttpClient, onChange: (Boolean) -> Un
             progress != null -> "Ses modeli iniyor: %${(progress!! * 100).toInt()} (bir kez, 35 MB)"
             state == WakeService.State.STARTING -> "Hazırlanıyor…"
             state != WakeService.State.OFF -> "✓ Şu an dinliyor"
+            onBattery -> "Hazır"
             else -> "Hazır. Telefonu şarja takınca ya da Araç modunu açınca dinler"
         }
         Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         progress?.let { p -> LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) }
         if (!allowed) TextButton(onClick = { launcher.launch(Manifest.permission.RECORD_AUDIO) }) { Text("İzin ver") }
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text("Şarjda değilken de dinle", style = MaterialTheme.typography.bodyLarge)
+                Text("Pil daha hızlı biter", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = onBattery, onCheckedChange = onBatteryChange)
+        }
         if (state != WakeService.State.OFF && state != WakeService.State.STARTING) TryArea()
         if (error != null) TextButton(onClick = { attempt++ }) { Text("Tekrar dene") }
     }
     Text(
         "\"Hey Müzik\" daha iyi anlaşılıyor. Komutlar: … çal, … aç, sonraki şarkı, önceki şarkı, dur, devam et, sesi aç, sesi kıs, bunu beğendim.\n" +
-            "Yalnız telefon şarjdayken ya da Araç modu ekranı açıkken dinler. Şarjdayken uygulamayı bir kez açman yeter, sonra ekran kapansa da dinler. " +
+            (if (onBattery) "Uygulamayı bir kez açman yeter, sonra ekran kapansa da dinler. Durdurmak için bildirimdeki Durdur'a bas. "
+            else "Yalnız telefon şarjdayken ya da Araç modu ekranı açıkken dinler. Şarjdayken uygulamayı bir kez açman yeter, sonra ekran kapansa da dinler. ") +
             "Ses telefonda işlenir, kaydedilmez ve gönderilmez.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp)
     )

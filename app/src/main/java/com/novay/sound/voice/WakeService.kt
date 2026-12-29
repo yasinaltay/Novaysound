@@ -39,12 +39,14 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * "Hey Novay" (deneysel): dokunmadan sesli komut. Yalnız Araç modu ekranı açıkken ya da telefon şarjdayken dinler.
+ * "Hey Novay" (deneysel): dokunmadan sesli komut. Araç modu ekranı açıkken ya da telefon şarjdayken dinler;
+ * ayarı açıksa pilde de.
  * Android, mikrofonu yalnız uygulama ekrandayken başlatmaya izin verir: [startIfAllowed] ekrandan çağrılır,
  * sonra ekran kapansa da dinleme sürer.
  */
@@ -61,7 +63,10 @@ class WakeService : Service() {
     @Volatile private var running = false
 
     private val power = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = stopIfNotNeeded()
+        override fun onReceive(context: Context, intent: Intent) {
+            // Pil bilgisi yayından biraz sonra güncellenebilir
+            scope.launch { kotlinx.coroutines.delay(1_000); stopIfNotNeeded() }
+        }
     }
 
     override fun onBind(intent: Intent?) = null
@@ -70,12 +75,18 @@ class WakeService : Service() {
         super.onCreate()
         player.attach(this)
         ContextCompat.registerReceiver(this, power, IntentFilter(Intent.ACTION_POWER_DISCONNECTED), ContextCompat.RECEIVER_EXPORTED)
-        scope.launch { settings.settings.map { it.on(Toggle.HEY_NOVAY) }.distinctUntilChanged().collect { if (!it) stopSelf() } }
-        scope.launch { carScreen.collect { stopIfNotNeeded() } }
+        scope.launch {
+            settings.settings.map { it.on(Toggle.HEY_NOVAY) to it.on(Toggle.HEY_NOVAY_BATTERY) }.distinctUntilChanged().collect { (on, battery) ->
+                onBattery = battery
+                if (!on) stopSelf() else stopIfNotNeeded()
+            }
+        }
+        scope.launch { carScreen.drop(1).collect { stopIfNotNeeded() } }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
+        onBattery = intent?.getBooleanExtra(EXTRA_BATTERY, false) == true
         try {
             ServiceCompat.startForeground(this, NOTIFICATION, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         } catch (e: Exception) {
@@ -91,7 +102,10 @@ class WakeService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun stopIfNotNeeded() { if (!needed(this)) stopSelf() }
+    /** Pilde dinleme ayarı; servis başlatılırken ekrandan gelir, sonra ayarlardan izlenir. */
+    private var onBattery = false
+
+    private fun stopIfNotNeeded() { if (!needed(this, onBattery)) stopSelf() }
 
     @SuppressLint("MissingPermission")
     private fun listen() {
@@ -213,6 +227,7 @@ class WakeService : Service() {
 
     companion object {
         private const val NOTIFICATION = 7301
+        private const val EXTRA_BATTERY = "battery"
         private const val ACTION_STOP = "com.novay.sound.action.STOP_WAKE"
 
         private val _state = MutableStateFlow(State.OFF)
@@ -236,15 +251,16 @@ class WakeService : Service() {
         fun hasPermission(context: Context) =
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-        private fun charging(context: Context) = context.getSystemService(BatteryManager::class.java)?.isCharging == true ||
+        // Fişe bakılır: BatteryManager.isCharging fiş çekilince bir süre daha doğru dönebilir
+        private fun charging(context: Context) =
             (context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
 
-        private fun needed(context: Context) = carScreen.value || charging(context)
+        private fun needed(context: Context, onBattery: Boolean) = onBattery || carScreen.value || charging(context)
 
         /** Uygulama ekrandayken çağrılır. [enabled]: ayar açık mı? */
-        fun startIfAllowed(context: Context, enabled: Boolean) {
-            if (!enabled || _state.value != State.OFF || !hasPermission(context) || !VoiceModel.isReady(context) || !needed(context)) return
-            runCatching { ContextCompat.startForegroundService(context, Intent(context, WakeService::class.java)) }
+        fun startIfAllowed(context: Context, enabled: Boolean, onBattery: Boolean) {
+            if (!enabled || _state.value != State.OFF || !hasPermission(context) || !VoiceModel.isReady(context) || !needed(context, onBattery)) return
+            runCatching { ContextCompat.startForegroundService(context, Intent(context, WakeService::class.java).putExtra(EXTRA_BATTERY, onBattery)) }
                 .onFailure { CrashLogger.log("Hey Novay başlatılamadı", it) }
         }
     }

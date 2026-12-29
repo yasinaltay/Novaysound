@@ -57,7 +57,7 @@ fun CarModeScreen(vm: MainViewModel, onClose: () -> Unit) {
     val wake by com.novay.sound.voice.WakeService.state.collectAsStateWithLifecycle()
     androidx.lifecycle.compose.LifecycleResumeEffect(heyNovay) {
         com.novay.sound.voice.WakeService.carScreen.value = true
-        com.novay.sound.voice.WakeService.startIfAllowed(view.context, heyNovay)
+        com.novay.sound.voice.WakeService.startIfAllowed(view.context, heyNovay, settings.on(com.novay.sound.data.settings.Toggle.HEY_NOVAY_BATTERY))
         onPauseOrDispose { com.novay.sound.voice.WakeService.carScreen.value = false }
     }
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->

@@ -80,6 +80,17 @@ class HeyNovayTest {
         Thread.sleep(1_000)
         tap(By.checkable(true), swipe = true)
         waitFor("Dinleme başlamadı: ${WakeService.state.value}", 120_000) { WakeService.state.value == WakeService.State.LISTENING }
+        // Fiş çekilince durur; "Şarjda değilken de dinle" açılınca pilde de dinler
+        fun state(what: String, s: WakeService.State) = waitFor("$what: ${WakeService.state.value}", 30_000) { WakeService.state.value == s }
+        device.executeShellCommand("dumpsys battery unplug")
+        state("Fiş çekildi, durmadı", WakeService.State.OFF)
+        waitFor("Pil ayarı yok", 25_000) {
+            val label = device.findObject(By.text("Şarjda değilken de dinle"))
+            val y = label?.visibleCenter?.y
+            val sw = if (y == null) null else device.findObjects(By.checkable(true)).minByOrNull { kotlin.math.abs(it.visibleCenter.y - y) }
+            if (sw == null) false else { val c = sw.visibleCenter; device.click(c.x, c.y); true }
+        }
+        state("Pilde başlamadı", WakeService.State.LISTENING)
         shot("h1_hey_novay_ayar")
         // Uygulama ekrandan çıkınca da sürmeli
         device.pressHome()
@@ -98,6 +109,7 @@ class HeyNovayTest {
         device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 3, 40)
         Thread.sleep(1_000)
         tap(By.checkable(true), swipe = true)
+        device.executeShellCommand("dumpsys battery reset")
         waitFor("Kapatılınca durmadı", 10_000) { WakeService.state.value == WakeService.State.OFF }
         device.pressHome()
     }

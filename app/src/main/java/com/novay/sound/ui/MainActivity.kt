@@ -72,7 +72,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startWake() = com.novay.sound.voice.WakeService.startIfAllowed(
-        this, vm.settings.value.on(com.novay.sound.data.settings.Toggle.HEY_NOVAY)
+        this, vm.settings.value.on(com.novay.sound.data.settings.Toggle.HEY_NOVAY),
+        vm.settings.value.on(com.novay.sound.data.settings.Toggle.HEY_NOVAY_BATTERY)
     )
 
     override fun onResume() {
