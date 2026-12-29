@@ -13,11 +13,13 @@ jobs:
       - uses: actions/cache/restore@v4
         id: c
         with: {path: olcum/cache, key: uyandirma-v1}
-      - run: |
+      - timeout-minutes: 8
+        run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc; sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg >/dev/null
           pip install -q piper-tts edge-tts gtts onnxruntime soundfile scipy numpy 2>&1 | tail -2
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu 2>&1 | tail -2; mkdir -p cache; df -h . | tail -1; pip list 2>/dev/null | grep -iE "piper|onnx"
       - name: indir
+        timeout-minutes: 60
         if: steps.c.outputs.cache-hit != 'true'
         run: |
           B=https://github.com/dscripka/openWakeWord/releases/download/v0.5.1
