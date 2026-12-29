@@ -14,12 +14,11 @@ def run(j):
         if r.returncode==0 and os.path.getsize(f"w/{n}.mp3")>0: break
     else: return []
     out=[]
-    mus="aevalsrc='0.25*sin(2*PI*220*t)*(0.6+0.4*sin(2*PI*2*t))+0.2*sin(2*PI*277*t)+0.2*sin(2*PI*330*t)+0.25*sin(2*PI*110*t)*gt(sin(2*PI*2*t)\\,0.3)+0.12*(random(0)-0.5)*gt(sin(2*PI*4*t)\\,0.7)':s=16000:d=12"
-    for k,vol in (("sessiz",0),("muzik",0.12),("yuksekmuzik",0.35)):
+    # Sesli komut mikrofonu: yükseltilmemiş, kısık; oda yankısı ve hafif uğultu ile
+    for k,db in (("rms3000",0),("rms300",-20),("rms100",-30),("rms40",-38)):
         o=f"w/{n}_{k}.wav"
-        if vol==0: a=["ffmpeg","-y","-loglevel","error","-i",f"w/{n}.mp3","-af","adelay=1500,apad=pad_dur=1","-ar","16000","-ac","1","-bitexact","-map_metadata","-1",o]
-        else: a=["ffmpeg","-y","-loglevel","error","-i",f"w/{n}.mp3","-f","lavfi","-i",mus,"-filter_complex",f"[0]aresample=16000,adelay=1500,apad=pad_dur=1[a];[1]volume={vol}[b];[a][b]amix=inputs=2:duration=first:normalize=0","-ac","1","-bitexact","-map_metadata","-1",o]
+        a=["ffmpeg","-y","-loglevel","error","-i",f"w/{n}.mp3","-f","lavfi","-i","anoisesrc=color=pink:amplitude=0.0012:r=16000:d=12","-filter_complex",f"[0]aresample=16000,loudnorm=I=-20:TP=-3,aresample=16000,aecho=0.9:0.6:23|47|71:0.35|0.22|0.12,volume={db}dB,adelay=1500,apad=pad_dur=1[a];[a][1]amix=inputs=2:duration=first:normalize=0","-ac","1","-ar","16000","-bitexact","-map_metadata","-1",o]
         subprocess.run(a,check=True); out.append(f"{o}|{w}|{g} {k}")
     return out
 with ThreadPoolExecutor(8) as p: L=[x for r in p.map(run,jobs) for x in r]
-open("list.txt","w").write("\n".join(L)); print("TOPLAM dosya",len(L),"beklenen",len(jobs)*3)
+open("list.txt","w").write("\n".join(L)); print("TOPLAM dosya",len(L),"beklenen",len(jobs)*4)
