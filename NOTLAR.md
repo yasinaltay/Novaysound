@@ -6,7 +6,7 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 
 ## Proje
 
-- `app/`: Novay Sound, Android müzik uygulaması (`com.novay.sound`). `main`'deki sürüm 0.23.0.
+- `app/`: Novay Sound, Android müzik uygulaması (`com.novay.sound`). `main`'deki sürüm 0.23.1.
 - `speedo/`: Novay Hız, ayrı hız göstergesi uygulaması (`com.novay.speed`). `main`'deki sürüm 2.2.0.
 
 ## Çalışma düzeni
@@ -15,10 +15,11 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 - `main` dalına gönderim derleme başlatır: `app` için `build.yml`, `speedo` için `hiz.yml`. Yalnızca not değiştiyse kayıt mesajına `[skip ci]` yaz.
 - Testler sanal Android telefonda çalışır, yalnızca Android'de çıkan hatalar için.
 
-## Güncel durum (28.12.2026)
+## Güncel durum (29.12.2026)
 
-- Son iş: v0.23.0, Novay Hız 2.2 ve sesle istenen şarkının benzerleri `main`'de birleştirildi.
+- v0.23.1: "Hey Müzik" kısık ve yankılı mikrofon sesinde de duyuyor. Ayarlar > Sesli komut içinde deneme alanı var.
+- Sesli komut kodu `app/.../voice/`, testleri `WakePhraseTest` ve `HeyNovayTest`.
 
 ## Açık işler
 
-- Kayıtlı açık iş bulunamadı.
+- "Hey Müzik" kullanıcının telefonunda ve arabasında denenecek.
