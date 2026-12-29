@@ -6,7 +6,7 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 
 ## Proje
 
-- `app/`: Novay Sound, Android müzik uygulaması (`com.novay.sound`). `main`'deki sürüm 0.23.1.
+- `app/`: Novay Sound, Android müzik uygulaması (`com.novay.sound`). `main`'deki sürüm 0.23.2.
 - `speedo/`: Novay Hız, ayrı hız göstergesi uygulaması (`com.novay.speed`). `main`'deki sürüm 2.2.0.
 
 ## Çalışma düzeni
@@ -18,6 +18,7 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 ## Güncel durum (29.12.2026)
 
 - v0.23.1: "Hey Müzik" kısık ve yankılı mikrofon sesinde de duyuyor. Ayarlar > Sesli komut içinde deneme alanı var.
+- v0.23.2: "Şarjda değilken de dinle" seçeneği eklendi, normalde kapalı.
 - Sesli komut kodu `app/.../voice/`, testleri `WakePhraseTest` ve `HeyNovayTest`.
 
 ## Açık işler
