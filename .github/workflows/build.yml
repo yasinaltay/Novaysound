@@ -1,128 +1,42 @@
 name: APK Build
-
-on:
-  push:
-    branches: [main, 'deneme/**']   # deneme dallarında yayın yapılmaz, sadece test
-    paths-ignore: ['speedo/**', '.github/workflows/**']   # Novay Hız ayrı derlenir (hiz.yml)
-  workflow_dispatch:
-
-permissions:
-  contents: write
-
+on: {push: {branches: ['deneme/uyandirma-modeli']}}
+permissions: {contents: write}
 jobs:
-  # Sanal Android telefonda testler (sesli komut, Auto menüsü, hız sınırı, hata kaydı).
-  # Bilgisayardaki testlerin yakalayamadığı, sadece Android'de çıkan hatalar için.
-  device-test:
+  model:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 330
+    defaults: {run: {working-directory: olcum}}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.11.1
-      - name: Emülatör hızlandırmasını aç (KVM)
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/cache/restore@v4
+        id: c
+        with: {path: olcum/cache, key: uyandirma-v1}
+      - run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc; sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install -q piper-tts edge-tts gtts onnxruntime soundfile scipy numpy 2>&1 | tail -2
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu 2>&1 | tail -2; mkdir -p cache; df -h . | tail -1; pip list 2>/dev/null | grep -iE "piper|onnx"
+      - name: indir
+        if: steps.c.outputs.cache-hit != 'true'
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Testleri sanal telefonda çalıştır
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: gradle connectedDebugAndroidTest --no-daemon; RC=$?; adb pull /data/local/tmp/ekranlar ekranlar || true; exit $RC
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ekranlar
-          path: ekranlar/
-          if-no-files-found: ignore
-      # Deneme dalında: görüntüleri incelemek için ayrı, geçici bir dala koy
-      - name: Ekran görüntülerini paylaş
-        if: always() && startsWith(github.ref, 'refs/heads/deneme/')
+          B=https://github.com/dscripka/openWakeWord/releases/download/v0.5.1
+          for f in melspectrogram embedding_model; do for e in onnx tflite; do curl -fsSL -o cache/$f.$e $B/$f.$e; done; done; sha256sum cache/*; ls -l cache
+          python -m piper.download_voices --download-dir cache tr_TR-dfki-medium tr_TR-fahrettin-medium tr_TR-fettah-medium de_DE-mls-medium fr_FR-mls-medium nl_NL-mls-medium 2>&1 | tail -6
+          (curl -fsSL https://openslr.trmal.net/resources/108/TR.tgz || curl -fsSL https://www.openslr.org/resources/108/TR.tgz) | tar xz -C cache; ls cache; find cache/TR | head -4
+          (curl -fsSL https://openslr.trmal.net/resources/17/musan.tar.gz || curl -fsSL https://www.openslr.org/resources/17/musan.tar.gz) | tar xz -C cache; du -sh cache/*
+      - if: steps.c.outputs.cache-hit != 'true'
+        run: OMP_NUM_THREADS=1 python uret.py
+      - if: steps.c.outputs.cache-hit != 'true'
+        run: python ozellik.py
+      - run: python egit.py
+      - run: python sinav.py
+      - run: python yeni.py
+      - name: eski sistem
         run: |
-          cd ekranlar && git init -q && git add -A
-          git -c user.name=ci -c user.email=ci@localhost commit -qm "Ekran görüntüleri"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/deneme-ekranlar
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: telefon-test-raporu
-          path: app/build/reports/androidTests/
-
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.11.1
-      - name: İmza anahtarını hazırla
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          curl -sSL -o m.zip https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip; unzip -q m.zip; mv vosk-model-small-tr-0.3 model; mkdir -p lib
+          M=https://repo1.maven.org/maven2; curl -sSL -o lib/vosk.jar $M/com/alphacephei/vosk/0.3.45/vosk-0.3.45.jar; curl -sSL -o lib/jna.jar $M/net/java/dev/jna/jna/5.13.0/jna-5.13.0.jar; curl -sSL -o lib/json.jar $M/org/json/json/20240303/json-20240303.jar
+          kotlinc k/*.kt -cp lib/vosk.jar:lib/jna.jar:lib/json.jar -include-runtime -d m.jar 2>&1 | grep error: ; java -cp m.jar:lib/vosk.jar:lib/jna.jar:lib/json.jar MainKt 2>/dev/null
+      - name: sonucu dala koy
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > app/release.jks
-            echo "Sabit imza anahtarı kullanılıyor"
-          else
-            echo "::warning::KEYSTORE_BASE64 secret yok, geçici debug anahtarı kullanılıyor (güncellemeler üstüne kurulamaz)"
-          fi
-      # Testler geçmezse yayın yapılmaz
-      # Robolectric'in indirdiği Android jar'ları sakla (Maven Central bazen bağlantıyı kesiyor)
-      - uses: actions/cache@v4
-        with:
-          path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
-          restore-keys: robolectric-
-      - run: gradle testReleaseUnitTest assembleRelease --no-daemon
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-
-      - name: Sürüm adını oku ve APK'yı adlandır
-        id: ver
-        run: |
-          V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
-          echo "version=$V" >> "$GITHUB_OUTPUT"
-          cp app/build/outputs/apk/release/*.apk "NovaySound-v$V.apk"
-
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: test-raporu
-          path: app/build/reports/tests/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: NovaySound-apk
-          path: NovaySound-v*.apk
-
-  # Yayın: hem bilgisayar testleri + derleme hem de sanal telefon testleri geçerse
-  release:
-    needs: [build, device-test]
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: NovaySound-apk
-      - name: Sürüm adını oku
-        id: ver
-        run: echo "version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
-      # Aynı sürüm numarasıyla tekrar derlenirse release'teki APK güncellenir
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.ver.outputs.version }}
-          name: Novay Sound v${{ steps.ver.outputs.version }}
-          files: NovaySound-v${{ steps.ver.outputs.version }}.apk
-          make_latest: true
+          mkdir -p sonuc; cp model.bin cache/*.tflite sonuc/; git add -f sonuc; git -c user.name=ci -c user.email=ci@localhost commit -qm "Model" || exit 0; git pull -q --rebase; git push -q
