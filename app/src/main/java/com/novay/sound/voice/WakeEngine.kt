@@ -35,18 +35,44 @@ class WakeEngine(modelDir: File) : Closeable {
     /** Son [KEEP] parça: şüphelenince sözün başı da yazıya dökülsün. */
     private val recent = ArrayDeque<ShortArray>()
 
+    /** Mikrofonun ham ses düzeyi (0-32767) ve son yazıya dökülen cümle: ayarlardaki deneme alanı gösterir. */
+    @Volatile var level = 0
+        private set
+    @Volatile var heard = ""
+        private set
+    private var loudest = LOUDEST_MIN
+
     fun feed(samples: ShortArray, count: Int): List<Event> {
         if (count <= 0) return emptyList()
         val out = ArrayList<Event>(2)
-        if (mode == Mode.IDLE) listen(samples, count, out) else follow(samples, count, out)
+        val raw = rms(samples, count)
+        level = raw.toInt()
+        val s = amplify(samples, count)
+        if (mode == Mode.IDLE) listen(s, count, raw, out) else follow(s, count, out)
         return out
     }
 
-    private fun listen(samples: ShortArray, count: Int, out: MutableList<Event>) {
+    /**
+     * Sesli komut mikrofonu sesi yükseltmeden verir: bir metre öteden konuşma en yüksek değerin %1'i bile olmayabilir.
+     * Son saniyelerin en yüksek sesine göre modelin alıştığı düzeye getirilir.
+     */
+    private fun amplify(samples: ShortArray, count: Int): ShortArray {
+        var peak = 0
+        for (i in 0 until count) { val a = kotlin.math.abs(samples[i].toInt()); if (a > peak) peak = a }
+        loudest = maxOf(peak.toFloat(), loudest * 0.985f, LOUDEST_MIN)
+        val gain = (LOUDEST_TARGET / loudest).coerceAtLeast(1f)
+        return ShortArray(count) { (samples[it] * gain).toInt().coerceIn(-32768, 32767).toShort() }
+    }
+
+    private fun listen(samples: ShortArray, count: Int, raw: Double, out: MutableList<Event>) {
         recent.addLast(samples.copyOf(count))
         while (recent.size > KEEP) recent.removeFirst()
         // Ortam sessizken tanıma durur: pil harcamasın
-        if (rms(samples, count) < SILENCE) quietSamples += count else quietSamples = 0
+        if (raw < SILENCE) quietSamples += count else {
+            // Sessizlikten sonra konuşma başladı: sözün başı da duyulsun
+            if (quietSamples > SAMPLE_RATE * 2) recent.toList().dropLast(1).takeLast(4).forEach { light.acceptWaveForm(it, it.size) }
+            quietSamples = 0
+        }
         if (quietSamples > SAMPLE_RATE * 2) return
 
         val text = if (light.acceptWaveForm(samples, count)) text(light.result, "text") else text(light.partialResult, "partial")
@@ -74,6 +100,7 @@ class WakeEngine(modelDir: File) : Closeable {
 
     private fun handle(text: String, out: MutableList<Event>, live: Boolean) {
         if (text.isBlank()) return
+        heard = text
         when (val r = WakePhrase.decide(text, suspectText)) {
             is WakePhrase.Result.Do -> { reset(); out += Event.Command(r.action) }
             WakePhrase.Result.Wait -> { if (mode != Mode.AWAKE) out += Event.Woke; mode = Mode.AWAKE; modeSamples = 0 }
@@ -113,7 +140,9 @@ class WakeEngine(modelDir: File) : Closeable {
 
     companion object {
         const val SAMPLE_RATE = 16_000
-        private const val SILENCE = 60.0
+        private const val SILENCE = 10.0
+        private const val LOUDEST_MIN = 150f
+        private const val LOUDEST_TARGET = 9_000f
         private const val MAX_SEC = 7
         private const val KEEP = 18 // 1,8 sn
     }
