@@ -28,7 +28,10 @@ jobs:
       - if: steps.c.outputs.cache-hit != 'true'
         run: OMP_NUM_THREADS=1 python uret.py
       - if: steps.c.outputs.cache-hit != 'true'
-        run: python ozellik.py
+        run: python ozellik.py && rm -rf cache/musan cache/TR && du -sh cache
+      - if: steps.c.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: {path: olcum/cache, key: uyandirma-v1}
       - run: python egit.py
       - run: python sinav.py
       - run: python yeni.py
