@@ -48,4 +48,17 @@ class WakePhraseTest {
         "hey oğlum buraya gel", "ne olay ama", "bir sonraki şarkıyı bekliyorum", "hey ahmet nasılsın", "ay ne güzel bir şarkı bu",
         "hey ne yapıyorsun sen", "müziğin sesi çok açık", "kapıyı aç lütfen", "hey ne olur kapıyı aç", "hey sen de mi geldin", "zeynep ne zaman gelecek"
     ).forEach { assertEquals(it, WakePhrase.Result.Ignore, WakePhrase.decide(it)) }
+
+    @Test fun ucDinleyiciBirlikte() {
+        fun all(heard: String, commands: String, awake: Boolean = false, light: String = "hey müzik") = WakePhrase.decide(heard, light, commands, awake)
+        assertEquals(WakePhrase.Result.Do(VoiceAction.Next), all("hey müzik zoraki şarkı", "hey müzik sonraki şarkı"))
+        assertEquals(WakePhrase.Result.Do(VoiceAction.Pause), all("hey müzik dörtnala", "[unk] hey müzik dur"))
+        assertEquals(WakePhrase.Result.Do(VoiceAction.Play("tarkan çal")), all("hey müzik tarkan çal", "hey müzik [unk] sesi aç"))
+        // Gerisi anlaşılmadı: bip ver, bekle
+        assertEquals(WakePhrase.Result.Wait, all("yüzük terk kanca", "hey müzik [unk]"))
+        assertEquals(WakePhrase.Result.Do(VoiceAction.Pause), all("dörtnala", "dur", awake = true))
+        assertEquals(WakePhrase.Result.Do(VoiceAction.Play("sezen aksu gülümse çal")), all("sezen aksu gülümse", "[unk]", awake = true))
+        assertEquals(WakePhrase.Result.Ignore, all("hey ne var ne yok", "hey no vay [unk]", light = "hey no vay"))
+        assertEquals(WakePhrase.Result.Ignore, all("müziğin sesi çok açık", "[unk] sesi aç [unk]", light = "hey no ay"))
+    }
 }

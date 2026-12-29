@@ -115,7 +115,10 @@ class WakeService : Service() {
                 val n = record.read(buf, 0, buf.size)
                 if (n < 0) error("Mikrofon okunamadı: $n")
                 if (am.mode != AudioManager.MODE_NORMAL) continue // telefon görüşmesi
+                engine.monitoring = monitoring
                 engine.feed(buf, n).forEach { e -> scope.launch { onEvent(e) } }
+                _level.value = engine.level
+                _heard.value = engine.heard
             }
         } catch (e: Throwable) {
             CrashLogger.log("Hey Novay durdu", e)
@@ -138,10 +141,22 @@ class WakeService : Service() {
             is WakeEngine.Event.Slept -> { _state.value = State.LISTENING; if (e.wasAwake) beep(ToneGenerator.TONE_PROP_NACK) }
             is WakeEngine.Event.Command -> {
                 _state.value = State.LISTENING
+                _lastCommand.value = label(e.action)
                 beep(ToneGenerator.TONE_PROP_ACK)
                 run(e.action)
             }
         }
+    }
+
+    private fun label(a: VoiceAction) = when (a) {
+        VoiceAction.Next -> "Sonraki şarkı"
+        VoiceAction.Previous -> "Önceki şarkı"
+        VoiceAction.Pause -> "Durdur"
+        VoiceAction.Resume -> "Devam et"
+        VoiceAction.Louder -> "Sesi aç"
+        VoiceAction.Quieter -> "Sesi kıs"
+        VoiceAction.Like -> "Beğen"
+        is VoiceAction.Play -> a.query
     }
 
     private fun run(a: VoiceAction) {
@@ -205,6 +220,15 @@ class WakeService : Service() {
 
         /** Komut anlaşılsın diye müzik kısılsın mı? */
         val wantsQuiet get() = _state.value == State.CHECKING || _state.value == State.AWAKE
+
+        // Ayarlardaki deneme alanı için; yalnız bellekte durur
+        private val _level = MutableStateFlow(0)
+        val level = _level.asStateFlow()
+        private val _heard = MutableStateFlow("")
+        val heard = _heard.asStateFlow()
+        private val _lastCommand = MutableStateFlow("")
+        val lastCommand = _lastCommand.asStateFlow()
+        @Volatile var monitoring = false
 
         /** Araç modu ekranı önde mi? */
         val carScreen = MutableStateFlow(false)

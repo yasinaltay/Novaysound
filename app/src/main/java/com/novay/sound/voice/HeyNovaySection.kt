@@ -30,6 +30,30 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import okhttp3.OkHttpClient
 
+/** Mikrofona ses geliyor mu, ne duyuluyor? Sorun olursa nerede olduğu buradan görülür. */
+@Composable
+private fun TryArea() {
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        WakeService.monitoring = true
+        onDispose { WakeService.monitoring = false }
+    }
+    val level by WakeService.level.collectAsStateWithLifecycle()
+    val heard by WakeService.heard.collectAsStateWithLifecycle()
+    val command by WakeService.lastCommand.collectAsStateWithLifecycle()
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text("Dene: konuş, duyduğum burada yazar", style = MaterialTheme.typography.bodyMedium)
+        // Kulak gibi logaritmik: kısık konuşma da çubukta görünür
+        LinearProgressIndicator(
+            progress = { (kotlin.math.ln(1f + level) / kotlin.math.ln(8_000f)).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+        )
+        Text(
+            "Mikrofon: " + (if (level == 0) "ses gelmiyor" else level.toString()) + "\nDuyduğum: " + heard.ifEmpty { "…" } + "\nSon komut: " + command.ifEmpty { "…" },
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+}
+
 /** Ayarlar: "Hey Novay" aç/kapat, mikrofon izni ve ses modelini indirme. */
 @Composable
 fun HeyNovaySection(on: Boolean, client: OkHttpClient, onChange: (Boolean) -> Unit) {
@@ -81,6 +105,7 @@ fun HeyNovaySection(on: Boolean, client: OkHttpClient, onChange: (Boolean) -> Un
         Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         progress?.let { p -> LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) }
         if (!allowed) TextButton(onClick = { launcher.launch(Manifest.permission.RECORD_AUDIO) }) { Text("İzin ver") }
+        if (state != WakeService.State.OFF && state != WakeService.State.STARTING) TryArea()
         if (error != null) TextButton(onClick = { attempt++ }) { Text("Tekrar dene") }
     }
     Text(
