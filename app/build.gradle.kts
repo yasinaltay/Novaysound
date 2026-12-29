@@ -136,6 +136,8 @@ dependencies {
 
     // "Hey Novay": telefonda çalışan ses tanıma (internetsiz, ücretsiz)
     implementation(libs.vosk.android)
+    // Uyandırma sözü modeli (assets/wake)
+    implementation(libs.litert)
 
     // Testler
     testImplementation(libs.junit)

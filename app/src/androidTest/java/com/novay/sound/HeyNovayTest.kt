@@ -42,7 +42,7 @@ class HeyNovayTest {
         VoiceModel.delete(ctx)
         runBlocking { VoiceModel.install(ctx, okhttp3.OkHttpClient()) }
         assertTrue(VoiceModel.isReady(ctx))
-        WakeEngine(VoiceModel.dir(ctx)).use { e ->
+        WakeEngine(VoiceModel.dir(ctx), com.novay.sound.voice.WakeModels.load(ctx)).use { e ->
             assertEquals(listOf(VoiceAction.Play("tarkan çal")), e.hear("s1").commands())
             assertEquals(listOf(VoiceAction.Next), e.hear("s2").commands())
             assertEquals(listOf(VoiceAction.Like), e.hear("s3").commands())
@@ -80,16 +80,23 @@ class HeyNovayTest {
         Thread.sleep(1_000)
         tap(By.checkable(true), swipe = true)
         waitFor("Dinleme başlamadı: ${WakeService.state.value}", 120_000) { WakeService.state.value == WakeService.State.LISTENING }
-        // Fiş çekilince durur; "Şarjda değilken de dinle" açılınca pilde de dinler
+        // Fiş çekilince durur; "Uygulama ekrandayken" seçilince pilde de dinler ama ekrandan çıkınca durur
         fun state(what: String, s: WakeService.State) = waitFor("$what: ${WakeService.state.value}", 30_000) { WakeService.state.value == s }
         device.executeShellCommand("dumpsys battery unplug")
         state("Fiş çekildi, durmadı", WakeService.State.OFF)
-        waitFor("Pil ayarı yok", 25_000) {
-            val label = device.findObject(By.text("Şarjda değilken de dinle"))
-            val y = label?.visibleCenter?.y
-            val sw = if (y == null) null else device.findObjects(By.checkable(true)).minByOrNull { kotlin.math.abs(it.visibleCenter.y - y) }
-            if (sw == null) false else { val c = sw.visibleCenter; device.click(c.x, c.y); true }
+        tap(By.text("Uygulama ekrandayken"), swipe = true)
+        state("Ekrandayken başlamadı", WakeService.State.LISTENING)
+        device.pressHome()
+        state("Ekrandan çıkınca durmadı", WakeService.State.OFF)
+        ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        state("Dönünce başlamadı", WakeService.State.LISTENING)
+        waitFor("Her zaman seçeneği yok", 25_000) {
+            val o = device.findObject(By.text("Her zaman"))
+            if (o != null) { val c = o.visibleCenter; device.click(c.x, c.y); true }
+            // Satır yana kayar
+            else { device.findObject(By.text("Şarjdayken"))?.visibleCenter?.let { device.swipe(it.x, it.y, 40, it.y, 30) }; false }
         }
+        Thread.sleep(1_500)
         state("Pilde başlamadı", WakeService.State.LISTENING)
         shot("h1_hey_novay_ayar")
         // Uygulama ekrandan çıkınca da sürmeli

@@ -40,9 +40,16 @@ enum class Toggle(val key: String, val default: Boolean, val title: String, val 
     CAR_SOUND("f_car_sound", true, "Araba ses ayarı", "Android Auto'dayken bas/tiz güçlendirme ve ses dengeleme (cihaza özel profil yoksa)"),
     AUTO_SEARCH_PLAY("f_auto_search_play", true, "Sesle aramada hemen çal", "Auto'da 🔍 ile \"Tarkan çal\" ya da \"Tarkan'ın şarkılarını çal\" deyince müzik hemen başlar"),
     HEY_NOVAY("f_hey_novay", false, "Hey Novay (deneysel)", "Araç modunda ya da şarjdayken dokunmadan sesli komut"),
-    HEY_NOVAY_BATTERY("f_hey_novay_battery", false, "Şarjda değilken de dinle", "Pil daha hızlı biter"),
     AUTO_LYRICS("f_auto_lyrics", true, "Çalıyor ekranında şarkı sözü", "Android Auto'da şarkının altında o an söylenen söz satırı"),
     AUTO_SPEED("f_auto_speed", false, "Çalıyor ekranında hız", "Android Auto'da şarkının altında hız ve hız sınırı, ör. 87 km/h · Sınır 100. Sınır için yaklaşık 2 km'lik bölge haritası indirilir, tam konumun gönderilmez")
+}
+
+/** "Hey Müzik" ne zaman dinlesin? [id] ayarda saklanır. */
+enum class WakeWhen(val id: Int, val label: String, val note: String) {
+    SCREEN(1, "Uygulama ekrandayken", "Uygulamadan çıkınca ya da ekran kapanınca mikrofon da kapanır"),
+    CHARGING(0, "Şarjdayken", "Şarjda ve Araç modu ekranında dinler. Bir kez açman yeter, sonra ekran kapansa da sürer"),
+    ALWAYS(2, "Her zaman", "Uygulamayı bir kez açman yeter, sonra ekran kapansa da dinler. Pil daha hızlı biter");
+    companion object { fun of(id: Int) = entries.firstOrNull { it.id == id } ?: CHARGING }
 }
 
 enum class AudioQuality(val label: String) { AUTO("Otomatik"), HIGH("Yüksek"), LOW("Düşük") }
@@ -67,6 +74,7 @@ data class AppSettings(
     val toggles: Map<Toggle, Boolean> = emptyMap(),
     val autoSleepHour: Int = 23,
     val autoSpeedStyle: Int = 2,
+    val wakeWhen: WakeWhen = WakeWhen.CHARGING,
     val accentColor: Int = 0,              // seçilen vurgu rengi (Theme.kt > ACCENTS)
     val autoLyricsShift: Int = 0,          // Arabada sözleri kaydır (ms), artı = daha erken
     val autoLyricsStyle: Int = 1,          // Auto'da söz: 0 alt satır, 1 başlık satırı (büyük)           // Auto'da hız: 0 alt satır, 1 başlık satırı, 2 kapak üstünde
@@ -128,6 +136,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             toggles = Toggle.entries.associateWith { t -> p[booleanPreferencesKey(t.key)] ?: t.default },
             autoSleepHour = p[intKey("auto_sleep_hour")] ?: 23,
             autoSpeedStyle = p[intKey("auto_speed_style")] ?: 2,
+            // v0.23.2'deki "Şarjda değilken de dinle" açıksa: Her zaman
+            wakeWhen = p[intKey("wake_when")]?.let(WakeWhen::of)
+                ?: if (p[booleanPreferencesKey("f_hey_novay_battery")] == true) WakeWhen.ALWAYS else WakeWhen.CHARGING,
             accentColor = p[intKey("accent_color")] ?: 0,
             autoLyricsShift = p[intKey("auto_lyrics_shift")] ?: 0,
             autoLyricsStyle = p[intKey("auto_lyrics_style")] ?: 1,

@@ -33,6 +33,7 @@ work = "2.10.0"
 
 [libraries]
 vosk-android = { group = "com.alphacephei", name = "vosk-android", version = "0.3.75" }
+litert = { group = "com.google.ai.edge.litert", name = "litert", version = "1.4.0" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version = "1.2.1" }
 androidx-test-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version = "2.3.0" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version = "1.6.2" }

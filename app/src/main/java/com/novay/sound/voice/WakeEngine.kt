@@ -9,10 +9,10 @@ import kotlin.math.sqrt
 
 /**
  * Mikrofondan gelen sesi (16 kHz, tek kanal) dinler. Ses telefonda işlenir, saklanmaz ve gönderilmez.
- * Sürekli çalışan hafif tanıma yalnız uyandırma sözünü arar; şüphelenince son saniyeler serbest tanımayla
- * doğrulanır ([WakePhrase]). Mikrofondan bağımsızdır: test ses dosyasıyla çalıştırır. Tek iş parçacığından kullanılmalı.
+ * Sürekli yalnız küçük bir ağ çalışır ve "Hey Müzik" / "Hey Novay"ı arar ([WakeDetector]). Konuşma tanıma ancak söz
+ * duyulunca başlar: son saniyeleri ve arkasından gelen komutu yazıya döker ([WakePhrase]). Mikrofondan bağımsızdır: test ses dosyasıyla çalıştırır. Tek iş parçacığından kullanılmalı.
  */
-class WakeEngine(modelDir: File) : Closeable {
+class WakeEngine(modelDir: File, private val detector: WakeDetector) : Closeable {
     sealed interface Event {
         /** Uyandırma sözüne benzer bir şey duyuldu: cümlenin sonu anlaşılsın diye müzik kısılmalı. */
         data object Checking : Event
@@ -26,7 +26,6 @@ class WakeEngine(modelDir: File) : Closeable {
     private enum class Mode { IDLE, CHECKING, AWAKE }
 
     private val model = Model(modelDir.path)
-    private val light = Recognizer(model, SAMPLE_RATE.toFloat(), WakePhrase.GRAMMAR)
     private val full = Recognizer(model, SAMPLE_RATE.toFloat())
     private val short = Recognizer(model, SAMPLE_RATE.toFloat(), WakePhrase.COMMANDS)
     private var shortText = ""
@@ -84,15 +83,12 @@ class WakeEngine(modelDir: File) : Closeable {
         // Ortam sessizken tanıma durur: pil harcamasın
         if (raw < SILENCE) quietSamples += count else {
             // Sessizlikten sonra konuşma başladı: sözün başı da duyulsun
-            if (quietSamples > SAMPLE_RATE * 2) recent.toList().dropLast(1).takeLast(4).forEach { light.acceptWaveForm(it, it.size) }
+            if (quietSamples > SAMPLE_RATE * 2) recent.toList().dropLast(1).takeLast(4).forEach { detector.feed(it, it.size) }
             quietSamples = 0
         }
         if (quietSamples > SAMPLE_RATE * 2) return
 
-        val text = if (light.acceptWaveForm(samples, count)) text(light.result, "text") else text(light.partialResult, "partial")
-        if (!WakePhrase.suspicious(text)) return
-        suspectText = text
-        light.reset()
+        suspectText = detector.feed(samples, count)?.text ?: return
         full.reset()
         short.reset()
         shortText = ""
@@ -140,7 +136,7 @@ class WakeEngine(modelDir: File) : Closeable {
         mode = Mode.IDLE
         quietSamples = 0
         recent.clear()
-        light.reset()
+        detector.reset()
     }
 
     private fun text(json: String, key: String) = JSONObject(json).optString(key)
@@ -151,7 +147,7 @@ class WakeEngine(modelDir: File) : Closeable {
         return sqrt(sum / n)
     }
 
-    override fun close() { monitor?.close(); light.close(); full.close(); short.close(); model.close() }
+    override fun close() { monitor?.close(); detector.close(); full.close(); short.close(); model.close() }
 
     companion object {
         const val SAMPLE_RATE = 16_000

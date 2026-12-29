@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        com.novay.sound.voice.WakeService.appVisible.value = true
         player.attach(this)
     }
 
@@ -73,7 +74,7 @@ class MainActivity : ComponentActivity() {
 
     private fun startWake() = com.novay.sound.voice.WakeService.startIfAllowed(
         this, vm.settings.value.on(com.novay.sound.data.settings.Toggle.HEY_NOVAY),
-        vm.settings.value.on(com.novay.sound.data.settings.Toggle.HEY_NOVAY_BATTERY)
+        vm.settings.value.wakeWhen
     )
 
     override fun onResume() {
@@ -91,6 +92,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (!isChangingConfigurations) com.novay.sound.voice.WakeService.appVisible.value = false
         player.detach(this, keepConnected = isChangingConfigurations)
     }
 
