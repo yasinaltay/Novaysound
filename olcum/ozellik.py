@@ -34,7 +34,7 @@ def pos(x):
     s=max(0,end-len(x)); o[s:end]=x[-(end-s):]
     if rg.random()<.65:
         g=int(rg.choice([rg.uniform(0,.06),rg.uniform(0,.35)])*SR); c=random.choice(by["c"]); a=end+g
-        if a<WIN: o[a:]+=c[:WIN-a]*rg.uniform(.6,1)
+        if a<WIN: c=c[:WIN-a]; o[a:a+len(c)]+=c*rg.uniform(.6,1)
     if s>2000 and rg.random()<.3:
         c=random.choice(by["x"]+by["c"]); a=max(0,s-int(rg.uniform(.05,.5)*SR)); k=min(a,len(c))
         if k: o[a-k:a]+=c[-k:]*rg.uniform(.4,1)
@@ -43,13 +43,13 @@ def neg(x):
     o=np.zeros(WIN,np.float32); a=int(rg.integers(-len(x)//2,WIN-len(x)//3)); s=max(0,-a); a=max(0,a); y=x[s:s+WIN-a]; o[a:a+len(y)]=y
     if rg.random()<.5:
         c=random.choice(by["c"]+by["x"]); b=a+len(y)+int(rg.uniform(0,.3)*SR)
-        if b<WIN: o[b:]+=c[:WIN-b]
+        if b<WIN: c=c[:WIN-b]; o[b:b+len(c)]+=c
     return o
 def part(x): # söz yarım: henüz uyanmamalı
     o=np.zeros(WIN,np.float32); k=int(len(x)*rg.uniform(.3,.72)); o[WIN-k:]=x[:k]; return o
 t=time.time(); F={}
 for lab,fn,src,n in (("m",pos,"m",5),("n",pos,"n",5),("x",neg,"x",5),("pm",part,"m",1),("pn",part,"n",1)):
-    F[lab]=clips(np.stack([scene(fn(x)) for x in by[src] for _ in range(n)])); print("OZELLIK",lab,F[lab].shape,round(time.time()-t),flush=True)
+    xs=[x for x in by[src] for _ in range(n)]; F[lab]=np.concatenate([clips(np.stack([scene(fn(x)) for x in xs[i:i+1024]])) for i in range(0,len(xs),1024)]); print("OZELLIK",lab,F[lab].shape,round(time.time()-t),flush=True)
 def longs(files,cap,aug):
     r=[]; h=0
     for f in files:
