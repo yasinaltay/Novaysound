@@ -2,39 +2,73 @@ name: APK Build
 on: {push: {branches: ['deneme/uyandirma-modeli']}}
 permissions: {contents: write}
 jobs:
-  model:
+  tts:
+    strategy: {matrix: {k: [0,1,2,3]}}
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 300
+    defaults: {run: {working-directory: olcum}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - timeout-minutes: 15
+        run: |
+          pip install -q piper-tts scipy 2>&1 | tail -2; mkdir -p cache tts
+          for v in tr_TR-dfki-medium de_DE-mls-medium fr_FR-mls-medium nl_NL-mls-medium en_US-libritts_r-medium; do python -m piper.download_voices --download-dir cache $v 2>&1 | tail -1; done
+      - run: python uret.py ${{ matrix.k }}
+      - uses: actions/upload-artifact@v4
+        with: {name: 'tts${{ matrix.k }}', path: olcum/tts, retention-days: 3}
+  ses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    defaults: {run: {working-directory: olcum}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/cache@v4
+        id: c
+        with: {path: olcum/cache, key: ses-v1}
+      - if: steps.c.outputs.cache-hit != 'true'
+        timeout-minutes: 80
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc; sudo apt-get update -qq; mkdir -p cache
+          B=https://github.com/dscripka/openWakeWord/releases/download/v0.5.1
+          for f in melspectrogram embedding_model; do for e in onnx tflite; do curl -fsSL -o cache/$f.$e $B/$f.$e; done; done; sha256sum cache/*; ls -l cache
+          sudo apt-get install -y -qq aria2 >/dev/null
+          al() { timeout 2400 aria2c -q -x6 -s18 -k4M --timeout=30 --lowest-speed-limit=20K -o t.tgz https://openslr.trmal.net/resources/$1 https://openslr.elda.org/resources/$1 https://www.openslr.org/resources/$1; ls -l t.tgz; tar xzf t.tgz -C cache; rm t.tgz; date; }
+          al 108/TR.tgz; al 17/musan.tar.gz
+          python - <<'P'
+          import glob,os,random
+          random.seed(1)
+          for k,cap in (("music",3.2e9),("speech",1.4e9)):
+              l=sorted(glob.glob(f"cache/musan/{k}/**/*.wav",recursive=True)); random.shuffle(l); n=0
+              for f in l:
+                  n+=os.path.getsize(f)
+                  if n>cap: os.remove(f)
+          P
+          du -sh cache/*
+  model:
+    needs: [tts, ses]
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
     defaults: {run: {working-directory: olcum}}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}
       - uses: actions/cache/restore@v4
-        id: c
-        with: {path: olcum/cache, key: uyandirma-v1}
+        with: {path: olcum/cache, key: ses-v1, fail-on-cache-miss: true}
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'tts*', path: olcum/tts}
       - timeout-minutes: 8
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc; sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg >/dev/null
-          pip install -q piper-tts edge-tts gtts onnxruntime soundfile scipy numpy 2>&1 | tail -2
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu 2>&1 | tail -2; mkdir -p cache; df -h . | tail -1; pip list 2>/dev/null | grep -iE "piper|onnx"
-      - name: indir
-        timeout-minutes: 60
-        if: steps.c.outputs.cache-hit != 'true'
-        run: |
-          B=https://github.com/dscripka/openWakeWord/releases/download/v0.5.1
-          for f in melspectrogram embedding_model; do for e in onnx tflite; do curl -fsSL -o cache/$f.$e $B/$f.$e; done; done; sha256sum cache/*; ls -l cache
-          for v in tr_TR-dfki-medium de_DE-mls-medium fr_FR-mls-medium nl_NL-mls-medium en_US-libritts_r-medium; do python -m piper.download_voices --download-dir cache $v 2>&1 | tail -1; ls cache/$v.onnx; done
-          sudo apt-get install -y -qq aria2 >/dev/null
-          al() { timeout 2400 aria2c -q -x6 -s18 -k4M --timeout=30 --lowest-speed-limit=20K -o t.tgz https://openslr.trmal.net/resources/$1 https://openslr.elda.org/resources/$1 https://www.openslr.org/resources/$1; ls -l t.tgz; tar xzf t.tgz -C cache; rm t.tgz; date; }
-          al 108/TR.tgz; find cache -iname "*.flac" | head -3; al 17/musan.tar.gz; du -sh cache/*
-      - if: steps.c.outputs.cache-hit != 'true'
-        run: OMP_NUM_THREADS=1 python uret.py
-      - if: steps.c.outputs.cache-hit != 'true'
-        run: python ozellik.py && rm -rf cache/musan cache/TR && du -sh cache
-      - if: steps.c.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with: {path: olcum/cache, key: uyandirma-v1}
+          pip install -q edge-tts gtts onnxruntime soundfile scipy numpy 2>&1 | tail -2
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu 2>&1 | tail -2;  df -h . | tail -1; pip list 2>/dev/null | grep -iE "piper|onnx"
+      - run: python ozellik.py
+      - uses: actions/upload-artifact@v4
+        with: {name: ozellik, path: olcum/cache/ozellik.npz, retention-days: 3}
       - run: python egit.py
       - run: python sinav.py
       - run: python yeni.py

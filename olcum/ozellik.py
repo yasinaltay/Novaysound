@@ -3,7 +3,7 @@ import numpy as np, pickle, glob, random, os, time
 from scipy.signal import fftconvolve, lfilter, butter
 from ortak import *
 random.seed(3); rg=np.random.default_rng(3)
-R=pickle.load(open("cache/tts.pkl","rb")); by={}
+R=[y for f in sorted(glob.glob("tts/**/*.pkl",recursive=True)) for y in pickle.load(open(f,"rb"))]; by={}
 for a,x in R: by.setdefault(a,[]).append(x.astype(np.float32))
 mus=sorted(glob.glob("cache/musan/music/**/*.wav",recursive=True)); noi=sorted(glob.glob("cache/musan/noise/**/*.wav",recursive=True)); spe=sorted(glob.glob("cache/musan/speech/**/*.wav",recursive=True)); tr=sorted(glob.glob("cache/TR/**/*.flac",recursive=True)+glob.glob("cache/TR/**/*.wav",recursive=True))
 for l in (mus,noi,spe,tr): random.shuffle(l)

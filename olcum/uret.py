@@ -9,6 +9,12 @@ NEG="""hey|müzik|novay|hey ahmet|hey mehmet|hey merhaba|hey canım|hey dostum|h
 def job(a):
     seed,voice,items=a
     from piper import PiperVoice; from piper.config import SynthesisConfig
+    import onnxruntime as o; I=o.InferenceSession
+    if not hasattr(o,'_tek'):
+        o._tek=1
+        def one(m,sess_options=None,**k):
+            q=o.SessionOptions(); q.intra_op_num_threads=1; q.inter_op_num_threads=1; return I(m,sess_options=q,**k)
+        o.InferenceSession=one
     import logging; logging.disable(logging.CRITICAL)
     random.seed(seed); np.random.seed(seed)
     tr=PiperVoice.load(f"cache/{TR}.onnx"); v=PiperVoice.load(f"cache/{voice}.onnx"); n=v.config.num_speakers
@@ -38,7 +44,9 @@ if __name__=="__main__":
             n=int(total*w/100)
             for i in range(0,n,250): seed+=1; A.append((seed,v,[(lab,random.choice(texts)) for _ in range(min(250,n-i))]))
     add("m",POS["m"],9000); add("n",POS["n"],9000); add("c",CMD,3000); add("x",NEG,16000)
-    R=[]
+    K=int(sys.argv[1]); A=A[K::4]; print('IS',len(A),flush=True); import time; t0=time.time(); R=[]
     with Pool(4) as p:
-        for k,r in enumerate(p.imap_unordered(job,A)): R+=r
-    from collections import Counter; print("URETILDI",Counter(a for a,_ in R),flush=True); pickle.dump(R,open("cache/tts.pkl","wb"))
+        for k,r in enumerate(p.imap_unordered(job,A)):
+            R+=r
+            if k%5==0: print('ILERLEME',k,len(R),round(time.time()-t0),flush=True)
+    from collections import Counter; print("URETILDI",Counter(a for a,_ in R),flush=True); pickle.dump(R,open(f"tts/{K}.pkl","wb"))
