@@ -86,7 +86,7 @@ internal class LuxDesigns(r: DashRenderer) : DeepDesigns(r) {
 
     private fun heritage(c: Canvas, area: RectF, m: DashModel, speed: Float) {
         val x = 326f; val y = h / 2; val rr = 292f; val oy = (h - 630f) / 2; val right = w - 46f; val top = oy + 104f; val low = oy + 526f
-        val ink = 0xFF33240F.toInt(); val soft = 0xFF6B5330.toInt(); val mid = 838f + (w - 1140f) / 2
+        val ink = 0xFF33240F.toInt(); val soft = 0xFF6B5330.toInt(); val mid = 852f + (w - 1140f) / 2
         layer(0, c, area) { l ->
             l.burl()
             // Fırçalanmış altın plaka, sol kenarı kadranı sarar
@@ -120,7 +120,7 @@ internal class LuxDesigns(r: DashRenderer) : DeepDesigns(r) {
             // Hız penceresi
             l.round(x - 78f, y + 154f, x + 78f, y + 218f, 12f, 0xFFB99B62.toInt()); l.round(x - 71f, y + 161f, x + 71f, y + 211f, 8f, 0xFF120D07.toInt())
             // Analog saat ve pusula
-            for ((gx, gy) in listOf(mid - 138f to top + 74f, mid - 138f to top + 180f)) {
+            for ((gx, gy) in listOf(mid - 142f to top + 68f, mid - 142f to top + 168f)) {
                 shadow(fill, 8f, 4f, 0x80000000.toInt()); l.disc(gx, gy, 48f, 0xFF6B5330.toInt()); fill.clearShadowLayer(); l.disc(gx, gy, 48f, sweep(gx, gy, 30f, *gold)); l.disc(gx, gy, 43f, radial(gx - 8f, gy - 10f, 60f, 0f to "#FFFDF4", 1f to "#DCCB9E"))
                 for (i in 0 until 12) { line.color = ink; line.strokeWidth = if (i % 3 == 0) 3f else 1.4f; l.ray(gx, gy, i / 12f * TAU, 34f, 40f) }
             }
@@ -134,16 +134,16 @@ internal class LuxDesigns(r: DashRenderer) : DeepDesigns(r) {
             c.type(if (m.hasFix) speed.roundToInt().toString() else "–", x + 8f, y + 201f, 46f, if (m.over) 0xFFFF7A6A.toInt() else 0xFFFFF3D6.toInt(), 2, medium); c.type(if (m.hasFix) "km/h" else "GPS", x + 14f, y + 200f, 22f, 0xFFD9C79C.toInt())
             // Saat: gerçek saat, akrep ve yelkovan
             val hm = m.clock.split(':').mapNotNull { it.toIntOrNull() }
-            val gx = mid - 138f
-            if (hm.size == 2) { line.color = ink; line.strokeWidth = 4f; c.ray(gx, top + 74f, ((hm[0] % 12 + hm[1] / 60f) / 12f - 0.25f) * TAU, 0f, 20f); line.strokeWidth = 2.6f; c.ray(gx, top + 74f, (hm[1] / 60f - 0.25f) * TAU, 0f, 31f) }
-            c.disc(gx, top + 74f, 4f, ink)
+            val gx = mid - 142f
+            if (hm.size == 2) { line.color = ink; line.strokeWidth = 4f; c.ray(gx, top + 68f, ((hm[0] % 12 + hm[1] / 60f) / 12f - 0.25f) * TAU, 0f, 20f); line.strokeWidth = 2.6f; c.ray(gx, top + 68f, (hm[1] / 60f - 0.25f) * TAU, 0f, 31f) }
+            c.disc(gx, top + 68f, 4f, ink)
             // Pusula: kırmızı uç kuzey
-            m.heading?.let { hd -> val n = (-hd / 360f - 0.25f) * TAU; line.strokeWidth = 5f; line.color = 0xFFB3261E.toInt(); c.ray(gx, top + 180f, n, 0f, 30f); line.color = ink; c.ray(gx, top + 180f, n + PI.toFloat(), 0f, 26f) }
-            c.disc(gx, top + 180f, 4.5f, ink); c.type("K", gx, top + 153f, 15f, 0xFF9B1C1C.toInt(), 1, bold)
+            m.heading?.let { hd -> val n = (-hd / 360f - 0.25f) * TAU; line.strokeWidth = 5f; line.color = 0xFFB3261E.toInt(); c.ray(gx, top + 168f, n, 0f, 30f); line.color = ink; c.ray(gx, top + 168f, n + PI.toFloat(), 0f, 26f) }
+            c.disc(gx, top + 168f, 4.5f, ink); c.type("K", gx, top + 141f, 15f, 0xFF9B1C1C.toInt(), 1, bold)
             c.type(Format.km(m.tripMeters), mid + 150f, top + 156f, 28f, ink, 1, bold, max = 150f); c.type(Format.minutes(m.tripMinutes), mid + 150f, top + 188f, 24f, soft, 1, max = 150f)
-            val room = right - 690f
-            c.type(m.title, mid, top + 246f, 36f, ink, 1, bold, max = room); c.type(m.subtitle, mid, top + 280f, 26f, soft, 1, max = room)
-            c.progress(m, mid - 190f, top + 306f, 380f, 0xFF7A5F33.toInt(), false, 0x4D503A14)
+            val room = 2 * min(mid - 664f, right - mid - 24f)
+            c.type(m.title, mid, top + 250f, 36f, ink, 1, bold, max = room); c.type(m.subtitle, mid, top + 283f, 26f, soft, 1, max = room)
+            c.progress(m, mid - 170f, top + 306f, 350f, 0xFF7A5F33.toInt(), false, 0x4D503A14)
             c.flat(m, mid, top + 368f, 112f, 1.2f, ink)
             // Kırmızı ibre ve gölgesi
             for (pass in 0..1) {
@@ -338,7 +338,7 @@ internal class LuxDesigns(r: DashRenderer) : DeepDesigns(r) {
         scene(c, area) {
             for (i in 0 until 10) { val t = ((i + road) / 10f).pow(2.3f); for (s in intArrayOf(-1, 1)) c.lane(s * 214f - 7f, s * 214f + 7f, t, t + 0.10f * kotlin.math.sqrt(t) + 0.002f, Color.argb((255 * (0.35f + t).coerceAtMost(0.92f)).toInt(), 236, 242, 250)) }
         }
-        layer(1, c, area) { l -> l.sedan(cx, top - 10f, 0.72f); l.panel(24f, top, w - 24f, h - 24f, 26f); l.art(m, 44f, top + 17f, 94f, 14f, false); l.sign(m, cx + 176f, 172f, 44f) }
+        layer(1, c, area) { l -> l.sedan(cx, top - 10f, 0.72f); l.panel(24f, top, w - 24f, h - 24f, 26f); l.art(m, 44f, top + 17f, 94f, 14f, false); l.sign(m, cx + 204f, 164f, 44f) }
         scene(c, area) {
             c.speed(m, speed, cx, 206f, 140f, 12f); c.unit(m, cx, 246f, 32f, 0xFFD6E0EC.toInt())
             c.type(Format.km(m.tripMeters), w - 200f, hz + 24f, 46f, Color.WHITE, 1, medium, glow = 6f, max = 320f); c.type(Format.minutes(m.tripMinutes), w - 200f, hz + 66f, 32f, soft, 1, max = 300f)
@@ -351,7 +351,9 @@ internal class LuxDesigns(r: DashRenderer) : DeepDesigns(r) {
     private fun cyber(c: Canvas, area: RectF, m: DashModel, speed: Float, time: Float) {
         val top = h - 152f; val cx = w / 2; val y0 = 96f; val y1 = top - 34f; val on = if (m.over) 0xFFFF6A55.toInt() else 0xFF46F0DC.toInt()
         fun dim(a: Int) = (on and 0xFFFFFF) or (a shl 24)
-        val gl = 112f; val gr = 372f; val rx = w - 252f; val ry = y0 + 108f
+        val gl = 112f; val gr = 350f; val rx = w - 252f
+        // Yüksek ekranda içerik çerçevenin ortasında dursun
+        val yc = y0 + (y1 - y0 - 348f) / 2; val ry = yc + 108f
         layer(0, c, area) { l ->
             l.paint(if (m.over) radial(cx, h * 0.4f, 800f, 0f to "#2A0C0A", 0.6f to "#100504", 1f to "#050202") else radial(cx, h * 0.4f, 800f, 0f to "#06242A", 0.6f to "#041216", 1f to "#020709"))
             line.strokeCap = Paint.Cap.BUTT
@@ -370,12 +372,12 @@ internal class LuxDesigns(r: DashRenderer) : DeepDesigns(r) {
             }
             // Grafik ızgarası
             line.color = dim(0x26); line.strokeWidth = 1.4f
-            for (i in 0..4) l.drawLine(gl, y0 + 54f + i * 34f, gr, y0 + 54f + i * 34f, line); for (i in 0..5) l.drawLine(gl + i * (gr - gl) / 5, y0 + 54f, gl + i * (gr - gl) / 5, y0 + 190f, line)
-            l.type("Hız, son 2 dakika", gl, y0 + 42f, 21f, dim(0xCC), 0, regular)
+            for (i in 0..4) l.drawLine(gl, yc + 54f + i * 34f, gr, yc + 54f + i * 34f, line); for (i in 0..5) l.drawLine(gl + i * (gr - gl) / 5, yc + 54f, gl + i * (gr - gl) / 5, yc + 190f, line)
+            l.type("Hız, son 2 dakika", gl, yc + 42f, 21f, dim(0xCC), 0, regular)
             // Radar
             for (q in floatArrayOf(66f, 46f, 26f)) { line.color = dim(if (q > 60f) 0xB3 else 0x59); line.strokeWidth = if (q > 60f) 2.5f else 1.5f; l.drawCircle(rx, ry, q, line) }
             line.color = dim(0x59); l.drawLine(rx - 74f, ry, rx + 74f, ry, line); l.drawLine(rx, ry - 74f, rx, ry + 74f, line)
-            fill.color = dim(0x14); for (i in 0..2) for (k in "abcdefg") l.seg(cx, y0 + 96f, i, k)
+            fill.color = dim(0x14); for (i in 0..2) for (k in "abcdefg") l.seg(cx, yc + 96f, i, k)
             line.strokeCap = Paint.Cap.ROUND
             l.sign(m, cx, 72f, 40f)
             shadow(fill, 18f, 0f, on); l.round(24f, top, w - 24f, h - 24f, 24f, if (m.over) 0xFF170807.toInt() else 0xFF06181B.toInt()); fill.clearShadowLayer(); line.color = dim(0xB3); line.strokeWidth = 2.5f; l.drawRoundRect(box, 24f, 24f, line)
@@ -385,29 +387,29 @@ internal class LuxDesigns(r: DashRenderer) : DeepDesigns(r) {
             // Gerçek hız geçmişi
             val hs = m.history
             if (hs.size > 1) {
-                val most = max(60f, hs.max() * 1.15f); val g0 = y0 + 190f; fun gy(v: Float) = g0 - 136f * (v / most).coerceIn(0f, 1f)
+                val most = max(60f, hs.max() * 1.15f); val g0 = yc + 190f; fun gy(v: Float) = g0 - 136f * (v / most).coerceIn(0f, 1f)
                 val step = (gr - gl) / 119f; val sx = gr - (hs.size - 1) * step
                 path.rewind(); hs.forEachIndexed { i, v -> if (i == 0) path.moveTo(sx, gy(v)) else path.lineTo(sx + i * step, gy(v)) }
                 line.color = dim(0x40); line.strokeWidth = 9f; c.drawPath(path, line); line.color = on; line.strokeWidth = 3f; c.drawPath(path, line)
                 path.lineTo(gr, g0); path.lineTo(sx, g0); path.close(); fill.color = Color.BLACK; fill.shader = keep("hist") { LinearGradient(0f, g0 - 136f, 0f, g0, dim(0x73), dim(0x05), Shader.TileMode.CLAMP) }; c.drawPath(path, fill); fill.shader = null
                 val lim = m.limit; if (lim != null && lim > 0 && lim < most) { line.color = 0xCCFF5A4A.toInt(); line.strokeWidth = 2f; c.drawLine(gl, gy(lim.toFloat()), gr, gy(lim.toFloat()), line) }
-                c.type("En yüksek ${hs.max().roundToInt()} km/h", gl, y0 + 270f, 24f, dim(0xD9), 0, medium, max = gr - gl)
-            } else c.type("Sürüş başlayınca dolar", gl, y0 + 128f, 20f, dim(0x99), 0, max = gr - gl)
-            c.type(average(m), gl, y0 + 234f, 24f, dim(0xD9), 0, medium, max = gr - gl)
+                c.type("En yüksek ${hs.max().roundToInt()} km/h", gl, yc + 270f, 24f, dim(0xD9), 0, medium, max = gr - gl)
+            } else c.type("Sürüş başlayınca dolar", gl, yc + 128f, 20f, dim(0x99), 0, max = gr - gl)
+            c.type(average(m), gl, yc + 234f, 24f, dim(0xD9), 0, medium, max = gr - gl)
             // Rakamlar
             val s = if (m.hasFix) speed.roundToInt().toString().padStart(3) else "---"
-            c.sprite("cy|$s|$on", cx, y0 + 96f, -300f, -40f, 300f, 250f) { for (i in 0..2) for (k in when (s[i]) { '-' -> "g"; ' ' -> ""; else -> digits[s[i] - '0'] }) { for (g in 3 downTo 1) { line.color = dim(0x1A); line.strokeWidth = g * 9f; seg(0f, 0f, i, k, line) }; fill.color = on; seg(0f, 0f, i, k) } }
-            c.unit(m, cx, y0 + 330f, 30f, dim(0xE6))
+            c.sprite("cy|$s|$on", cx, yc + 96f, -300f, -40f, 300f, 250f) { for (i in 0..2) for (k in when (s[i]) { '-' -> "g"; ' ' -> ""; else -> digits[s[i] - '0'] }) { for (g in 3 downTo 1) { line.color = dim(0x1A); line.strokeWidth = g * 9f; seg(0f, 0f, i, k, line) }; fill.color = on; seg(0f, 0f, i, k) } }
+            c.unit(m, cx, yc + 330f, 30f, dim(0xE6))
             // Pusula
             m.heading?.let { c.needle(rx, ry, 46f, it, on) }; c.disc(rx, ry, 6f, on)
             c.type(m.heading?.let { DIRECTIONS[((it + 22.5f) / 45f).toInt() % 8] } ?: "–", rx + 110f, ry + 12f, 36f, on, 1, bold, glow = 8f)
-            c.type(Format.km(m.tripMeters), rx - 100f, ry + 128f, 32f, Color.WHITE, 0, bold, max = 160f); c.type(Format.minutes(m.tripMinutes), rx + 140f, ry + 128f, 28f, Color.WHITE, 2, medium, max = 130f)
+            c.type(Format.km(m.tripMeters), rx - 100f, ry + 128f, 29f, Color.WHITE, 0, bold, max = 118f); c.type(Format.minutes(m.tripMinutes), rx + 140f, ry + 128f, if (m.tripMinutes < 600) 27f else 21f, Color.WHITE, 2, medium, max = 122f)
             for (i in 0 until 16) { val lit = m.hasFix && i * 15 < speed; fill.color = if (!lit) dim(0x1F) else if (i > 12) 0xFFFF5A4A.toInt() else if (i > 8) 0xFFFFB648.toInt() else on; val bx = rx - 100f + i * 15f; c.drawRect(bx, ry + 146f, bx + 11f, ry + 168f, fill) }
             c.bar(m, top, on, dim(0xB3), time, true, on)
         }
     }
 
-    private fun Canvas.seg(cx: Float, y: Float, i: Int, k: Char, p: Paint = fill) { save(); translate(cx - 184f + i * 132f, y); scale(0.70f, 0.70f); segment(k); drawPath(path, p); restore() }
+    private fun Canvas.seg(cx: Float, y: Float, i: Int, k: Char, p: Paint = fill) { save(); translate(cx - 164f + i * 118f, y); scale(0.62f, 0.62f); segment(k); drawPath(path, p); restore() }
 
     // ---------------- Ortak parçalar ----------------
 

@@ -24,8 +24,12 @@ adb logcat -d -s AndroidRuntime:E | tail -30
 adb shell pidof com.novay.speed || { echo "Sürüm açılınca kapandı"; exit 1; }
 # Telefonda tam ekran gösterge, sahte GPS ile (39 knot = 72 km/h)
 adb root; sleep 3; adb wait-for-device
+# Küçültülmüş sürümde 3 boyutlu harita da açılmalı
+adb shell am force-stop com.novay.speed
+P=/data/data/com.novay.speed/shared_prefs
+adb shell "mkdir -p $P; echo '<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><string name=\"design\">nav3b</string></map>' > $P/speedo.xml; chown -R \$(stat -c %u:%g /data/data/com.novay.speed) $P; restorecon -R $P"
 adb shell am start -W -n com.novay.speed/.DriveActivity
-for i in 1 2 3 4 5 6; do adb emu geo fix 10.25$i 51.72 200 8 39; sleep 1; done
+for i in 1 2 3 4 5 6 7 8 9 1 2 3 4 5; do adb emu geo fix 10.25$i 51.72 200 8 39; sleep 1; done
 adb exec-out screencap -p > speedo/build/ekranlar/surum-gosterge.png
 adb logcat -d -s AndroidRuntime:E NovayHiz | tail -30
 adb shell pidof com.novay.speed || { echo "Gösterge açılınca kapandı"; exit 1; }

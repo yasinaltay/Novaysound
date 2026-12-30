@@ -458,7 +458,7 @@ class MainActivity : Activity() {
         private val WARN = Color.parseColor("#FFB37A")
         val SAMPLE = DashModel(
             speed = 86, hasFix = true, limit = 100, title = "Şarkı adı", subtitle = "Sanatçı", playing = true,
-            positionMs = 64_000, durationMs = 265_000, tripMeters = 9_800.0, tripMinutes = 52, clock = "21:10", heading = 40f,
+            positionMs = 64_000, durationMs = 265_000, tripMeters = 9_800.0, tripMinutes = 12, clock = "21:10", heading = 40f,
             history = List(120) { i -> 62f + 24f * kotlin.math.sin(i / 17f) + 9f * kotlin.math.sin(i / 5f) + i * 0.12f }
         )
     }
