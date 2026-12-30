@@ -65,8 +65,15 @@ class ScreenTest {
             save(render(d, MainActivity.SAMPLE.copy(limit = SpeedLimits.NONE), 800, 600, map = true), "${d.key}-3-dar-harita")
             save(render(d, DashModel(clock = "21:10"), 1140, 630), "${d.key}-4-gps-yok")
         }
+        // Açık renkli kapakta da yazılar okunmalı; kapak değişince katman yenilenmeli
+        val light = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFF4E9B0.toInt()) }
+        val same = DashRenderer()
+        val before = render(Design.COVER, MainActivity.SAMPLE, 1140, 630, r = same).getPixel(200, 250)
+        val b = render(Design.COVER, MainActivity.SAMPLE.copy(cover = light), 1140, 630, r = same)
+        save(b, "kapak-5-acik")
+        assertTrue(before != b.getPixel(200, 250))
         save(render(Design.DAY, DashModel(needsPermission = true), 1140, 630), "izin")
-        assertEquals(Design.entries.size * 4 + 1, out.listFiles { f -> f.isFile }!!.size)
+        assertEquals(Design.entries.size * 4 + 2, out.listFiles { f -> f.isFile }!!.size)
     }
 
     @Test fun haritaVerisiOkunur() {
@@ -107,6 +114,13 @@ class ScreenTest {
             val seen = HashSet<Int>(); for (y in 0 until h step 7) for (x in 0 until w step 7) seen += b.getPixel(x, y)
             assertTrue("$d", seen.size > 20)
         }
+    }
+
+    @Test fun hizRozetsizKapak() {
+        val base = "content://com.novay.sound.artwork/art?u=https%3A%2F%2Fi.ytimg.com%2Fvi%2Fabc%2Fhq.jpg"
+        val plain = android.net.Uri.parse(base)
+        assertEquals(plain, MusicLink.plainCover(plain))
+        assertEquals("https://i.ytimg.com/vi/abc/hq.jpg", MusicLink.plainCover(android.net.Uri.parse("$base&spd=86&lim=100")).run { assertNull(getQueryParameter("spd")); getQueryParameter("u") })
     }
 
     @Test fun dugmelereDokunma() {

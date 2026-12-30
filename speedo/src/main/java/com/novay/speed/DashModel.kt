@@ -3,22 +3,22 @@ package com.novay.speed
 import android.content.Context
 import android.content.SharedPreferences
 
-/** Seçilebilen ekran tasarımları. Sıra kayıtlı değil, [key] kayıtlı. */
-enum class Design(val key: String, val title: String, val about: String, val group: Group, val map: Map = Map.NEVER) {
+/** Seçilebilen ekran tasarımları. Sıra kayıtlı değil, [key] kayıtlı. [deep]: [DeepDesigns] çizer. */
+enum class Design(val key: String, val title: String, val about: String, val group: Group, val map: Map = Map.NEVER, val deep: Boolean = false) {
+    NEON("neon", "Neon", "Işıklı dalgalar, parlayan kadran", Group.GAUGE, deep = true),
+    CHROME("krom", "Krom", "Metal çerçeve, karbon zemin, kırmızı ibre", Group.GAUGE, deep = true),
+    COVER("kapak", "Kapak", "Renkler çalan şarkının kapağından", Group.COLOR, deep = true),
+    SUNSET("gunbatimi", "Gün batımı", "80'ler tarzı güneş ve akan neon zemin", Group.COLOR, deep = true),
+    CITY("sehir", "Gece şehri", "3 boyutlu binalar arasında akan yol", Group.COLOR, deep = true),
+    ELECTRIC("elektrikli", "Elektrikli", "Ortada araba, yanlarda ışıklı çubuklar", Group.COLOR, deep = true),
     WAVES("dalga", "Dalgalar", "Yuvarlak gösterge ve hareketli çizgiler", Group.GAUGE, Map.OPTIONAL),
     ROAD("yol", "Gece yolu", "Ufka giden yol, üstte büyük hız", Group.MAP, Map.OPTIONAL),
     DIALS("kadran", "Çift kadran", "Solda müzik, sağda hız", Group.GAUGE, Map.OPTIONAL),
     BIG("sade", "Sade büyük rakam", "Tek bakışta okunan dev rakam", Group.GAUGE, Map.OPTIONAL),
     DAY("gunduz", "Gündüz", "Açık renk, haritayla en güzeli", Group.MAP, Map.OPTIONAL),
     FULL("tamharita", "Tam harita", "Bütün ekran harita, köşede hız", Group.MAP, Map.ALWAYS),
-    CARDS("kart", "Kartlar", "Her bilgi kendi kartında", Group.COLOR),
     RETRO("retro", "Retro dijital", "Işıklı eski usul rakamlar", Group.COLOR),
-    COCKPIT("kokpit", "Kokpit", "Uçak ekranı gibi, yön şeridiyle", Group.GAUGE),
-    GRAPH("grafik", "Hız grafiği", "Son 2 dakikanın hız çizgisi", Group.GAUGE),
     ANTIQUE("antika", "Antika", "Krem kadran, pirinç çerçeve", Group.GAUGE),
-    WATER("su", "Su", "Hızlandıkça ekran dolar", Group.COLOR),
-    STARS("yildiz", "Yıldızlar", "Hızlandıkça yıldızlar akar", Group.COLOR),
-    LED("led", "LED pano", "Noktalı ışıklı tabela", Group.COLOR),
     POSTER("afis", "Afiş", "Turuncu zemin, kocaman siyah rakam", Group.COLOR),
     SIGN("levha", "Yol levhası", "Otoban tabelası gibi mavi", Group.MAP),
     COMPASS("pusula", "Pusula", "Harita ve dönen pusula halkası", Group.MAP, Map.ALWAYS),
@@ -56,7 +56,9 @@ data class DashModel(
     /** Sınır kaç km/h aşılınca uyarılsın. */
     val tolerance: Int = 3,
     /** Gidiş yönü, derece (kuzey 0, doğu 90). Bilinmiyorsa null. */
-    val heading: Float? = null
+    val heading: Float? = null,
+    /** Çalan şarkının kapağı; yoksa tasarım kendi resmini çizer. */
+    val cover: android.graphics.Bitmap? = null
 ) {
     /** Sınır, uyarı payından fazla aşıldı mı? */
     val over get() = hasFix && limit != null && limit > 0 && speed > limit + tolerance
