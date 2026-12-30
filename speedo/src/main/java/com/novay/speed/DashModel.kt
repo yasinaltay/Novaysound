@@ -137,6 +137,9 @@ class Settings(context: Context) {
         get() = prefs.getString("trip", null)
         set(v) = prefs.edit().putString("trip", v).apply()
 
+    /** "Arkada harita" açılınca seçili tasarımda harita çıkmayacaksa söylenecek söz. */
+    fun mapHint(): String? = if (map && design.map == Design.Map.NEVER) "${design.title} haritasız bir tasarım. Harita için 3B navigasyon'u seç" else null
+
     /** Harita bu tasarımda gösterilecek mi? */
     fun mapFor(d: Design) = when (d.map) { Design.Map.ALWAYS -> true; Design.Map.NEVER -> false; Design.Map.OPTIONAL -> map }
 

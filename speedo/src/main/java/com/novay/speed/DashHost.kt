@@ -24,7 +24,7 @@ import java.util.Locale
 class DashHost(private val context: Context, private val scope: CoroutineScope, private val onModel: (DashModel) -> Unit = {}) {
     private val settings = Settings(context)
     private val music = MusicLink(context) { publish() }
-    private val drive = DriveTracker(context, scope, settings) { loc ->
+    private val drive = DriveTracker(context, scope, settings, { mapLayer?.onLocation(it) }) { loc ->
         publish()
         checkOverspeed()
         mapLayer?.onLocation(loc)
@@ -116,12 +116,12 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
         v.animate = settings.animate
         if (wantsMap && mapLayer == null) {
             // Telefon 3 boyutlu haritayı kaldırmazsa sade çizim
-            mapLayer = runCatching<MapBackground> { MapLayer(b.context, design) { drive.street } }
+            mapLayer = runCatching<MapBackground> { MapLayer(b.context, design, { drive.waiting() }) { drive.street } }
                 .recoverCatching { Log.e("NovayHiz", "3B harita açılamadı", it); RoadMapLayer(b.context, design, { drive.loaded }, { drive.street }) }
                 .onFailure { Log.e("NovayHiz", "Harita açılamadı", it) }.getOrNull()
                 ?.also { b.addView(it.view, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
             mapLayer?.setVisibleArea(visible)
-            drive.last?.let { mapLayer?.onLocation(it) }
+            drive.place?.let { mapLayer?.onLocation(it) }
         } else if (!wantsMap) mapLayer?.let { b.removeView(it.view); it.close(); mapLayer = null }
         mapLayer?.setDesign(design)
         v.map = mapLayer != null

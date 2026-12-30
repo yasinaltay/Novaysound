@@ -254,6 +254,21 @@ class ScreenTest {
         assertEquals(2, rows.size)
     }
 
+    /** Evde GPS yokken harita telefonun bildiği yerde açılmalı, hız ondan hesaplanmamalı. */
+    @Test fun gpsYokkenYer() {
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION)
+        val m = app.getSystemService(android.location.LocationManager::class.java)
+        shadowOf(m).setLastKnownLocation("network", Location("network").apply { latitude = 51.73; longitude = 10.25; time = 5; speed = 20f })
+        var place: Location? = null; var n = 0
+        val t = DriveTracker(app, CoroutineScope(Dispatchers.Main), Settings(app), { place = it }) { n++ }
+        t.start()
+        assertEquals(51.73, place!!.latitude, 0.0); assertTrue(!place!!.hasSpeed()); assertEquals(0, n); assertTrue(!t.hasFix)
+        t.onLocation(Location("gps").apply { latitude = 51.8; longitude = 10.2; speed = 10f })
+        assertEquals(51.8, t.place!!.latitude, 0.0)
+        t.stop()
+        val s = Settings(app); s.map = true; s.design = Design.CHROME; assertNotNull(s.mapHint()); s.design = Design.SPATIAL; assertNull(s.mapHint())
+    }
+
     @Test fun gpsHizi() {
         val s = Settings(app)
         var n = 0

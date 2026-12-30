@@ -30,6 +30,8 @@ class DriveTracker(
     private val context: Context,
     private val scope: CoroutineScope,
     private val settings: Settings,
+    /** GPS yokken yaklaşık yer: yalnız haritayı açmak için, hız ve yolculuk bundan hesaplanmaz. */
+    private val onPlace: (Location) -> Unit = {},
     private val onFix: (Location) -> Unit
 ) {
     companion object {
@@ -84,12 +86,41 @@ class DriveTracker(
             else -> LocationManager.NETWORK_PROVIDER
         }
         runCatching { m.requestLocationUpdates(provider, 1_000L, 0f, listener, Looper.getMainLooper()) }
-            .onSuccess { lm = m }
+            .onSuccess { lm = m; findPlace(m, provider) }
             .onFailure { Log.w("NovayHiz", "Konum başlatılamadı", it) }
     }
 
+    /** En son bilinen yer: GPS yoksa telefonun hatırladığı ya da baz istasyonu ve Wi-Fi'dan gelen. */
+    var place: Location? = null
+        private set
+    private val placeListener = LocationListener { onPlaceFound(it) }
+
+    @SuppressLint("MissingPermission")
+    private fun findPlace(m: LocationManager, main: String) {
+        m.allProviders.mapNotNull { runCatching { m.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }?.let { onPlaceFound(it) }
+        if (main != LocationManager.NETWORK_PROVIDER && LocationManager.NETWORK_PROVIDER in m.allProviders)
+            runCatching { m.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 10_000L, 0f, placeListener, Looper.getMainLooper()) }
+    }
+
+    private fun onPlaceFound(l: Location) {
+        // Tünelde harita baz istasyonuna zıplamasın: GPS bir dakikadır yoksa kullanılır
+        if (lastFixAt > 0 && SystemClock.elapsedRealtime() - lastFixAt < 60_000) return
+        // Yalnız yer alınır, eski yön ve hız haritayı döndürmesin
+        val p = Location("yer").apply { latitude = l.latitude; longitude = l.longitude; time = l.time }
+        place = p
+        onPlace(p)
+    }
+
+    /** Konum gelmiyorsa nedeni. */
+    fun waiting(): String = when {
+        !hasPermission(context) -> "Konum izni gerekli"
+        runCatching { context.getSystemService(LocationManager::class.java)?.isLocationEnabledCompat() }.getOrNull() == false -> "Telefonda konum kapalı"
+        else -> "Konum bekleniyor"
+    }
+    private fun LocationManager.isLocationEnabledCompat() = if (Build.VERSION.SDK_INT >= 28) isLocationEnabled else true
+
     fun stop() {
-        runCatching { lm?.removeUpdates(listener) }
+        runCatching { lm?.removeUpdates(listener); lm?.removeUpdates(placeListener) }
         lm = null
         loading?.cancel()
         settings.trip = trip.save()
@@ -98,7 +129,7 @@ class DriveTracker(
     fun onLocation(loc: Location) {
         val now = SystemClock.elapsedRealtime()
         lastFixAt = now
-        last = loc
+        last = loc; place = loc
         if (loc.hasBearing() && loc.speed > 2.2f) heading = loc.bearing
         val kmh = if (loc.hasSpeed()) loc.speed * 3.6f else 0f
         // Dururken GPS titremesi: 3 km/h altı 0

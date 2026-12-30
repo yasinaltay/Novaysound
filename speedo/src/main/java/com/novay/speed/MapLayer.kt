@@ -12,6 +12,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.location.Location
+import android.net.ConnectivityManager
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -36,7 +37,7 @@ interface MapBackground {
 }
 
 /** MapLibre ile 3 boyutlu harita: gidiş yönüne döner, arabayı takip eder. [street] üzerinde gidilen yol. */
-class MapLayer(context: Context, private var design: Design, private val street: () -> String) : MapBackground {
+class MapLayer(private val context: Context, private var design: Design, private val waiting: () -> String, private val street: () -> String) : MapBackground {
     private var map: MapLibreMap? = null
     private var last: Location? = null
     private var bearing = 0.0
@@ -44,6 +45,10 @@ class MapLayer(context: Context, private var design: Design, private val street:
     private var closed = false
     private val pointer = Pointer(context)
     private val map3d: MapView
+    private var failed = false
+    private var loaded = false
+    private val retry = Runnable { if (!closed) map?.setStyle(Style.Builder().fromJson(MapStyle.json(design.light))) }
+    private fun offline() = context.getSystemService(ConnectivityManager::class.java)?.let { it.activeNetwork == null } ?: false
 
     init {
         MapLibre.getInstance(context.applicationContext)
@@ -65,8 +70,22 @@ class MapLayer(context: Context, private var design: Design, private val street:
             m.setStyle(Style.Builder().fromJson(MapStyle.json(design.light)))
             last?.let { move(it, false) }
         }
-        map3d.addOnDidFailLoadingMapListener { Log.w("NovayHiz", "Harita yüklenemedi: $it") }
+        map3d.addOnDidFinishLoadingMapListener { failed = false; loaded = true; pointer.invalidate() }
+        map3d.addOnDidFailLoadingMapListener {
+            Log.w("NovayHiz", "Harita yüklenemedi: $it")
+            failed = true; pointer.invalidate()
+            // İnternet sonradan gelirse kendiliğinden açılsın
+            view.removeCallbacks(retry); view.postDelayed(retry, 10_000)
+        }
         map3d.setMaximumFps(30)
+    }
+
+    /** Harita boşsa nedeni ekranda yazsın. */
+    private fun problem(): String? = when {
+        last == null -> waiting()
+        !loaded && offline() -> "İnternet yok, harita inemiyor"
+        failed -> "Harita yüklenemedi, yeniden deneniyor"
+        else -> null
     }
 
     override fun setDesign(d: Design) {
@@ -109,7 +128,7 @@ class MapLayer(context: Context, private var design: Design, private val street:
     }
 
     override fun close() {
-        closed = true; map = null
+        closed = true; map = null; view.removeCallbacks(retry)
         runCatching { map3d.onPause(); map3d.onStop(); map3d.onDestroy() }.onFailure { Log.w("NovayHiz", "Harita kapatılamadı", it) }
     }
 
@@ -126,9 +145,15 @@ class MapLayer(context: Context, private var design: Design, private val street:
             val haze = if (light) 0xE8F1F7 else 0x0A1424
             p.shader = LinearGradient(0f, 0f, 0f, height * 0.42f, haze or (0xF5 shl 24), haze, Shader.TileMode.CLAMP); p.color = Color.BLACK
             c.drawRect(0f, 0f, width.toFloat(), height * 0.42f, p); p.shader = null
-            if (last == null) return
             val a = place(); val (fx, fy) = design.focus
             val u = a.width() / 380f
+            problem()?.let { s ->
+                text.textSize = 12f * u
+                val x = a.left + a.width() * fx; val y = a.top + a.height() * fy - 40f * u; val half = text.measureText(s) / 2 + 10f * u
+                box.set(x - half, y - 10f * u, x + half, y + 10f * u); p.color = if (light) 0xF2FFFFFF.toInt() else 0xE60D1219.toInt(); c.drawRoundRect(box, 10f * u, 10f * u, p)
+                text.color = if (light) 0xFF0B2A4A.toInt() else Color.WHITE; c.drawText(s, x, y + 4.2f * u, text)
+            }
+            if (last == null) return
             c.save(); c.translate(a.left + a.width() * fx, a.top + a.height() * fy)
             val tone = if (light) 0x1769E0 else 0x2A9BFF
             c.save(); c.scale(u, u * 0.72f)
