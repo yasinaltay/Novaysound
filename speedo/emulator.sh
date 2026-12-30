@@ -3,6 +3,7 @@
 set -x
 # Test sürerken sahte GPS: kuzeye 27 knot (50 km/h)
 ( i=0; while true; do adb emu geo fix 10.2530 $(awk "BEGIN{printf \"%.6f\", 51.7270+($i%60)*0.000125}") 200 8 27 >/dev/null; i=$((i+1)); sleep 1; done ) & GPS=$!
+sleep 20 # açılış işleri bitsin
 adb logcat -v time > /tmp/logcat.txt & LOG=$!
 gradle -p speedo connectedDebugAndroidTest --no-daemon; RC=$?
 kill $LOG

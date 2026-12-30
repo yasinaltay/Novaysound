@@ -53,7 +53,10 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          target: google_apis
+          # Google hizmetleri olmayan sade görüntü: diğeri açılışta sunucuyu boğup kapanıyordu
+          target: default
+          cores: 4
+          ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash speedo/emulator.sh
