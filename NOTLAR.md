@@ -30,6 +30,7 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 - Şarkı kapağı `MusicLink.loadCover` ile Novay Sound'un `ArtworkProvider`'ından okunur (hız rozeti ayıklanır), `DashModel.cover` olarak gelir.
 - Novay Hız 2.7.0: bütün tasarımlar (14) `DeepDesigns.kt` içinde. `DashRenderer` yalnızca ölçek, düğme alanları, izin ve ses bilgisini çizer. Dalgalar, Afiş, Yol levhası, Pusula ve Panorama çıkarıldı. Arabanın haritadaki yeri `Design.focus`. `RoadMapLayer` öne eğik çizer. Koyu geçişler `dim {}` ile çizilir, Google yazısının şeridi açık kalır.
 - Google haritası ve yol tarifi: `MAPS_API_KEY` secret'ı 30.12.2026'da henüz yoktu. Eklenince Navigation SDK (play-services-maps yerine) ve adres arama yapılacak.
+- Sanal telefon testi `-gpu swangle_indirect` ile çalışır: `swiftshader_indirect` 2.7 ekranlarında sanal telefonun kendisini çökertiyordu (RenderThread segfault). Google anahtarı eklenince `target` yeniden `google_apis` olmalı.
 - Denendi, konmadı: "Hey Müzik / Hey Novay" için özel openWakeWord modeli. Yanlış uyanma azaldı (4,4 saat konuşmada 9 yerine 2) ama doğru anlaşılan komut 980'de 478'den 411'e düştü. Kod ve model `deneme/uyandirma-modeli` dalında, `olcum/` klasöründe.
 - Sesli komut kodu `app/.../voice/`, testleri `WakePhraseTest` ve `HeyNovayTest`.
 
