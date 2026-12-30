@@ -121,7 +121,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
         val x = w - 325f; val y = h / 2; val oy = (h - 630f) / 2
         val hot = if (m.over) 0xFFFF3B3B.toInt() else 0xFFFF7A3D.toInt()
         layer(0, c, area) { l ->
-            if (map) { l.drawColor(0x59080414); return@layer }
+            if (map) { l.dim { l.drawColor(0x59080414) }; return@layer }
             l.paint(radial(x, y, 900f, 0f to "#2A0F45", 0.45f to "#120A26", 1f to "#05040C"))
             l.glow(120f, 120f, 330f, 0x48FF4678); l.glow(480f, h - 20f, 360f, 0x4D286EFF)
         }
@@ -145,7 +145,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
             line.xfermode = null; line.shader = null
         }
         layer(1, c, area) { l ->
-            l.shade(0f, oy + 330f, linear(0f, oy + 330f, 0f, h, 0f to "#0005040C", 0.45f to "#D105040C", 1f to "#F505040C"))
+            l.dim { l.shade(0f, oy + 330f, linear(0f, oy + 330f, 0f, h, 0f to "#0005040C", 0.45f to "#D105040C", 1f to "#F505040C")) }
             shadow(fill, 78f, 0f, if (m.over) 0xFFE02040.toInt() else 0xFF7A3DFF.toInt()); l.disc(x, y, 272f, 0xFF0A0616.toInt()); fill.clearShadowLayer()
             for (i in 0 until 7) {
                 line.color = Color.BLACK; line.shader = sweep(x, y, 115f + i * 7f, 0f to "#FF7A3D", 0.3f to "#FF2F7D", 0.6f to "#7B4DFF", 0.82f to "#33C6FF", 1f to "#FF7A3D")
@@ -607,7 +607,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
         layer(0, c, area) { l ->
             if (!map) l.sampleMap(w / 2, h * 0.6f, false)
             // Kenarlar karanlığa karışsın
-            for (s in 0..1) { fill.color = Color.BLACK; fill.shader = if (s == 0) linear(0f, 0f, 470f, 0f, 0f to "#FA04070C", 0.55f to "#D904070C", 1f to "#0004070C") else linear(w, 0f, w - 470f, 0f, 0f to "#FA04070C", 0.55f to "#D904070C", 1f to "#0004070C"); l.drawRect(-w, -h, 2 * w, 2 * h, fill); fill.shader = null }
+            l.dim { for (s in 0..1) { fill.color = Color.BLACK; fill.shader = if (s == 0) linear(0f, 0f, 470f, 0f, 0f to "#FA04070C", 0.55f to "#D904070C", 1f to "#0004070C") else linear(w, 0f, w - 470f, 0f, 0f to "#FA04070C", 0.55f to "#D904070C", 1f to "#0004070C"); l.drawRect(-w, -h, 2 * w, 2 * h, fill); fill.shader = null } }
             for (px in floatArrayOf(x, mx)) {
                 shadow(fill, 40f, 10f, Color.BLACK); l.disc(px, y, rr, 0xFF0A0E15.toInt()); fill.clearShadowLayer()
                 l.disc(px, y, rr, metal(px, y, -50f)); l.disc(px, y, rr - 5f, 0xFF020305.toInt())
@@ -775,7 +775,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
         scene(c, area) {
             val sx = (950f + w) / 2; val soft = 0xFFE3C994.toInt()
             c.type(if (m.hasFix) Format.km(m.tripMeters) else "GPS yok", sx, oy + 222f, 30f, ivory, 1, serif, max = w - 970f); c.type(Format.minutes(m.tripMinutes), sx, oy + 256f, 25f, soft, 1, Typeface.SERIF, max = w - 970f)
-            c.type(m.title, 700f, oy + 368f, 46f, ivory, 0, serif, max = right - 700f); c.type(m.subtitle, 700f, oy + 410f, 30f, soft, 0, Typeface.SERIF, max = right - 700f)
+            c.type(m.title, 700f, oy + 368f, 42f, ivory, 0, serif, max = right - 700f); c.type(m.subtitle, 700f, oy + 410f, 30f, soft, 0, Typeface.SERIF, max = right - 700f)
             c.progress(m, 700f, oy + 438f, right - 700f, 0xFFE9C77A.toInt(), false)
             c.controls(m, (700f + right) / 2, oy + 552f, 136f, 1f, 0x00E9C77A, ink, ivory)
         }
@@ -801,7 +801,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
         val tone = if (m.over) 0xFFFF3B30.toInt() else 0xFFFF8A3D.toInt()
         val high = min(330f, (fy - 40f) / 0.74f)
         layer(0, c, area) { l ->
-            if (map) { l.drawColor(0x66050608); fill.color = Color.BLACK; fill.shader = linear(0f, fy - 60f, 0f, h, 0f to "#00050608", 0.4f to "#E6050608", 1f to "#FA050608"); l.drawRect(-w, fy - 60f, 2 * w, 2 * h, fill); fill.shader = null }
+            if (map) l.dim { l.drawColor(0x66050608); fill.color = Color.BLACK; fill.shader = linear(0f, fy - 60f, 0f, h, 0f to "#00050608", 0.4f to "#E6050608", 1f to "#FA050608"); l.drawRect(-w, fy - 60f, 2 * w, 2 * h, fill); fill.shader = null }
             else {
                 l.paint(radial(cx, fy - 120f, 900f, 0f to if (m.over) "#3A1012" else "#232833", 0.5f to "#0D0F14", 1f to "#030405"))
                 fill.color = Color.BLACK; fill.shader = linear(0f, fy, 0f, h, 0f to "#1B1E25", 0.35f to "#0A0B0E", 1f to "#030405"); l.drawRect(-w, fy, 2 * w, 2 * h, fill); fill.shader = null
@@ -886,6 +886,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
             for (i in 0 until 6) {
                 val t = ((i + phase) / 6f).pow(2.4f) * 1.3f; val k = d(t)
                 for (s in intArrayOf(-1, 1)) {
+                    if (y(t) > h - 40f) continue // müzik çubuğunun altından görünmesin
                     val px = cx + s * 548f * k; val by = y(t); val hw = 9f * k; val ph = 150f * k
                     c.round(px - hw, by - ph, px + hw, by, hw * 0.5f, 0xFFDDE1E6.toInt()); fill.color = 0xFF15171B.toInt(); c.drawRect(px - hw, by - ph * 0.86f, px + hw, by - ph * 0.58f, fill)
                     c.disc(px, by - ph * 0.72f, 13f * k, 0x4DFFC46B); c.round(px - hw * 0.5f, by - ph * 0.80f, px + hw * 0.5f, by - ph * 0.64f, 1f, 0xFFFFD79A.toInt())
@@ -918,7 +919,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
 
     private fun retro(c: Canvas, area: RectF, m: DashModel, speed: Float) {
         val on = if (m.over) 0xFFFF6A55.toInt() else 0xFF6CFFE0.toInt(); val amber = 0xFFFFB648.toInt()
-        val oy = (h - 630f) / 2; val x0 = 92f; val y0 = oy + 152f; val mono = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        val oy = (h - 630f) / 2; val x0 = 92f; val y0 = oy + 174f; val mono = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         val rx = w - 250f; val step = (w - 150f) / 48f
         fun Canvas.cell(i: Int, draw: () -> Unit) { save(); translate(x0 + 40f + i * 206f, y0); skew(-0.09f, 0f); draw(); restore() }
         fun bar(i: Int) { val t = i / 47f; box.set(76f + i * step, oy + 112f - 14f - 46f * t * t - 10f * t, 76f + i * step + step - 6f, oy + 112f) }
@@ -933,7 +934,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
             for (i in 0 until 48) { bar(i); l.drawRoundRect(box, 3f, 3f, fill) }
             line.color = (on and 0xFFFFFF) or 0x40000000; line.strokeWidth = 2f; l.drawLine(60f, oy + 452f, w - 60f, oy + 452f, line)
             for (v in 0..240 step 40) l.type(v.toString(), 76f + v / 240f * (w - 162f), oy + 142f, 22f, (on and 0xFFFFFF) or 0x99000000.toInt(), 1, mono)
-            l.sign(m, rx + 122f, oy + 222f, 54f)
+            l.sign(m, rx + 56f, oy + 282f, 54f)
             l.art(m, 62f, oy + 474f, 106f, 12f, false)
         }
         scene(c, area) {
@@ -950,8 +951,8 @@ internal class DeepDesigns(private val r: DashRenderer) {
                     fill.color = on; c.drawPath(path, fill)
                 }
             }
-            c.type(if (m.hasFix) "km/h" else "GPS yok", rx, oy + 236f, 36f, on, 0, mono, glow = 9f, max = 120f)
-            c.type(Format.km(m.tripMeters), rx, oy + 326f, 36f, amber, 0, mono, glow = 9f, max = 200f); c.type(Format.minutes(m.tripMinutes), rx, oy + 372f, 30f, amber, 0, mono, glow = 7f, max = 200f)
+            c.type(if (m.hasFix) "km/h" else "GPS yok", rx, oy + 206f, 38f, on, 0, mono, glow = 9f, max = 200f)
+            c.type(Format.km(m.tripMeters), rx, oy + 384f, 36f, amber, 0, mono, glow = 9f, max = 200f); c.type(Format.minutes(m.tripMinutes), rx, oy + 424f, 28f, amber, 0, mono, glow = 7f, max = 200f)
             val room = w - 192f - 380f
             c.type(m.title, 192f, oy + 516f, 36f, on, 0, mono, glow = 7f, max = room); c.type(m.subtitle, 192f, oy + 552f, 25f, (on and 0xFFFFFF) or 0xBF000000.toInt(), 0, Typeface.MONOSPACE, max = room)
             c.progress(m, 192f, oy + 572f, room, on, false, (on and 0xFFFFFF) or 0x26000000)
@@ -1083,6 +1084,9 @@ internal class DeepDesigns(private val r: DashRenderer) {
         fill.color = Color.BLACK; fill.shader = linear(0f, t, 0f, b, 0f to "#2BFFFFFF", 1f to "#0DFFFFFF"); drawRoundRect(box, corner, corner, fill); fill.shader = null
         line.color = Color.BLACK; line.shader = linear(l, t, rr, b, 0f to "#8CFFFFFF", 0.4f to "#14FFFFFF", 1f to "#38FFFFFF"); line.strokeWidth = 1.5f; drawRoundRect(box, corner, corner, line); line.shader = null
     }
+
+    /** Karartma. Google haritasında alttaki şerit açık kalır: Google yazısı kapatılamaz. */
+    private inline fun Canvas.dim(draw: () -> Unit) { save(); if (map && BuildConfig.HAS_MAPS) clipRect(-w, -h, 2 * w, h); draw(); restore() }
 
     private fun rad(speed: Float) = DashRenderer.angle(speed) * PI.toFloat() / 180f
     private fun white(a: Float) = Color.argb((255 * a).toInt().coerceIn(0, 255), 255, 255, 255)

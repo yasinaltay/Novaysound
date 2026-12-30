@@ -148,10 +148,6 @@ class RoadMapLayer(
             fill.color = Color.BLACK; canvas.drawRect(0f, 0f, width.toFloat(), y * 0.75f, fill); fill.shader = null
             car(canvas, col, x, y, u)
         }
-        text.textAlign = Paint.Align.LEFT; text.textSize = 9.5f * u; text.color = (col.text and 0xFFFFFF) or (0xB0 shl 24)
-        val creditY = a.bottom - 5f * u
-        canvas.drawText("© OpenStreetMap", a.left + 8f * u, creditY, text)
-        text.textAlign = Paint.Align.CENTER
         if (moving) postInvalidateDelayed(40) else lastFrame = 0L
     }
 

@@ -23,7 +23,7 @@ enum class Design(val key: String, val title: String, val about: String, val gro
     /** Haritada arabanın yeri: görünen alanın genişliğine ve yüksekliğine oranla. */
     val focus: Pair<Float, Float> get() = when (this) {
         NEON -> 0.24f to 0.22f
-        BIG -> 0.60f to 0.24f
+        BIG -> 0.70f to 0.30f
         COCKPIT -> 0.50f to 0.58f
         else -> 0.57f to 0.50f
     }

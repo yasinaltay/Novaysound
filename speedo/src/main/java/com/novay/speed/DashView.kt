@@ -16,6 +16,7 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
     private val renderer = DashRenderer()
     private val speed = Smoother()
     private val area = RectF()
+    private val credit = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     private var target: RectF? = null
     private var lastFrame = 0L
     private var time = 0f
@@ -61,6 +62,13 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
             road = (road + dt * speed.value / 45f) % 1f
         }
         renderer.draw(canvas, area, design, model, speed.value, time, road, map, !moving)
+
+        // Harita kaynağı karartmanın üstünde kalsın. Google kendi yazısını haritaya koyar
+        if (map && !BuildConfig.HAS_MAPS) {
+            val d = resources.displayMetrics.density
+            credit.textSize = 11f * d; credit.color = if (design == Design.DAY) 0xCC0B2A4A.toInt() else 0xB3FFFFFF.toInt()
+            canvas.drawText("© OpenStreetMap", area.left + 14f * d, area.bottom + 16f * d, credit)
+        }
 
         if (live && (settling || moving || flowing || hearing)) postInvalidateDelayed(FRAME_MS)
         else lastFrame = 0L // sonraki çizim uzun aradan sonra: geçen süre sayılmasın
