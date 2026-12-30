@@ -14,8 +14,8 @@ android {
         applicationId = "com.novay.speed"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "2.7.0"
+        versionCode = 10
+        versionName = "2.8.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Arkadaki Google haritası: anahtar GitHub'da MAPS_API_KEY olarak durur, yoksa harita seçeneği kapalı kalır

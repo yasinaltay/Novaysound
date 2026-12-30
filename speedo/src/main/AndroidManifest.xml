@@ -11,6 +11,7 @@
     <!-- Novay Sound'un müzik servisine bağlanabilmek için (Android 11+ paket görünürlüğü) -->
     <queries>
         <package android:name="com.novay.sound" />
+        <package android:name="com.google.android.apps.maps" />
     </queries>
 
     <application

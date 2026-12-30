@@ -12,16 +12,23 @@ import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings as SystemSettings
+import android.text.Editable
+import android.text.InputType
+import android.text.TextUtils
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import java.io.File
@@ -53,6 +60,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         settings = Settings(this)
         asked = savedInstanceState?.getBoolean("asked") ?: false
+        typed = savedInstanceState?.getString("typed").orEmpty()
         page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(24)) }
         scroll = ScrollView(this).apply { isFillViewport = true; addView(page) }
         val bar = LinearLayout(this).apply { setBackgroundColor(CARD) }
@@ -84,7 +92,7 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
-        out.putInt("tab", tab.ordinal); out.putBoolean("asked", asked)
+        out.putString("typed", typed); out.putInt("tab", tab.ordinal); out.putBoolean("asked", asked)
     }
 
     override fun onResume() { super.onResume(); render() }
@@ -127,6 +135,8 @@ class MainActivity : Activity() {
         }, margins(8))
         page.addView(button("Göstergeyi telefonda aç", true) { startActivity(Intent(this, DriveActivity::class.java)) }, margins(12))
 
+        page.addView(directions(), margins(16))
+
         val last = allTrips().firstOrNull()
         page.addView(card {
             addView(text("Son yolculuk", 14f, SOFT))
@@ -136,12 +146,79 @@ class MainActivity : Activity() {
                 addView(text("${date(last)} · Ortalama ${last.average} km/h", 14f, SOFT))
             }
             isClickable = true; setOnClickListener { open(Tab.TRIPS) }
-        }, margins(16))
+        }, margins(12))
 
         page.addView(card {
             addView(text("Arabada açmak", 17f, Color.WHITE, true))
             addView(text("Telefonu arabaya bağla, Android Auto'nun uygulama listesinden Novay Hız'ı seç.", 14f, SOFT))
         }, margins(12))
+    }
+
+    /** Döndürünce ya da sayfa yenilenince yazılan kaybolmasın. */
+    private var typed = ""
+
+    private fun directions() = card {
+        addView(text("Adrese git", 17f, Color.WHITE, true))
+        addView(text("Yol tarifi Google Haritalar'da açılır.", 14f, SOFT))
+        val field = input("Adres ya da yer adı", typed) { typed = it }
+        field.imeOptions = EditorInfo.IME_ACTION_GO
+        field.setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_GO) { go(field.text.toString()); true } else false }
+        addView(field, margins(10))
+        addView(LinearLayout(context).apply {
+            addView(button("Git", true) { go(field.text.toString()) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(button("Kaydet") { if (field.text.isNotBlank()) name(null, field.text.toString()) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { leftMargin = dp(8) })
+        }, margins(8))
+        val places = settings.places
+        places.forEach { p ->
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(56)
+                    isClickable = true; isFocusable = true; background = ripple(null)
+                    contentDescription = "${p.name} adresine git"
+                    addView(text(p.name, 16f, Color.WHITE, true).apply { setSingleLine(); ellipsize = TextUtils.TruncateAt.END })
+                    if (p.address != p.name) addView(text(p.address, 13f, SOFT).apply { setSingleLine(); ellipsize = TextUtils.TruncateAt.END })
+                    setOnClickListener { go(p.address) }
+                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                addView(link("Düzenle") { name(p, p.address) })
+            }, margins(4))
+        }
+        addView(text(if (places.isEmpty()) "Ev ve iş gibi adresleri kaydet, arabada tek dokunuşla açılsın." else "Kayıtlı adresler arabada da görünür: ekrandaki yön tabelası düğmesine bas.", 13f, SOFT), margins(8))
+    }
+
+    private fun go(address: String) {
+        if (address.isBlank()) return
+        if (!Directions.openOnPhone(this, address)) Toast.makeText(this, "Bu telefonda harita uygulaması yok", Toast.LENGTH_LONG).show()
+    }
+
+    /** Yeni adres ([old] null) ya da düzenleme. */
+    private fun name(old: Place?, address: String) {
+        if (old == null && settings.places.size >= Place.MAX) {
+            Toast.makeText(this, "En fazla ${Place.MAX} adres kaydedilir. Önce birini sil.", Toast.LENGTH_LONG).show(); return
+        }
+        val title = input("Ad (Ev, İş…)", old?.name?.takeIf { it != old.address }.orEmpty()) {}
+        val where = input("Adres", address) {}
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(12), dp(20), 0); addView(title, margins(0)); addView(where, margins(8)) }
+        val b = AlertDialog.Builder(this).setTitle(if (old == null) "Adresi kaydet" else "Adresi düzenle").setView(box).setNegativeButton("Vazgeç", null)
+            .setPositiveButton("Kaydet") { _, _ ->
+                val p = Place.of(title.text.toString(), where.text.toString()) ?: return@setPositiveButton
+                settings.places = if (old == null) settings.places + p else settings.places.map { if (it == old) p else it }
+                if (old == null) typed = ""
+                render()
+            }
+        if (old != null) b.setNeutralButton("Sil") { _, _ -> settings.places = settings.places - old; render() }
+        b.show()
+    }
+
+    private fun input(hint: String, value: String, onChange: (String) -> Unit) = EditText(this).apply {
+        setText(value); this.hint = hint; textSize = 16f; setTextColor(Color.WHITE); setHintTextColor(SOFT); setSingleLine()
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        minHeight = dp(50); setPadding(dp(14), dp(8), dp(14), dp(8)); background = shape(LINE, 12)
+        addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable) = onChange(s.toString())
+        })
     }
 
     // ---------------- Tasarımlar ----------------
@@ -227,7 +304,7 @@ class MainActivity : Activity() {
                     .setNegativeButton("Vazgeç", null).show()
             }, margins(16))
         }
-        page.addView(text("Sadece mesafe, süre ve hız saklanır. Gittiğin yerler kaydedilmez, yolculukların telefondan çıkmaz.", 13f, SOFT), margins(16))
+        page.addView(text("Sadece mesafe, süre ve hız saklanır. Gittiğin yerler kendiliğinden kaydedilmez, yolculukların telefondan çıkmaz.", 13f, SOFT), margins(16))
     }
 
     private fun stat(name: String, value: String) = card {

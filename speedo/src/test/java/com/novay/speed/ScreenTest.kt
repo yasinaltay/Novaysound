@@ -116,6 +116,24 @@ class ScreenTest {
         }
     }
 
+    @Test fun adresler() {
+        val s = Settings(app)
+        s.places = listOf(Place.of("Ev", " Am Scheebrink 1,\nOsterode ")!!, Place.of("", "Göttingen Bahnhof")!!)
+        assertEquals(listOf(Place("Ev", "Am Scheebrink 1, Osterode"), Place("Göttingen Bahnhof", "Göttingen Bahnhof")), s.places)
+        assertNull(Place.of("Boş", "  "))
+        assertEquals("geo:0,0?q=K%C3%B6ln%20%26%20Dom", Directions.geo("Köln & Dom").toString())
+        assertTrue(Directions.openOnPhone(app.also { shadowOf(it).checkActivities(false) }.let { object : android.content.ContextWrapper(it) { override fun startActivity(i: android.content.Intent) = super.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }, "Köln"))
+        assertEquals("google.navigation:q=K%C3%B6ln", shadowOf(app).nextStartedActivity.data.toString())
+
+        val car = car()
+        val rows = (CarPlacesScreen(car).onGetTemplate() as ListTemplate).singleList!!.items.map { it as Row }
+        assertEquals(listOf("Ev", "Göttingen Bahnhof"), rows.map { it.title.toString() })
+        Directions.openInCar(car, "Köln")
+        val sent = car.startCarAppIntents.single()
+        assertEquals("androidx.car.app.action.NAVIGATE", sent.action); assertEquals("geo:0,0?q=K%C3%B6ln", sent.data.toString())
+        CarAddressScreen(car).onGetTemplate()
+    }
+
     @Test fun hizRozetsizKapak() {
         val base = "content://com.novay.sound.artwork/art?u=https%3A%2F%2Fi.ytimg.com%2Fvi%2Fabc%2Fhq.jpg"
         val plain = android.net.Uri.parse(base)
@@ -143,7 +161,7 @@ class ScreenTest {
         c.moveToState(Lifecycle.State.RESUMED)
         val t = screen.onGetTemplate() as NavigationTemplate
         assertEquals(4, t.actionStrip!!.actions.size)
-        assertEquals(2, t.mapActionStrip!!.actions.size)
+        assertEquals(3, t.mapActionStrip!!.actions.size)
         c.moveToState(Lifecycle.State.DESTROYED)
     }
 
@@ -179,6 +197,7 @@ class ScreenTest {
         val gun = 86_400_000L; val now = System.currentTimeMillis()
         Settings(app).trips = listOf(1 to 24_300.0, 2 to 8_200.0, 4 to 61_500.0, 5 to 12_000.0, 12 to 30_000.0)
             .map { (d, m) -> Trip(now - d * gun, now - d * gun + (m / 13 * 1000).toLong(), m, 102 - d) }
+        Settings(app).places = listOf(Place("Ev", "Am Scheebrink 1, Osterode am Harz"), Place("İş", "Bahnhofstraße 10, Göttingen"))
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val content = a.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0)
         fun walk(v: View, out: ArrayList<View> = ArrayList()): List<View> { out += v; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i), out); return out }

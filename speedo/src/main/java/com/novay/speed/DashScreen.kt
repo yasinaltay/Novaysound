@@ -91,8 +91,8 @@ class DashScreen(carContext: CarContext) : Screen(carContext), DefaultLifecycleO
             strip.addAction(button(R.drawable.ic_settings) { screenManager.push(CarSettingsScreen(carContext)) })
         }
         val b = NavigationTemplate.Builder().setActionStrip(strip.build())
-        // Mikrofon düğmesi. Auto, PAN düğmesi olmadan ekrandaki dokunuşları uygulamaya iletmiyor
-        if (carContext.carAppApiLevel >= 2) b.setMapActionStrip(ActionStrip.Builder().addAction(button(R.drawable.ic_mic) { host.listen() }).addAction(Action.PAN).build())
+        // Adrese git ve mikrofon düğmeleri. Auto, PAN düğmesi olmadan ekrandaki dokunuşları uygulamaya iletmiyor
+        if (carContext.carAppApiLevel >= 2) b.setMapActionStrip(ActionStrip.Builder().addAction(button(R.drawable.ic_go) { screenManager.push(CarPlacesScreen(carContext)) }).addAction(button(R.drawable.ic_mic) { host.listen() }).addAction(Action.PAN).build())
         return b.build()
     }
 }

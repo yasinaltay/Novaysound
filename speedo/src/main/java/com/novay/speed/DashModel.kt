@@ -93,6 +93,10 @@ class Settings(context: Context) {
     var trips: List<Trip>
         get() = prefs.getString("trips", null).orEmpty().lineSequence().mapNotNull { Trip.parse(it) }.toList()
         set(v) = prefs.edit().putString("trips", v.take(30).joinToString("\n") { it.save() }).apply()
+    /** Kayıtlı adresler, telefondan çıkmaz. */
+    var places: List<Place>
+        get() = prefs.getString("places", null).orEmpty().lineSequence().mapNotNull { Place.parse(it) }.toList()
+        set(v) = prefs.edit().putString("places", v.take(Place.MAX).joinToString("\n") { it.save() }).apply()
     var animate: Boolean
         get() = prefs.getBoolean("animate", true)
         set(v) = prefs.edit().putBoolean("animate", v).apply()
