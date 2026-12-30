@@ -35,6 +35,9 @@ class CarSurfaceTest {
         for (p in listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             ins.uiAutomation.grantRuntimePermission("com.novay.speed", p)
         val app = ApplicationProvider.getApplicationContext<Application>()
+        // Android, konumu yalnız ekrandaki uygulamaya verir
+        app.startActivity(android.content.Intent(app, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        Thread.sleep(2_000)
         val settings = Settings(app)
         settings.design = Design.WAVES
         val w = 1280; val h = 720

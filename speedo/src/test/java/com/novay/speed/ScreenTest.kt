@@ -92,7 +92,7 @@ class ScreenTest {
         roads += way(1, 2, 0.0 to -900.0, 0.0 to 120.0, 150.0 to 400.0, 150.0 to 900.0); roads += way(2, 3, -900.0 to 300.0, 900.0 to 420.0)
         fun shape(k: Shape.Kind, vararg p: Pair<Double, Double>) = Shape(k, DoubleArray(p.size) { lat + p[it].second / 111_320 }, DoubleArray(p.size) { lon + p[it].first / 68_900 })
         val data = TileData(roads, listOf(shape(Shape.Kind.GREEN, 30.0 to 30.0, 200.0 to 30.0, 200.0 to 200.0, 30.0 to 180.0), shape(Shape.Kind.RIVER, -300.0 to -900.0, -120.0 to 0.0, -300.0 to 900.0)))
-        for (d in Design.entries) for ((w, h) in listOf(1140 to 630, 1400 to 620)) {
+        for (d in Design.entries.filter { it.map != Design.Map.NEVER }) for ((w, h) in listOf(1140 to 630, 1400 to 620)) {
             val map = RoadMapLayer(app, d, { mapOf(t to data) }, { "Bahnhofstraße" })
             val dash = DashView(app, d, live = false).apply {
                 model = MainActivity.SAMPLE.copy(speed = 48, limit = 50, voice = if (w == 1400) "Seni dinliyorum…" else "", listening = w == 1400); this.map = true
@@ -149,11 +149,16 @@ class ScreenTest {
         assertEquals("Sade büyük rakam", rows[0].texts[0].toString())
         val designs = CarDesignScreen(car).onGetTemplate() as ListTemplate
         val d = designs.singleList!!.items.map { it as Row }
-        assertEquals(Design.entries.size, d.size)
+        assertEquals(6, d.size)
+        assertEquals("Diğer tasarımlar", d[5].title.toString())
+        val rest = (CarDesignScreen(car, 5).onGetTemplate() as ListTemplate).singleList!!.items.map { (it as Row).title.toString() }
+        assertEquals(listOf("Tam harita", "Kartlar", "Retro dijital"), rest)
+        assertEquals(6, rows.size)
         assertEquals("Seçili", d[3].texts[0].toString())
     }
 
     @Test fun telefonEkrani() {
+        Settings(app).trips = listOf(Trip(1_798_600_000_000, 1_798_601_860_000, 24_300.0, 102))
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val root = a.findViewById<View>(android.R.id.content)
         val page = (root as android.view.ViewGroup).getChildAt(0) as android.widget.ScrollView

@@ -24,10 +24,43 @@ class Smoother(private val rate: Float = 5f) {
     fun jump(to: Float) { value = to }
 }
 
+/** Biten bir yolculuk. */
+data class Trip(val start: Long, val end: Long, val meters: Double, val max: Int) {
+    val minutes get() = ((end - start) / 60_000).toInt()
+    /** Molalar dahil ortalama hız. */
+    val average get() = if (end - start < 60_000) 0 else (meters / ((end - start) / 1000.0) * 3.6).toInt()
+    fun save() = String.format(Locale.ROOT, "%d;%d;%.0f;%d", start, end, meters, max)
+    companion object {
+        fun parse(s: String): Trip? = s.split(';').takeIf { it.size == 4 }?.let { p ->
+            runCatching { Trip(p[0].toLong(), p[1].toLong(), p[2].toDouble(), p[3].toInt()) }.getOrNull()
+        }
+    }
+}
+
+/** Güneş ufkun üstünde mi? Yaklaşık hesap, birkaç dakika sapabilir. */
+object Sun {
+    fun isUp(lat: Double, lon: Double, utcMs: Long): Boolean {
+        val days = utcMs / 86_400_000.0 - 10957.5          // 1 Ocak 2000 öğleden beri
+        val g = Math.toRadians(357.529 + 0.98560028 * days)
+        val l = Math.toRadians(280.459 + 0.98564736 * days + 1.915 * sin(g) + 0.020 * sin(2 * g))
+        val tilt = Math.toRadians(23.439)
+        val declination = asin(sin(tilt) * sin(l))
+        val rightAscension = kotlin.math.atan2(cos(tilt) * sin(l), cos(l))
+        val hour = Math.toRadians(280.46061837 + 360.98564736629 * days + lon) - rightAscension
+        val f = Math.toRadians(lat)
+        return sin(f) * sin(declination) + cos(f) * cos(declination) * cos(hour) > sin(Math.toRadians(-0.83))
+    }
+}
+
 /** Yolculuk: mesafe ve süre. 30 dakika ara verilince yeni yolculuk başlar. */
-class TripMeter(saved: String? = null) {
+class TripMeter(saved: String? = null, private val onEnd: (Trip) -> Unit = {}) {
     companion object {
         const val BREAK_MS = 30 * 60_000L
+        /** Bundan kısa yolculuklar (park yeri değiştirme) geçmişe yazılmaz. */
+        const val MIN_METERS = 500.0
+
+        /** Kayıttaki yolculuk (sürüyor ya da yeni bitmiş). */
+        fun peek(saved: String?): Trip? = TripMeter(saved).run { if (meters >= MIN_METERS) Trip(startAt, lastAt, meters, max) else null }
 
         fun distance(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
             val a = sin(Math.toRadians(lat2 - lat1) / 2).pow(2) +
@@ -38,6 +71,8 @@ class TripMeter(saved: String? = null) {
 
     var meters = 0.0
         private set
+    var max = 0
+        private set
     private var startAt = 0L
     private var lastAt = 0L
     private var lat = Double.NaN
@@ -46,18 +81,19 @@ class TripMeter(saved: String? = null) {
 
     init {
         val p = saved?.split(';')
-        if (p?.size == 3) runCatching {
+        if (p != null && p.size in 3..4) runCatching {
             val m = p[0].toDouble(); val s = p[1].toLong(); val l = p[2].toLong()
-            meters = m; startAt = s; lastAt = l
+            meters = m; startAt = s; lastAt = l; max = p.getOrNull(3)?.toIntOrNull() ?: 0
         }
     }
 
-    fun save() = String.format(Locale.ROOT, "%.0f;%d;%d", meters, startAt, lastAt)
+    fun save() = String.format(Locale.ROOT, "%.0f;%d;%d;%d", meters, startAt, lastAt, max)
 
     fun onFix(newLat: Double, newLon: Double, kmh: Float, now: Long) {
         // now < lastAt: telefonun saati geri alınmış
         if (startAt == 0L || now - lastAt > BREAK_MS || now < lastAt) {
-            meters = 0.0; startAt = now; lat = Double.NaN
+            if (startAt != 0L && meters >= MIN_METERS) onEnd(Trip(startAt, lastAt, meters, max))
+            meters = 0.0; max = 0; startAt = now; lat = Double.NaN
         }
         lastAt = now
         if (lat.isNaN()) { point(newLat, newLon, now); return }
@@ -70,6 +106,7 @@ class TripMeter(saved: String? = null) {
             seconds <= 0 || d / seconds > 100 -> Unit
             else -> meters += d
         }
+        if (kmh > max) max = Math.round(kmh)
         point(newLat, newLon, now)
     }
 

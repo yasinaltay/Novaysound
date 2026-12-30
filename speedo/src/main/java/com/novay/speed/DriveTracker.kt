@@ -54,7 +54,7 @@ class DriveTracker(
         private set
     /** İndirilemeyen kare: (deneme sayısı, bir sonraki deneme zamanı). */
     private val failed = HashMap<RoadTile, Pair<Int, Long>>()
-    private val trip = TripMeter(settings.trip)
+    private val trip = TripMeter(settings.trip) { settings.trips = listOf(it) + settings.trips }
 
     var last: Location? = null
         private set

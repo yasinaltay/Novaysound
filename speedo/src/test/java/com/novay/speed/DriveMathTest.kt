@@ -50,6 +50,34 @@ class DriveMathTest {
         assertEquals(1000.0, c.meters, 5.0)
     }
 
+    @Test fun bitenYolculukGecmiseYazilir() {
+        val son = ArrayList<Trip>()
+        val t = TripMeter(null) { son += it }
+        drive(t, 100)
+        assertTrue(son.isEmpty())
+        assertEquals(72, TripMeter.peek(t.save())!!.max)
+        drive(TripMeter(t.save()) { son += it }, 5, 1_100_000 + 31 * 60_000, 9000.0)
+        val y = son.single()
+        assertEquals(2000.0, y.meters, 5.0); assertEquals(72, y.max); assertEquals(1, y.minutes); assertEquals(72, y.average)
+        assertEquals(y.copy(meters = 2000.0), Trip.parse(y.save())!!.copy(meters = 2000.0))
+        assertEquals(null, Trip.parse("a;b")); assertEquals(null, Trip.parse(""))
+        // Kısa yolculuk yazılmaz
+        val kisa = ArrayList<Trip>(); val k = TripMeter(null) { kisa += it }
+        drive(k, 5); drive(k, 5, 1_000_000 + 40 * 60_000); assertTrue(kisa.isEmpty())
+    }
+
+    @Test fun gunesDogdumu() {
+        // Osterode, 30 Aralık 2026: güneş yaklaşık 07:27'de doğar, 15:14'te batar (UTC)
+        val gun = 1_798_588_800_000L
+        fun up(h: Int, m: Int) = Sun.isUp(51.73, 10.25, gun + (h * 60 + m) * 60_000L)
+        assertFalse(up(7, 5)); assertTrue(up(7, 50)); assertTrue(up(11, 0)); assertTrue(up(14, 50)); assertFalse(up(15, 40)); assertFalse(up(0, 0))
+    }
+
+    @Test fun uyariPayi() {
+        assertTrue(DashModel(speed = 101, hasFix = true, limit = 100, tolerance = 0).over)
+        assertFalse(DashModel(speed = 110, hasFix = true, limit = 100, tolerance = 10).over)
+    }
+
     @Test fun bozukKayit() { assertEquals(0.0, TripMeter("a;b;c").meters, 0.0); assertEquals(0.0, TripMeter("").meters, 0.0) }
 
     @Test fun ibreYumusakVarir() {

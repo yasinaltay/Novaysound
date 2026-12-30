@@ -4,12 +4,17 @@ import android.content.Context
 import android.content.SharedPreferences
 
 /** Seçilebilen ekran tasarımları. Sıra kayıtlı değil, [key] kayıtlı. */
-enum class Design(val key: String, val title: String, val about: String) {
+enum class Design(val key: String, val title: String, val about: String, val map: Map = Map.OPTIONAL) {
     WAVES("dalga", "Dalgalar", "Yuvarlak gösterge ve hareketli çizgiler"),
     ROAD("yol", "Gece yolu", "Ufka giden yol, üstte büyük hız"),
     DIALS("kadran", "Çift kadran", "Solda müzik, sağda hız"),
     BIG("sade", "Sade büyük rakam", "Tek bakışta okunan dev rakam"),
-    DAY("gunduz", "Gündüz", "Açık renk, haritayla en güzeli");
+    DAY("gunduz", "Gündüz", "Açık renk, haritayla en güzeli"),
+    FULL("tamharita", "Tam harita", "Bütün ekran harita, köşede hız", Map.ALWAYS),
+    CARDS("kart", "Kartlar", "Her bilgi kendi kartında", Map.NEVER),
+    RETRO("retro", "Retro dijital", "Işıklı eski usul rakamlar", Map.NEVER);
+
+    enum class Map { OPTIONAL, ALWAYS, NEVER }
 
     companion object {
         fun of(key: String?) = entries.firstOrNull { it.key == key } ?: WAVES
@@ -34,15 +39,19 @@ data class DashModel(
     val needsPermission: Boolean = false,
     /** Sesli komut: "Seni dinliyorum…" ya da son sonuç; boşsa gösterilmez. */
     val voice: String = "",
-    val listening: Boolean = false
+    val listening: Boolean = false,
+    /** Sınır kaç km/h aşılınca uyarılsın. */
+    val tolerance: Int = 3
 ) {
-    /** Sınır 3 km/h'den fazla aşıldı mı (GPS payı). */
-    val over get() = hasFix && limit != null && limit > 0 && speed > limit + 3
+    /** Sınır, uyarı payından fazla aşıldı mı? */
+    val over get() = hasFix && limit != null && limit > 0 && speed > limit + tolerance
 }
 
 /** Telefondaki ve arabadaki ayar ekranlarının ortak kaydı. */
 class Settings(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("speedo", Context.MODE_PRIVATE)
+
+    companion object { val TOLERANCES = listOf(0, 3, 5, 10, 15) }
 
     var design: Design
         get() = Design.of(prefs.getString("design", null))
@@ -50,6 +59,19 @@ class Settings(context: Context) {
     var warn: Boolean
         get() = prefs.getBoolean("warn", true)
         set(v) = prefs.edit().putBoolean("warn", v).apply()
+    /** Uyarı payı (km/h): [TOLERANCES] içinden. */
+    var tolerance: Int
+        get() = prefs.getInt("tolerance", 3)
+        set(v) = prefs.edit().putInt("tolerance", v).apply()
+    fun nextTolerance() { tolerance = TOLERANCES[(TOLERANCES.indexOf(tolerance) + 1) % TOLERANCES.size] }
+    /** Güneş varken Gündüz tasarımı, hava kararınca seçili tasarım. */
+    var autoDay: Boolean
+        get() = prefs.getBoolean("autoDay", false)
+        set(v) = prefs.edit().putBoolean("autoDay", v).apply()
+    /** Biten yolculuklar, yenisi başta. Konum saklanmaz. */
+    var trips: List<Trip>
+        get() = prefs.getString("trips", null).orEmpty().lineSequence().mapNotNull { Trip.parse(it) }.toList()
+        set(v) = prefs.edit().putString("trips", v.take(30).joinToString("\n") { it.save() }).apply()
     var animate: Boolean
         get() = prefs.getBoolean("animate", true)
         set(v) = prefs.edit().putBoolean("animate", v).apply()
@@ -60,6 +82,9 @@ class Settings(context: Context) {
     var trip: String?
         get() = prefs.getString("trip", null)
         set(v) = prefs.edit().putString("trip", v).apply()
+
+    /** Harita bu tasarımda gösterilecek mi? */
+    fun mapFor(d: Design) = when (d.map) { Design.Map.ALWAYS -> true; Design.Map.NEVER -> false; Design.Map.OPTIONAL -> map }
 
     fun register(l: SharedPreferences.OnSharedPreferenceChangeListener) = prefs.registerOnSharedPreferenceChangeListener(l)
     fun unregister(l: SharedPreferences.OnSharedPreferenceChangeListener) = prefs.unregisterOnSharedPreferenceChangeListener(l)

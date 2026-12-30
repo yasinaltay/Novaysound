@@ -133,10 +133,11 @@ class RoadMapLayer(
         if (ready) {
             val (fx, fy) = when (design) {
                 Design.WAVES -> 0.30f to 0.17f
-                Design.ROAD -> 0.50f to 0.63f
+                Design.ROAD -> 0.50f to 0.50f
                 Design.DIALS -> 0.50f to 0.50f
-                Design.BIG -> 0.69f to 0.50f
+                Design.BIG -> 0.69f to 0.42f
                 Design.DAY -> 0.62f to 0.50f
+                Design.FULL, Design.CARDS, Design.RETRO -> 0.56f to 0.52f
             }
             val x = a.left + a.width() * fx
             val y = a.top + a.height() * fy
@@ -206,8 +207,8 @@ class RoadMapLayer(
         arrow.moveTo(x, y - 14f * u); arrow.lineTo(x + 11f * u, y + 12f * u); arrow.lineTo(x, y + 6f * u); arrow.lineTo(x - 11f * u, y + 12f * u); arrow.close()
         line.color = Color.WHITE; line.strokeWidth = 4f * u; canvas.drawPath(arrow, line)
         fill.color = col.arrow; canvas.drawPath(arrow, fill)
-        // Dalgalar ve çift kadranda adın sığacağı boş yer yok
-        if (design == Design.WAVES || design == Design.DIALS) return
+        // Bu tasarımlarda adın sığacağı boş yer yok
+        if (design == Design.WAVES || design == Design.DIALS || design == Design.BIG) return
         val name = if (tiles().containsKey(RoadTile.of(lat, lon))) street() else "Harita iniyor…"
         if (name.isBlank()) return
         text.textSize = 11.5f * u

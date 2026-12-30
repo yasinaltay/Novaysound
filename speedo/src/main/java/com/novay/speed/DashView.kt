@@ -53,7 +53,7 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
         if (hearing) time = (time + dt) % 1000f
         val flowing = live && animate && when (design) {
             Design.WAVES -> model.playing
-            Design.ROAD, Design.DAY -> !map && speed.value > 0.5f
+            Design.ROAD, Design.DAY, Design.FULL -> !map && speed.value > 0.5f
             else -> false
         }
         if (flowing) {

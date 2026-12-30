@@ -85,9 +85,12 @@ class DashRenderer {
             Design.DIALS -> Color.parseColor("#120C0A")
             Design.BIG -> Color.BLACK
             Design.DAY -> Color.parseColor("#EEF0EC")
+            Design.FULL -> Color.parseColor("#1A222C")
+            Design.CARDS -> Color.parseColor("#0B0F14")
+            Design.RETRO -> Color.parseColor("#04110F")
         }
-        // Gündüz teması açık renk: harita karartılmaz
-        if (map && design == Design.DAY) Unit else if (map) c.drawColor(alpha(back, 0x59)) else c.drawColor(back)
+        // Bu tasarımlarda bilgiler kendi zemininde durur: harita karartılmaz
+        if (map && (design == Design.DAY || design == Design.FULL)) Unit else if (map) c.drawColor(alpha(back, 0x59)) else c.drawColor(back)
 
         c.save()
         c.translate(left, top)
@@ -98,6 +101,9 @@ class DashRenderer {
             Design.DIALS -> dials(c, m, speed, map)
             Design.BIG -> big(c, m, speed, map)
             Design.DAY -> day(c, m, speed, road, map)
+            Design.FULL -> full(c, m, speed, road, map)
+            Design.CARDS -> cards(c, m, speed)
+            Design.RETRO -> retro(c, m, speed)
         }
         if (m.voice.isNotEmpty()) voice(c, m, time)
         c.restore()
@@ -308,7 +314,7 @@ class DashRenderer {
     // ---------------- 5. Gündüz ----------------
 
     private fun day(c: Canvas, m: DashModel, speed: Float, phase: Float, map: Boolean) {
-        if (!map) dayRoads(c, phase)
+        if (!map) streets(c, phase, w / 2 + 34f, h * 0.42f, Color.parseColor("#E0E3DC"), Color.parseColor("#C5E3C0"), white, Color.parseColor("#FFD98A"), blue)
         card(c, 10f, 10f, 128f, 98f)
         label(c, if (m.hasFix) speed.roundToInt().toString() else "–", 69f, 64f, 52f, if (m.over) Color.parseColor("#C4202B") else navy, Paint.Align.CENTER, medium)
         label(c, if (m.hasFix) "km/h" else "GPS bekleniyor", 69f, 84f, 12f, slate, Paint.Align.CENTER, max = 108f)
@@ -335,26 +341,128 @@ class DashRenderer {
     }
 
     /** Harita kapalıyken: hızla akan sade sokak deseni. */
-    private fun dayRoads(c: Canvas, phase: Float) {
+    private fun streets(c: Canvas, phase: Float, cx: Float, cy: Float, block: Int, green: Int, street: Int, main: Int, arrow: Int) {
         val step = 120f
-        val cx = w / 2 + 34f
         // Sahnenin dışına da taşar: Auto'nun üst şeridi açıkken kenarlar boş kalmasın
         var y = -2 * step + phase * step
         while (y < h + step) {
-            fill.color = Color.parseColor("#E0E3DC")
+            fill.color = block
             for (x in floatArrayOf(cx - 210f, cx - 122f, cx + 68f, cx + 152f)) c.drawRect(x, y + 14f, x + 66f, y + 48f, fill)
-            fill.color = Color.parseColor("#C5E3C0")
+            fill.color = green
             c.drawRect(cx - 122f, y + 76f, cx - 56f, y + 110f, fill); c.drawRect(cx + 152f, y + 76f, cx + 218f, y + 110f, fill)
-            fill.color = white; c.drawRect(-w, y + 58f, 2 * w, y + 66f, fill)
+            fill.color = street; c.drawRect(-w, y + 58f, 2 * w, y + 66f, fill)
             y += step
         }
-        fill.color = white
+        fill.color = street
         for (x in floatArrayOf(cx - 134f, cx - 48f, cx + 56f, cx + 142f)) c.drawRect(x, -h, x + 6f, 2 * h, fill)
-        fill.color = Color.parseColor("#FFD98A"); c.drawRect(cx - 9f, -h, cx + 9f, 2 * h, fill)
-        path.rewind(); path.moveTo(cx, h * 0.42f - 14f); path.lineTo(cx + 11f, h * 0.42f + 12f)
-        path.lineTo(cx, h * 0.42f + 6f); path.lineTo(cx - 11f, h * 0.42f + 12f); path.close()
+        fill.color = main; c.drawRect(cx - 9f, -h, cx + 9f, 2 * h, fill)
+        path.rewind(); path.moveTo(cx, cy - 14f); path.lineTo(cx + 11f, cy + 12f)
+        path.lineTo(cx, cy + 6f); path.lineTo(cx - 11f, cy + 12f); path.close()
         line.color = white; line.strokeWidth = 4f; c.drawPath(path, line)
-        fill.color = blue; c.drawPath(path, fill)
+        fill.color = arrow; c.drawPath(path, fill)
+    }
+
+    // ---------------- 6. Tam harita ----------------
+
+    private fun full(c: Canvas, m: DashModel, speed: Float, phase: Float, map: Boolean) {
+        val deep = Color.parseColor("#0D0A12")
+        if (!map) streets(c, phase, w * 0.56f, h * 0.52f, Color.parseColor("#253241"), Color.parseColor("#1F3A30"), Color.parseColor("#3B4B5E"), Color.parseColor("#8A7440"), orange)
+        val cx = 56f; val cy = h - 54f
+        fill.color = alpha(deep, 0xF0); c.drawCircle(cx, cy, 48f, fill)
+        line.color = Color.parseColor("#3A3146"); line.strokeWidth = 5f
+        oval.set(cx - 42f, cy - 42f, cx + 42f, cy + 42f); c.drawArc(oval, 135f, 270f, false, line)
+        arc(c, cx, cy, 42f, speed, 5f, if (m.over) red else orange)
+        number(c, m, speed, cx, cy + 9f, 33f, Paint.Align.CENTER, medium)
+        label(c, if (m.hasFix) "km/h" else "GPS yok", cx, cy + 25f, 11f, soft, Paint.Align.CENTER)
+
+        fill.color = alpha(deep, 0xF0)
+        oval.set(10f, 10f, 132f, 36f); c.drawRoundRect(oval, 13f, 13f, fill)
+        label(c, "${Format.km(m.tripMeters)} · ${Format.minutes(m.tripMinutes)}", 71f, 27f, 11.5f, white, Paint.Align.CENTER, max = 110f)
+        sign(c, m, w - 34f, 34f, 20f)
+
+        val l = 114f; val t = h - 48f
+        fill.color = alpha(deep, 0xF0); oval.set(l, t, w - 10f, h - 8f); c.drawRoundRect(oval, 20f, 20f, fill)
+        val room = w - 10f - l - 162f
+        label(c, m.title, l + 18f, t + 18f, 13f, white, face = medium, max = room)
+        label(c, m.subtitle, l + 18f, t + 32f, 10.5f, muted, max = room)
+        controls(c, m, w - 78f, t + 20f, 44f, false)
+    }
+
+    // ---------------- 7. Kartlar ----------------
+
+    private fun cards(c: Canvas, m: DashModel, speed: Float) {
+        val gray = Color.parseColor("#1B222B")
+        fun box(l: Float, t: Float, r: Float, b: Float, color: Int) { fill.color = color; oval.set(l, t, r, b); c.drawRoundRect(oval, 16f, 16f, fill) }
+        val mid = w * 0.47f
+        val pale = Color.parseColor("#D3E6FA")
+        box(10f, 10f, mid, h - 10f, if (m.over) Color.parseColor("#A32D2D") else blue)
+        label(c, if (m.hasFix) "Hız" else "GPS bekleniyor", 26f, 34f, 13f, pale)
+        val cx = (10f + mid) / 2; val cy = h / 2
+        label(c, if (m.hasFix) speed.roundToInt().toString() else "–", cx, cy + 26f, 82f, white, Paint.Align.CENTER, medium)
+        label(c, "km/h", cx, cy + 46f, 13f, pale, Paint.Align.CENTER)
+        fill.color = alpha(Color.BLACK, 0x40); oval.set(26f, h - 34f, mid - 16f, h - 26f); c.drawRoundRect(oval, 4f, 4f, fill)
+        val bar = (mid - 42f) * (speed / SCALE_MAX).coerceIn(0f, 1f)
+        if (bar > 1f) { fill.color = white; oval.set(26f, h - 34f, 26f + max(8f, bar), h - 26f); c.drawRoundRect(oval, 4f, 4f, fill) }
+
+        val x = mid + 8f
+        val half = (w - 10f - x - 8f) / 2
+        val row = h * 0.46f
+        box(x, 10f, x + half, row, gray)
+        if (m.limit != null) sign(c, m, x + half / 2, (10f + row) / 2, 30f)
+        else { label(c, "Sınır", x + half / 2, (10f + row) / 2 - 4f, 12f, muted, Paint.Align.CENTER); label(c, "bilinmiyor", x + half / 2, (10f + row) / 2 + 13f, 12f, muted, Paint.Align.CENTER) }
+        val tx = x + half + 8f
+        box(tx, 10f, w - 10f, row, gray)
+        val tc = (tx + w - 10f) / 2
+        label(c, m.clock, tc, 34f, 13f, muted, Paint.Align.CENTER)
+        label(c, Format.km(m.tripMeters), tc, 60f, 17f, white, Paint.Align.CENTER, medium, half - 10f)
+        label(c, Format.minutes(m.tripMinutes), tc, 79f, 12f, muted, Paint.Align.CENTER, max = half - 10f)
+        val t = row + 8f
+        box(x, t, w - 10f, h - 10f, gray)
+        label(c, m.title, x + 16f, t + 25f, 15f, white, face = medium, max = w - x - 42f)
+        label(c, m.subtitle, x + 16f, t + 41f, 12f, muted, max = w - x - 42f)
+        controls(c, m, (x + w - 10f) / 2, h - 34f, 54f, false)
+    }
+
+    // ---------------- 8. Retro dijital ----------------
+
+    // Yedi parçalı rakam: a üst, b sağ üst, c sağ alt, d alt, e sol alt, f sol üst, g orta
+    private val digits = arrayOf("abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcdfg")
+
+    private fun retro(c: Canvas, m: DashModel, speed: Float) {
+        val oy = (h - MIN_H) / 2
+        val off = Color.parseColor("#0A2A24")
+        val on = if (m.over) redSoft else Color.parseColor("#5DFFD0")
+        val teal = Color.parseColor("#5DCAA5")
+        val amber = Color.parseColor("#EF9F27")
+        val mono = Typeface.MONOSPACE
+        line.color = Color.parseColor("#0F6E56"); line.strokeWidth = 1f
+        oval.set(6f, 6f, w - 6f, h - 6f); c.drawRoundRect(oval, 8f, 8f, line)
+        val step = (w - 48f + 4f) / 24
+        for (i in 0 until 24) {
+            fill.color = when { i * 10 >= speed || !m.hasFix -> off; i >= 20 -> red; i >= 13 -> amber; else -> Color.parseColor("#1D9E75") }
+            c.drawRect(24f + i * step, oy + 52f - (10f + i * 1.3f), 24f + i * step + step - 4f, oy + 52f, fill)
+        }
+        val s = if (m.hasFix) speed.roundToInt().toString().padStart(3) else "---"
+        val left = w / 2 - 128f
+        for (i in 0..2) digit(c, left + i * 62f, oy + 66f, when { s[i] == '-' -> "g"; s[i] == ' ' -> ""; else -> digits[s[i] - '0'] }, on, off)
+        val tx = left + 196f
+        label(c, if (m.hasFix) "km/h" else "GPS yok", tx, oy + 130f, 15f, teal, face = medium)
+        label(c, Format.km(m.tripMeters), tx, oy + 82f, 13f, amber, face = mono)
+        label(c, Format.minutes(m.tripMinutes), tx, oy + 99f, 13f, amber, face = mono)
+        sign(c, m, w - 32f, oy + 84f, 18f)
+        line.color = Color.parseColor("#0F6E56"); c.drawLine(20f, oy + 146f, w - 20f, oy + 146f, line)
+        label(c, m.title, 24f, oy + 170f, 14f, Color.parseColor("#9FE1CB"), face = mono, max = w - 200f)
+        label(c, m.subtitle, 24f, oy + 188f, 11.5f, teal, face = mono, max = w - 200f)
+        controls(c, m, w - 84f, oy + 174f, 46f, false, Color.parseColor("#9FE1CB"))
+    }
+
+    private fun digit(c: Canvas, x: Float, y: Float, lit: String, on: Int, off: Int) {
+        fun seg(k: Char, l: Float, t: Float, r: Float, b: Float) {
+            fill.color = if (k in lit) on else off
+            oval.set(x + l, y + t, x + r, y + b); c.drawRoundRect(oval, 2f, 2f, fill)
+        }
+        seg('a', 6f, 0f, 42f, 7f); seg('g', 6f, 30f, 42f, 37f); seg('d', 6f, 60f, 42f, 67f)
+        seg('f', -2f, 4f, 5f, 32f); seg('b', 43f, 4f, 50f, 32f); seg('e', -2f, 35f, 5f, 63f); seg('c', 43f, 35f, 50f, 63f)
     }
 
     // ---------------- Ortak parçalar ----------------

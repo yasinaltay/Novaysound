@@ -21,6 +21,9 @@ import android.widget.Switch
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** Telefon ekranı: konum izni, tasarım seçimi ve ayarlar. */
 class MainActivity : Activity() {
@@ -28,6 +31,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var allow: Button
     private val cards = LinkedHashMap<Design, Pair<View, TextView>>()
+    private lateinit var trips: LinearLayout
     private var asked = false
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -60,9 +64,20 @@ class MainActivity : Activity() {
 
         page.addView(text("Ayarlar", 20f, Color.WHITE, true), margins(top = 28))
         page.addView(switch("Arkada harita", settings.map) { settings.map = it })
-        page.addView(text("En iyi Gündüz, Gece yolu ve Sade büyük rakam tasarımlarında görünür. Yollar internetten iner, telefonda saklanır.", 13f, SOFT))
+        page.addView(text("En iyi Gündüz, Gece yolu ve Sade büyük rakam tasarımlarında görünür. Tam harita tasarımında hep açıktır. Yollar internetten iner, telefonda saklanır.", 13f, SOFT))
         page.addView(switch("Hız uyarı sesi", settings.warn) { settings.warn = it })
+        page.addView(Button(this).apply {
+            fun show() { text = "Uyarı payı: sınırın ${settings.tolerance} km/h üstü" }
+            show()
+            setOnClickListener { settings.nextTolerance(); show() }
+        })
+        page.addView(switch("Gündüz açık renge geç", settings.autoDay) { settings.autoDay = it })
+        page.addView(text("Güneş batınca seçtiğin tasarıma döner.", 13f, SOFT))
         page.addView(switch("Hareketli çizgiler", settings.animate) { settings.animate = it })
+
+        page.addView(text("Son yolculuklar", 20f, Color.WHITE, true), margins(top = 28))
+        trips = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(trips)
 
         page.addView(text("Sesli komut", 20f, Color.WHITE, true), margins(top = 28))
         page.addView(
@@ -84,7 +99,24 @@ class MainActivity : Activity() {
         mark()
     }
 
-    override fun onResume() { super.onResume(); updateStatus() }
+    override fun onResume() { super.onResume(); updateStatus(); showTrips() }
+
+    // ---------------- Yolculuklar ----------------
+
+    private fun showTrips() {
+        trips.removeAllViews()
+        val all = (listOfNotNull(TripMeter.peek(settings.trip)) + settings.trips).take(10)
+        if (all.isEmpty()) { trips.addView(text("Henüz yolculuk yok. 500 metreden uzun yolculuklar burada listelenir, gittiğin yerler kaydedilmez.", 14f, SOFT)); return }
+        val day = SimpleDateFormat("d MMM HH:mm", Locale("tr"))
+        all.forEach { t ->
+            trips.addView(text("${day.format(Date(t.start))} · ${Format.km(t.meters)} · ${Format.minutes(t.minutes)}", 15f, Color.WHITE, true), margins(top = 10))
+            trips.addView(text("Ortalama ${t.average} km/h · En yüksek ${t.max} km/h", 14f, SOFT))
+        }
+        trips.addView(Button(this).apply {
+            text = "Geçmişi sil"
+            setOnClickListener { settings.trips = emptyList(); settings.trip = null; showTrips() }
+        }, margins(top = 8))
+    }
 
     // ---------------- Tasarım kartları ----------------
 

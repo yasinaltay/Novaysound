@@ -42,7 +42,7 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
     private val clock = SimpleDateFormat("HH:mm", Locale.GERMANY)
 
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key != "trip") applySettings()
+        if (key != "trip" && key != "trips") applySettings()
     }
 
     fun start() {
@@ -72,6 +72,7 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
     fun attach(screen: Context): FrameLayout {
         detach()
         val view = DashView(screen, settings.design, live = true).also { dash = it }
+        daytime = isDaytime()
         val b = FrameLayout(screen).also { box = it }
         b.addView(view, MATCH_PARENT, MATCH_PARENT)
         view.setVisibleArea(visible)
@@ -98,29 +99,40 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
 
     fun onPermission() { drive.start(); publish() }
 
+    private var daytime = false
+    private fun isDaytime(): Boolean {
+        val l = drive.last
+        if (l != null) return Sun.isUp(l.latitude, l.longitude, System.currentTimeMillis())
+        return java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) in 8..17
+    }
+    private fun design() = if (settings.autoDay && daytime) Design.DAY else settings.design
+
     private fun applySettings() {
         val v = dash ?: return
         val b = box ?: return
-        v.design = settings.design
+        val design = design()
+        val wantsMap = settings.mapFor(design)
+        v.design = design
         v.animate = settings.animate
-        if (settings.map && mapLayer == null) {
-            mapLayer = runCatching { if (BuildConfig.HAS_MAPS) MapLayer(b.context, settings.design) else RoadMapLayer(b.context, settings.design, { drive.loaded }, { drive.street }) }
+        if (wantsMap && mapLayer == null) {
+            mapLayer = runCatching { if (BuildConfig.HAS_MAPS) MapLayer(b.context, design) else RoadMapLayer(b.context, design, { drive.loaded }, { drive.street }) }
                 .onFailure { Log.e("NovayHiz", "Harita açılamadı", it) }.getOrNull()
                 ?.also { b.addView(it.view, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
             mapLayer?.setVisibleArea(visible)
             drive.last?.let { mapLayer?.onLocation(it) }
-        } else if (!settings.map) mapLayer?.let { b.removeView(it.view); it.close(); mapLayer = null }
-        mapLayer?.setDesign(settings.design)
+        } else if (!wantsMap) mapLayer?.let { b.removeView(it.view); it.close(); mapLayer = null }
+        mapLayer?.setDesign(design)
         v.map = mapLayer != null
         drive.wide = mapLayer is RoadMapLayer
     }
 
     private fun publish() {
+        if (settings.autoDay) isDaytime().let { if (it != daytime) { daytime = it; applySettings() } }
         val m = music.fill(
             DashModel(
                 speed = if (drive.hasFix) drive.speed else 0, hasFix = drive.hasFix, limit = drive.limit.takeIf { drive.hasFix },
                 tripMeters = drive.tripMeters, tripMinutes = drive.tripMinutes,
-                clock = clock.format(Date()), needsPermission = !DriveTracker.hasPermission(context)
+                clock = clock.format(Date()), needsPermission = !DriveTracker.hasPermission(context), tolerance = settings.tolerance
             )
         )
         dash?.model = m
@@ -130,7 +142,7 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
 
     /** Sınır aşılınca bir kez bip. Hız düşmeden tekrar etmez, iki uyarı arası en az 30 sn. */
     private fun checkOverspeed() {
-        val over = DashModel(speed = drive.speed, hasFix = true, limit = drive.limit).over
+        val over = DashModel(speed = drive.speed, hasFix = true, limit = drive.limit, tolerance = settings.tolerance).over
         if (!over) { warned = false; return }
         val now = SystemClock.elapsedRealtime()
         if (!settings.warn || warned || (lastBeepAt > 0 && now - lastBeepAt < 30_000)) return
