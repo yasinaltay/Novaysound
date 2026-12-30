@@ -55,6 +55,7 @@ class CarSurfaceTest {
             callback.onVisibleAreaChanged(Rect(0, 90, w, h))
         }
         for (d in Design.entries) {
+            android.util.Log.i("NovayTest", "tasarım ${d.key}")
             ins.runOnMainSync { settings.design = d }
             Thread.sleep(1_500)
             val b = grab(reader, w, h)
@@ -67,6 +68,7 @@ class CarSurfaceTest {
         // Harita aç/kapa. emulator.sh bu sırada sahte GPS gönderir, yollar internetten iner
         run {
             for (d in listOf(Design.DAY, Design.FULL, Design.COCKPIT, Design.NEON, Design.BIG)) {
+                android.util.Log.i("NovayTest", "harita ${d.key}")
                 ins.runOnMainSync { settings.design = d; settings.map = true }
                 Thread.sleep(if (d == Design.DAY) 25_000 else 4_000)
                 save(grab(reader, w, h) ?: error("Harita açıkken çizilmedi"), "harita-${d.key}")
