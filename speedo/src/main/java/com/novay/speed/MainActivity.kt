@@ -224,7 +224,7 @@ class MainActivity : Activity() {
                     .setNegativeButton("Vazgeç", null).show()
             }, margins(16))
         }
-        page.addView(text("Sadece mesafe, süre ve hız saklanır. Gittiğin yerler kaydedilmez, hiçbir şey telefondan çıkmaz.", 13f, SOFT), margins(16))
+        page.addView(text("Sadece mesafe, süre ve hız saklanır. Gittiğin yerler kaydedilmez, yolculukların telefondan çıkmaz.", 13f, SOFT), margins(16))
     }
 
     private fun stat(name: String, value: String) = card {
@@ -273,7 +273,7 @@ class MainActivity : Activity() {
         page.addView(
             text(
                 "Hız GPS'ten gelir, arabanın kendi göstergesi esastır. Hız sınırları ve harita OpenStreetMap verisidir " +
-                    "(© OpenStreetMap katkıcıları), eksik ya da eski olabilir; yoldaki levha geçerlidir.\n\n" +
+                    "(© OpenStreetMap katkıcıları), eksik ya da eski olabilir; yoldaki levha geçerlidir. Bunlar indirilirken sunucuya tam konumun değil, bulunduğun yaklaşık 2 km'lik kare gider.\n\n" +
                     "Altayweb · Sürüm ${BuildConfig.VERSION_NAME}", 13f, SOFT
             ), margins(24)
         )
