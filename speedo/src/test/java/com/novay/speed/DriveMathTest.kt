@@ -122,6 +122,6 @@ class DriveMathTest {
 
     @Test fun tasarimAnahtari() {
         Design.entries.forEach { assertEquals(it, Design.of(it.key)) }
-        assertEquals(Design.WAVES, Design.of(null)); assertEquals(Design.WAVES, Design.of("eski"))
+        assertEquals(Design.NEON, Design.of(null)); assertEquals(Design.NEON, Design.of("eski"))
     }
 }

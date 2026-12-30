@@ -242,7 +242,7 @@ class MainActivity : Activity() {
         page.addView(card {
             addView(text("Harita", 17f, Color.WHITE, true))
             addView(switch("Arkada harita", settings.map) { settings.map = it })
-            addView(text("Gündüz, Gece yolu ve Sade büyük rakam tasarımlarında güzel görünür. Tam harita tasarımında hep açıktır.", 13f, SOFT))
+            addView(text("Neon ve Sade büyük rakam tasarımlarında arkaya harita koyar. Dijital kokpit, Tam harita ve Gündüz tasarımlarında harita hep açıktır.", 13f, SOFT))
             val dir = File(cacheDir, "harita")
             val bytes = dir.listFiles()?.sumOf { it.length() } ?: 0L
             if (bytes > 0) {

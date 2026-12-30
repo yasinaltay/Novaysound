@@ -57,10 +57,10 @@ class RoadMapLayer(
         }
     }
 
-    private class Colors(val ground: Int, val casing: Int, val roads: IntArray, val water: Int, val green: Int, val arrow: Int, val text: Int, val textBack: Int)
+    private class Colors(val ground: Int, val casing: Int, val roads: IntArray, val water: Int, val green: Int, val arrow: Int, val text: Int, val textBack: Int, val haze: Int)
     private fun c(s: String) = Color.parseColor(s)
-    private val dark = Colors(c("#1A222C"), c("#0E141B"), intArrayOf(c("#465467"), c("#5D6E82"), c("#9A8148"), c("#C4913C")), c("#1D4568"), c("#1E3A2C"), c("#FF7A45"), Color.WHITE, c("#D90D1219"))
-    private val light = Colors(c("#EEF0EC"), c("#CFD4CB"), intArrayOf(Color.WHITE, Color.WHITE, c("#FFE3A3"), c("#FFC766")), c("#A9D3EE"), c("#C9E4C0"), c("#185FA5"), c("#042C53"), c("#F2FFFFFF"))
+    private val dark = Colors(c("#172030"), c("#0B111B"), intArrayOf(c("#3C4C66"), c("#54688A"), c("#A88A4A"), c("#E0A544")), c("#123F66"), c("#17382F"), c("#2A9BFF"), Color.WHITE, c("#E60D1219"), c("#F20A1220"))
+    private val light = Colors(c("#EEF0EC"), c("#CFD4CB"), intArrayOf(Color.WHITE, Color.WHITE, c("#FFE3A3"), c("#FFC766")), c("#A9D3EE"), c("#C9E4C0"), c("#185FA5"), c("#042C53"), c("#F2FFFFFF"), c("#F2DCEBF5"))
 
     private val geos = HashMap<RoadTile, Pair<TileData, Geo>>()
     private var buffer = FloatArray(4096)
@@ -68,6 +68,7 @@ class RoadMapLayer(
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); textAlign = Paint.Align.CENTER }
     private val arrow = Path()
+    private val tilt = android.graphics.Matrix()
     private val box = RectF()
 
     private var area: Rect? = null
@@ -131,30 +132,24 @@ class RoadMapLayer(
         val u = a.width() / 380f
         val moving = step()
         if (ready) {
-            // DashRenderer sahnesinin ölçüleri: harita penceresi ve pusulanın ortası birebir tutsun
-            val sceneBottom = a.height() - DashView.LOGO_DP * resources.displayMetrics.density
-            val (fx, fy) = when (design) {
-                Design.WAVES -> 0.30f to 0.17f
-                Design.ROAD -> 0.50f to 0.50f
-                Design.DIALS -> 0.50f to 0.50f
-                Design.BIG -> 0.69f to 0.42f
-                Design.DAY -> 0.62f to 0.50f
-                Design.COMPASS -> 0.50f to sceneBottom / 2 / a.height()
-                Design.PANORAMA -> 0.50f to (sceneBottom - DashRenderer.panoramaShift(a.width().toFloat(), sceneBottom)) / 2 / a.height()
-                else -> 0.56f to 0.52f
-            }
+            val (fx, fy) = design.focus
             val x = a.left + a.width() * fx
             val y = a.top + a.height() * fy
             val scale = a.width() / across
+            // Navigasyondaki gibi öne eğik: ufuk ekranın üstünden biraz yukarıda
+            val far = (y + height * 0.12f).coerceAtLeast(height * 0.75f)
+            tilt.reset(); tilt.setValues(floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, -1f / far, 1f))
+            val up = y / (1 - y / far).coerceAtLeast(0.12f); val side = maxOf(x, width - x) * (1 + up / far)
             canvas.save()
-            canvas.translate(x, y); canvas.rotate(-bearing); canvas.scale(scale, scale)
-            world(canvas, col, u, scale, hypot(width.toFloat(), height.toFloat()) / scale)
+            canvas.translate(x, y); canvas.concat(tilt); canvas.rotate(-bearing); canvas.scale(scale, scale)
+            world(canvas, col, u, scale, hypot(side, up).coerceAtMost(width * 1.6f) / scale)
             canvas.restore()
+            fill.shader = android.graphics.LinearGradient(0f, 0f, 0f, y * 0.75f, col.haze, col.haze and 0xFFFFFF, android.graphics.Shader.TileMode.CLAMP)
+            fill.color = Color.BLACK; canvas.drawRect(0f, 0f, width.toFloat(), y * 0.75f, fill); fill.shader = null
             car(canvas, col, x, y, u)
         }
         text.textAlign = Paint.Align.LEFT; text.textSize = 9.5f * u; text.color = (col.text and 0xFFFFFF) or (0xB0 shl 24)
-        val creditY = if (design != Design.PANORAMA) a.bottom - 5f * u
-            else a.top + DashRenderer.panoramaBottom(a.width().toFloat(), a.height() - DashView.LOGO_DP * resources.displayMetrics.density) - 5f * u
+        val creditY = a.bottom - 5f * u
         canvas.drawText("© OpenStreetMap", a.left + 8f * u, creditY, text)
         text.textAlign = Paint.Align.CENTER
         if (moving) postInvalidateDelayed(40) else lastFrame = 0L
@@ -209,12 +204,18 @@ class RoadMapLayer(
     }
 
     private fun car(canvas: Canvas, col: Colors, x: Float, y: Float, u: Float) {
-        arrow.rewind()
-        arrow.moveTo(x, y - 14f * u); arrow.lineTo(x + 11f * u, y + 12f * u); arrow.lineTo(x, y + 6f * u); arrow.lineTo(x - 11f * u, y + 12f * u); arrow.close()
-        line.color = Color.WHITE; line.strokeWidth = 4f * u; canvas.drawPath(arrow, line)
-        fill.color = col.arrow; canvas.drawPath(arrow, fill)
+        canvas.save(); canvas.translate(x, y); canvas.scale(u, u * 0.76f)
+        fill.color = (col.arrow and 0xFFFFFF) or (0x40 shl 24); canvas.drawCircle(0f, 0f, 21f, fill)
+        fill.color = (col.arrow and 0xFFFFFF) or (0x30 shl 24); canvas.drawCircle(0f, 0f, 27f, fill)
+        for (half in 0..1) {
+            val s = if (half == 0) 1f else -1f
+            arrow.rewind(); arrow.moveTo(0f, -18f); arrow.lineTo(14f * s, 15f); arrow.lineTo(0f, 7f); arrow.close()
+            fill.color = if (col === light) (if (half == 0) c("#0F4FA8") else col.arrow) else if (half == 0) c("#C4DCF7") else Color.WHITE
+            canvas.drawPath(arrow, fill)
+        }
+        canvas.restore()
         // Bu tasarımlarda adın sığacağı boş yer yok
-        if (design == Design.WAVES || design == Design.DIALS || design == Design.BIG) return
+        if (design == Design.NEON || design == Design.BIG) return
         val name = if (tiles().containsKey(RoadTile.of(lat, lon))) street() else "Harita iniyor…"
         if (name.isBlank()) return
         text.textSize = 11.5f * u

@@ -39,7 +39,7 @@ class CarSurfaceTest {
         app.startActivity(android.content.Intent(app, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         Thread.sleep(2_000)
         val settings = Settings(app)
-        settings.design = Design.WAVES
+        settings.design = Design.NEON
         val w = 1280; val h = 720
         val reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 3, HardwareBuffer.USAGE_CPU_READ_OFTEN or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
         lateinit var controller: ScreenController
@@ -66,7 +66,7 @@ class CarSurfaceTest {
         }
         // Harita aç/kapa. emulator.sh bu sırada sahte GPS gönderir, yollar internetten iner
         run {
-            for (d in listOf(Design.DAY, Design.ROAD)) {
+            for (d in listOf(Design.DAY, Design.FULL, Design.COCKPIT, Design.NEON, Design.BIG)) {
                 ins.runOnMainSync { settings.design = d; settings.map = true }
                 Thread.sleep(if (d == Design.DAY) 25_000 else 4_000)
                 save(grab(reader, w, h) ?: error("Harita açıkken çizilmedi"), "harita-${d.key}")

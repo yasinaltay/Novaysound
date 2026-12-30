@@ -3,26 +3,30 @@ package com.novay.speed
 import android.content.Context
 import android.content.SharedPreferences
 
-/** Seçilebilen ekran tasarımları. Sıra kayıtlı değil, [key] kayıtlı. [deep]: [DeepDesigns] çizer. */
-enum class Design(val key: String, val title: String, val about: String, val group: Group, val map: Map = Map.NEVER, val deep: Boolean = false) {
-    NEON("neon", "Neon", "Işıklı dalgalar, parlayan kadran", Group.GAUGE, deep = true),
-    CHROME("krom", "Krom", "Metal çerçeve, karbon zemin, kırmızı ibre", Group.GAUGE, deep = true),
-    COVER("kapak", "Kapak", "Renkler çalan şarkının kapağından", Group.COLOR, deep = true),
-    SUNSET("gunbatimi", "Gün batımı", "80'ler tarzı güneş ve akan neon zemin", Group.COLOR, deep = true),
-    CITY("sehir", "Gece şehri", "3 boyutlu binalar arasında akan yol", Group.COLOR, deep = true),
-    ELECTRIC("elektrikli", "Elektrikli", "Ortada araba, yanlarda ışıklı çubuklar", Group.COLOR, deep = true),
-    WAVES("dalga", "Dalgalar", "Yuvarlak gösterge ve hareketli çizgiler", Group.GAUGE, Map.OPTIONAL),
-    ROAD("yol", "Gece yolu", "Ufka giden yol, üstte büyük hız", Group.MAP, Map.OPTIONAL),
-    DIALS("kadran", "Çift kadran", "Solda müzik, sağda hız", Group.GAUGE, Map.OPTIONAL),
+/** Seçilebilen ekran tasarımları, hepsini [DeepDesigns] çizer. Sıra kayıtlı değil, [key] kayıtlı. */
+enum class Design(val key: String, val title: String, val about: String, val group: Group, val map: Map = Map.NEVER) {
+    NEON("neon", "Neon", "Işıklı dalgalar, parlayan kadran", Group.GAUGE, Map.OPTIONAL),
+    CHROME("krom", "Krom", "Metal çerçeve, karbon zemin, kırmızı ibre", Group.GAUGE),
+    DIALS("kadran", "Çift kadran", "Solda şarkı kapağı, sağda ibreli hız", Group.GAUGE),
+    ANTIQUE("antika", "Antika", "Ahşap zemin, pirinç çerçeve, krem kadran", Group.GAUGE),
     BIG("sade", "Sade büyük rakam", "Tek bakışta okunan dev rakam", Group.GAUGE, Map.OPTIONAL),
-    DAY("gunduz", "Gündüz", "Açık renk, haritayla en güzeli", Group.MAP, Map.OPTIONAL),
+    COCKPIT("kokpit", "Dijital kokpit", "Ortada harita, yanlarda hız ve müzik", Group.MAP, Map.ALWAYS),
     FULL("tamharita", "Tam harita", "Bütün ekran harita, köşede hız", Group.MAP, Map.ALWAYS),
-    RETRO("retro", "Retro dijital", "Işıklı eski usul rakamlar", Group.COLOR),
-    ANTIQUE("antika", "Antika", "Krem kadran, pirinç çerçeve", Group.GAUGE),
-    POSTER("afis", "Afiş", "Turuncu zemin, kocaman siyah rakam", Group.COLOR),
-    SIGN("levha", "Yol levhası", "Otoban tabelası gibi mavi", Group.MAP),
-    COMPASS("pusula", "Pusula", "Harita ve dönen pusula halkası", Group.MAP, Map.ALWAYS),
-    PANORAMA("panorama", "Panorama", "Ortada boydan boya harita şeridi", Group.MAP, Map.ALWAYS);
+    DAY("gunduz", "Gündüz", "Açık renk harita, beyaz paneller", Group.MAP, Map.ALWAYS),
+    ROAD("yol", "Gece yolu", "Ay ışığında otoban, akan şeritler", Group.MAP),
+    CITY("sehir", "Gece şehri", "3 boyutlu binalar arasında akan yol", Group.MAP),
+    COVER("kapak", "Kapak", "Renkler çalan şarkının kapağından", Group.COLOR),
+    SUNSET("gunbatimi", "Gün batımı", "80'ler tarzı güneş ve akan neon zemin", Group.COLOR),
+    ELECTRIC("elektrikli", "Elektrikli", "Ortada araba, yanlarda ışıklı çubuklar", Group.COLOR),
+    RETRO("retro", "Retro dijital", "Cam arkasında ışıklı eski usul rakamlar", Group.COLOR);
+
+    /** Haritada arabanın yeri: görünen alanın genişliğine ve yüksekliğine oranla. */
+    val focus: Pair<Float, Float> get() = when (this) {
+        NEON -> 0.24f to 0.22f
+        BIG -> 0.60f to 0.24f
+        COCKPIT -> 0.50f to 0.58f
+        else -> 0.57f to 0.50f
+    }
 
     /** Listede başlıklar. Auto sürüşte 6 satır gösterdiği için her grupta en fazla 6 tasarım olmalı. */
     enum class Group(val title: String) { GAUGE("Göstergeler"), MAP("Harita ve yol"), COLOR("Renkli") }
@@ -30,7 +34,7 @@ enum class Design(val key: String, val title: String, val about: String, val gro
     enum class Map { OPTIONAL, ALWAYS, NEVER }
 
     companion object {
-        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: WAVES
+        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: NEON
     }
 }
 

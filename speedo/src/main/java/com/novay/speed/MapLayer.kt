@@ -52,6 +52,7 @@ class MapLayer(context: Context, private var design: Design) : MapBackground {
                 isMapToolbarEnabled = false; isZoomControlsEnabled = false
                 isCompassEnabled = false; isMyLocationButtonEnabled = false
             }
+            m.isTrafficEnabled = true; m.isBuildingsEnabled = true
             applyPadding()
             last?.let { move(it, false) }
         }
@@ -77,14 +78,10 @@ class MapLayer(context: Context, private var design: Design) : MapBackground {
         if (w == 0 || h == 0) return
         val a = area ?: Rect(0, 0, w, h)
         val aw = a.width(); val ah = a.height()
-        val (l, t, r) = when (design) {
-            Design.WAVES -> Triple((aw * 0.38f).toInt(), (ah * 0.3f).toInt(), (aw * 0.4f).toInt())
-            Design.ROAD -> Triple(0, (ah * 0.35f).toInt(), 0)
-            Design.DIALS -> Triple(0, 0, 0)
-            Design.DAY -> Triple((aw * 0.3f).toInt(), (ah * 0.1f).toInt(), 0)
-            Design.BIG -> Triple((aw * 0.55f).toInt(), (ah * 0.3f).toInt(), (aw * 0.1f).toInt())
-            else -> Triple(0, 0, 0)
-        }
+        // Alttan boşluk verilmez: Google yazısı altta görünür kalmalı
+        val (fx, fy) = design.focus
+        val l = (aw * (2 * fx - 1)).toInt().coerceAtLeast(0); val r = (aw * (1 - 2 * fx)).toInt().coerceAtLeast(0)
+        val t = (ah * (2 * fy - 1)).toInt().coerceAtLeast(0)
         m.setPadding(a.left + l, a.top + t, w - a.right + r, h - a.bottom)
     }
 
@@ -101,9 +98,9 @@ class MapLayer(context: Context, private var design: Design) : MapBackground {
         marker?.position = here
         marker?.rotation = bearing
         // Hızlı giderken uzağı göster
-        val zoom = when { loc.speed > 25f -> 15.5f; loc.speed > 14f -> 16.2f; else -> 17f }
+        val zoom = when { loc.speed > 25f -> 15.5f; loc.speed > 14f -> 16.2f; else -> 17.5f }
         val camera = CameraUpdateFactory.newCameraPosition(
-            CameraPosition.Builder().target(here).zoom(zoom).bearing(bearing).tilt(if (design == Design.ROAD) 60f else 40f).build()
+            CameraPosition.Builder().target(here).zoom(zoom).bearing(bearing).tilt(55f).build()
         )
         if (smooth) m.animateCamera(camera, 950, null) else m.moveCamera(camera)
     }

@@ -114,8 +114,7 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
         val wantsMap = settings.mapFor(design)
         v.design = design
         v.animate = settings.animate
-        // Panoramada harita dar bir şerittir: Google yazısı kapanacağı için orada hep OpenStreetMap kullanılır
-        val google = BuildConfig.HAS_MAPS && design != Design.PANORAMA
+        val google = BuildConfig.HAS_MAPS
         mapLayer?.takeIf { it is MapLayer != google }?.let { b.removeView(it.view); it.close(); mapLayer = null }
         if (wantsMap && mapLayer == null) {
             mapLayer = runCatching { if (google) MapLayer(b.context, design) else RoadMapLayer(b.context, design, { drive.loaded }, { drive.street }) }

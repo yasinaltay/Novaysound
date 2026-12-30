@@ -20,7 +20,6 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
     private var lastFrame = 0L
     private var time = 0f
     private var road = 0f
-    private var heading: Float? = null
 
     var design = design
         set(v) { field = v; invalidate() }
@@ -53,31 +52,18 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
         val hearing = live && model.listening
         if (hearing) time = (time + dt) % 1000f
         val flowing = live && animate && when (design) {
-            Design.WAVES, Design.NEON -> model.playing
-            Design.SUNSET, Design.CITY, Design.ELECTRIC -> speed.value > 0.5f
-            Design.ROAD, Design.DAY, Design.FULL -> !map && speed.value > 0.5f
+            Design.NEON -> model.playing
+            Design.SUNSET, Design.CITY, Design.ELECTRIC, Design.ROAD -> speed.value > 0.5f
             else -> false
         }
         if (flowing) {
             time = (time + dt) % 1000f
             road = (road + dt * speed.value / 45f) % 1f
         }
-        val turning = turn(dt)
-        renderer.draw(canvas, area, design, model, speed.value, time, road, map, heading, !moving)
+        renderer.draw(canvas, area, design, model, speed.value, time, road, map, !moving)
 
-        if (live && (settling || moving || flowing || hearing || turning)) postInvalidateDelayed(FRAME_MS)
+        if (live && (settling || moving || flowing || hearing)) postInvalidateDelayed(FRAME_MS)
         else lastFrame = 0L // sonraki çizim uzun aradan sonra: geçen süre sayılmasın
-    }
-
-    /** Pusula yumuşak dönsün; 350°'den 10°'ye kısa yoldan. */
-    private fun turn(dt: Float): Boolean {
-        val to = model.heading
-        val from = heading
-        if (to == null || from == null || !live) { heading = to; return false }
-        val d = ((to - from + 540f) % 360f) - 180f
-        if (abs(d) < 0.3f) { heading = to; return false }
-        heading = (from + d * (1f - exp(-5f * dt)) + 360f) % 360f
-        return true
     }
 
     /** Üstteki düğmeler çıkıp kaybolunca tasarım zıplamasın, kayarak yer değiştirsin. */
