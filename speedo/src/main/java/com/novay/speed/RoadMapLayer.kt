@@ -20,7 +20,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * Anahtarsız harita: hız sınırı için inen OpenStreetMap verisinden çizilir. Gidiş yönü yukarıdadır.
+ * Yedek harita: hız sınırı için inen OpenStreetMap verisinden çizilir. Gidiş yönü yukarıdadır.
  * [tiles] inmiş kareler, [street] üzerinde gidilen yolun adı.
  */
 @SuppressLint("ViewConstructor")
@@ -126,7 +126,7 @@ class RoadMapLayer(
     }
 
     override fun onDraw(canvas: Canvas) {
-        val col = if (design == Design.DAY) light else dark
+        val col = if (design.light) light else dark
         canvas.drawColor(col.ground)
         val a = area ?: Rect(0, 0, width, height)
         val u = a.width() / 380f
@@ -266,7 +266,7 @@ class RoadMapLayer(
         }
         canvas.restore()
         // Bu tasarımlarda adın sığacağı boş yer yok
-        if (design == Design.NEON || design == Design.BIG) return
+        if (!design.names) return
         val name = if (tiles().containsKey(RoadTile.of(lat, lon))) street() else "Harita iniyor…"
         if (name.isBlank()) return
         text.textSize = 11.5f * u

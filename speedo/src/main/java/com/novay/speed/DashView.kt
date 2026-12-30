@@ -53,8 +53,9 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
         val hearing = live && model.listening
         if (hearing) time = (time + dt) % 1000f
         val flowing = live && animate && when (design) {
-            Design.NEON -> model.playing
-            Design.SUNSET, Design.CITY, Design.ELECTRIC, Design.ROAD -> speed.value > 0.5f
+            Design.NEON, Design.LUX, Design.CYBER -> model.playing
+            Design.SUNSET, Design.CITY, Design.ELECTRIC, Design.ROAD, Design.NIGHT -> speed.value > 0.5f
+            Design.PERFORMANCE -> model.playing || speed.value > 0.5f
             else -> false
         }
         if (flowing) {
@@ -63,11 +64,11 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
         }
         renderer.draw(canvas, area, design, model, speed.value, time, road, map, !moving)
 
-        // Harita kaynağı karartmanın üstünde kalsın. Google kendi yazısını haritaya koyar
-        if (map && !BuildConfig.HAS_MAPS) {
+        // Harita kaynağı karartmanın üstünde kalsın
+        if (map) {
             val d = resources.displayMetrics.density
-            credit.textSize = 11f * d; credit.color = if (design == Design.DAY) 0xCC0B2A4A.toInt() else 0xB3FFFFFF.toInt()
-            canvas.drawText("© OpenStreetMap", area.left + 14f * d, area.bottom + 16f * d, credit)
+            credit.textSize = 11f * d; credit.color = if (design.light) 0xCC0B2A4A.toInt() else 0xB3FFFFFF.toInt()
+            canvas.drawText(MapStyle.CREDIT, area.left + 14f * d, area.bottom + 16f * d, credit)
         }
 
         if (live && (settling || moving || flowing || hearing)) postInvalidateDelayed(FRAME_MS)
@@ -89,7 +90,7 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
 
     companion object {
         private const val FRAME_MS = 33L
-        /** Harita açıkken Google yazısı görünür kalmalı: altta bu kadar yer boş bırakılır. */
+        /** Harita açıkken kaynak yazısı görünür kalmalı: altta bu kadar yer boş bırakılır. */
         const val LOGO_DP = 26f
     }
 }

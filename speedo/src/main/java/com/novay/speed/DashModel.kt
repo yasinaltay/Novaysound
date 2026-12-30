@@ -3,7 +3,7 @@ package com.novay.speed
 import android.content.Context
 import android.content.SharedPreferences
 
-/** Seçilebilen ekran tasarımları, hepsini [DeepDesigns] çizer. Sıra kayıtlı değil, [key] kayıtlı. */
+/** Seçilebilen ekran tasarımları, [DeepDesigns] ve [LuxDesigns] çizer. Sıra kayıtlı değil, [key] kayıtlı. */
 enum class Design(val key: String, val title: String, val about: String, val group: Group, val map: Map = Map.NEVER) {
     NEON("neon", "Neon", "Işıklı dalgalar, parlayan kadran", Group.GAUGE, Map.OPTIONAL),
     CHROME("krom", "Krom", "Metal çerçeve, karbon zemin, kırmızı ibre", Group.GAUGE),
@@ -18,18 +18,32 @@ enum class Design(val key: String, val title: String, val about: String, val gro
     COVER("kapak", "Kapak", "Renkler çalan şarkının kapağından", Group.COLOR),
     SUNSET("gunbatimi", "Gün batımı", "80'ler tarzı güneş ve akan neon zemin", Group.COLOR),
     ELECTRIC("elektrikli", "Elektrikli", "Ortada araba, yanlarda ışıklı çubuklar", Group.COLOR),
-    RETRO("retro", "Retro dijital", "Cam arkasında ışıklı eski usul rakamlar", Group.COLOR);
+    RETRO("retro", "Retro dijital", "Cam arkasında ışıklı eski usul rakamlar", Group.COLOR),
+    LUX("luks", "Lüks kronometre", "Krom çerçeve, bakır ışıklı kadran", Group.LUXURY),
+    HERITAGE("miras", "Miras GT", "Kök ceviz, altın plaka, analog saat", Group.LUXURY),
+    KINETIC("kinetik", "Kinetik", "Metal rakam, hızla uzayan ışık çizgisi", Group.LUXURY),
+    GLASS("buzlucam", "Buzlu cam", "Açık renk harita üstünde cam kadran", Group.LUXURY, Map.ALWAYS),
+    SPATIAL("nav3b", "3B navigasyon", "3 boyutlu şehir, pusula ve cam panel", Group.NEXT, Map.ALWAYS),
+    PERFORMANCE("performans", "Elektrik performans", "Akan şeritler, ışıklı dilim kadran", Group.NEXT),
+    NIGHT("gecegorusu", "Gece görüşü", "Hilal, tepeler ve bariyerli otoban", Group.NEXT),
+    CYBER("siber", "Siber ekran", "Hız grafiği, pusula, dijital rakam", Group.NEXT);
+
+    /** Açık renkli harita isteyen tasarımlar. */
+    val light get() = this == DAY || this == GLASS
+    /** Haritada sokak adının sığacağı yer var mı? */
+    val names get() = this != NEON && this != BIG
 
     /** Haritada arabanın yeri: görünen alanın genişliğine ve yüksekliğine oranla. */
     val focus: Pair<Float, Float> get() = when (this) {
         NEON -> 0.24f to 0.22f
         BIG -> 0.70f to 0.30f
         COCKPIT -> 0.50f to 0.58f
+        SPATIAL -> 0.52f to 0.60f
         else -> 0.57f to 0.50f
     }
 
     /** Listede başlıklar. Auto sürüşte 6 satır gösterdiği için her grupta en fazla 6 tasarım olmalı. */
-    enum class Group(val title: String) { GAUGE("Göstergeler"), MAP("Harita ve yol"), COLOR("Renkli") }
+    enum class Group(val title: String) { GAUGE("Göstergeler"), MAP("Harita ve yol"), COLOR("Renkli"), LUXURY("Lüks"), NEXT("Yeni nesil") }
 
     enum class Map { OPTIONAL, ALWAYS, NEVER }
 
@@ -62,7 +76,9 @@ data class DashModel(
     /** Gidiş yönü, derece (kuzey 0, doğu 90). Bilinmiyorsa null. */
     val heading: Float? = null,
     /** Çalan şarkının kapağı; yoksa tasarım kendi resmini çizer. */
-    val cover: android.graphics.Bitmap? = null
+    val cover: android.graphics.Bitmap? = null,
+    /** Son 2 dakikanın hızı, saniyede bir. */
+    val history: List<Float> = emptyList()
 ) {
     /** Sınır, uyarı payından fazla aşıldı mı? */
     val over get() = hasFix && limit != null && limit > 0 && speed > limit + tolerance

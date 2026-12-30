@@ -114,10 +114,10 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
         val wantsMap = settings.mapFor(design)
         v.design = design
         v.animate = settings.animate
-        val google = BuildConfig.HAS_MAPS
-        mapLayer?.takeIf { it is MapLayer != google }?.let { b.removeView(it.view); it.close(); mapLayer = null }
         if (wantsMap && mapLayer == null) {
-            mapLayer = runCatching { if (google) MapLayer(b.context, design) else RoadMapLayer(b.context, design, { drive.loaded }, { drive.street }) }
+            // Telefon 3 boyutlu haritayı kaldırmazsa sade çizim
+            mapLayer = runCatching<MapBackground> { MapLayer(b.context, design) { drive.street } }
+                .recoverCatching { Log.e("NovayHiz", "3B harita açılamadı", it); RoadMapLayer(b.context, design, { drive.loaded }, { drive.street }) }
                 .onFailure { Log.e("NovayHiz", "Harita açılamadı", it) }.getOrNull()
                 ?.also { b.addView(it.view, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
             mapLayer?.setVisibleArea(visible)
@@ -128,13 +128,24 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
         drive.wide = mapLayer is RoadMapLayer
     }
 
+    private val history = ArrayDeque<Float>()
+    private var historyAt = 0L
+    /** Saniyede bir hız kaydı: Siber ekranın grafiği. */
+    private fun record() {
+        val now = SystemClock.elapsedRealtime()
+        if (!drive.hasFix || now - historyAt < 950) return
+        historyAt = now; history += drive.speed.toFloat(); while (history.size > 120) history.removeFirst()
+    }
+
     private fun publish() {
+        record()
         if (settings.autoDay) isDaytime().let { if (it != daytime) { daytime = it; applySettings() } }
         val m = music.fill(
             DashModel(
                 speed = if (drive.hasFix) drive.speed else 0, hasFix = drive.hasFix, limit = drive.limit.takeIf { drive.hasFix },
                 tripMeters = drive.tripMeters, tripMinutes = drive.tripMinutes,
-                clock = clock.format(Date()), needsPermission = !DriveTracker.hasPermission(context), tolerance = settings.tolerance, heading = drive.heading
+                clock = clock.format(Date()), needsPermission = !DriveTracker.hasPermission(context), tolerance = settings.tolerance, heading = drive.heading,
+                history = history.toList()
             )
         )
         dash?.model = m

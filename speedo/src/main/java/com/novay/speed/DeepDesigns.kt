@@ -31,39 +31,39 @@ import kotlin.math.sin
  * yalnızca ikisinin arasındaki hareketli parça ile ibre, rakam ve yazılar çizilir.
  * Ölçüler en az 1140 x 630'luk bir sahneye göredir ([DashRenderer] sahnesinin 3 katı).
  */
-internal class DeepDesigns(private val r: DashRenderer) {
-    private companion object {
+internal open class DeepDesigns(internal val r: DashRenderer) {
+    internal companion object {
         const val K = 3f
         const val TAU = (2 * PI).toFloat()
         const val LEFT_ALIGN = 0
     }
 
-    private var w = 1140f
-    private var h = 630f
+    internal var w = 1140f
+    internal var h = 630f
 
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
-    private val image = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val text = TextPaint(Paint.ANTI_ALIAS_FLAG)
-    private val path = Path()
-    private val box = RectF()
-    private val add = PorterDuffXfermode(PorterDuff.Mode.ADD)
+    internal val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    internal val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    internal val image = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    internal val text = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    internal val path = Path()
+    internal val box = RectF()
+    internal val add = PorterDuffXfermode(PorterDuff.Mode.ADD)
 
-    private val regular = Typeface.DEFAULT
-    private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    private val bold = Typeface.create("sans-serif", Typeface.BOLD)
-    private val slanted = Typeface.create("sans-serif-black", Typeface.ITALIC)
+    internal val regular = Typeface.DEFAULT
+    internal val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    internal val bold = Typeface.create("sans-serif", Typeface.BOLD)
+    internal val slanted = Typeface.create("sans-serif-black", Typeface.ITALIC)
 
     // ---------------- Katmanlar ----------------
 
-    private class Layer(val bitmap: Bitmap, val area: RectF)
-    private val layers = arrayOfNulls<Layer>(2)
-    private var key: List<Any?> = emptyList()
+    internal class Layer(val bitmap: Bitmap, val area: RectF)
+    internal val layers = arrayOfNulls<Layer>(2)
+    internal var key: List<Any?> = emptyList()
     /** Her karede yeniden kurulmasın diye saklanan renk geçişleri. */
-    private val shaders = HashMap<String, Shader>()
-    private fun keep(name: String, make: () -> Shader) = shaders.getOrPut(name, make)
+    internal val shaders = HashMap<String, Shader>()
+    internal fun keep(name: String, make: () -> Shader) = shaders.getOrPut(name, make)
 
-    private fun layer(i: Int, c: Canvas, area: RectF, draw: (Canvas) -> Unit) {
+    internal fun layer(i: Int, c: Canvas, area: RectF, draw: (Canvas) -> Unit) {
         val l = layers[i] ?: Layer(Bitmap.createBitmap(max(1, c.width), max(1, c.height), Bitmap.Config.ARGB_8888), RectF(area)).also {
             layers[i] = it
             val lc = Canvas(it.bitmap)
@@ -78,25 +78,28 @@ internal class DeepDesigns(private val r: DashRenderer) {
         c.restore()
     }
 
-    private fun scene(c: Canvas, area: RectF, draw: () -> Unit) {
+    internal fun scene(c: Canvas, area: RectF, draw: () -> Unit) {
         c.save(); c.translate(area.left, area.top); c.scale(area.width() / w, area.height() / h); draw(); c.restore()
     }
 
     /** Arkada gerçek harita var: zemin çizilmez. */
-    private var map = false
-    private var inLayer = false
-    private var lastRoad = 0f
+    internal var map = false
+    internal var inLayer = false
+    /** Alt sınıfın tasarımları. */
+    internal open fun extra(c: Canvas, area: RectF, d: Design, m: DashModel, speed: Float, time: Float, road: Float) {}
+
+    internal var lastRoad = 0f
 
     /** Işıyan yazı ve rakamlar: gölge hesabı pahalı, bu yüzden bir kez çizilip resim olarak saklanır. */
-    private class Sprite(val bitmap: Bitmap, val scale: Float)
-    private val sprites = object : LinkedHashMap<String, Sprite>(48, 0.75f, true) {
+    internal class Sprite(val bitmap: Bitmap, val scale: Float)
+    internal val sprites = object : LinkedHashMap<String, Sprite>(48, 0.75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Sprite>) = size > 40
     }
     /** Bir sahne birimi kaç piksel. */
-    private var px = 1f
+    internal var px = 1f
 
     /** ([x], [y]) çevresinde l, t, rr, b sınırları içine çizilen resim. [draw] sıfır noktasına göre çizer. */
-    private fun Canvas.sprite(key: String, x: Float, y: Float, l: Float, t: Float, rr: Float, b: Float, draw: Canvas.() -> Unit) {
+    internal fun Canvas.sprite(key: String, x: Float, y: Float, l: Float, t: Float, rr: Float, b: Float, draw: Canvas.() -> Unit) {
         val s = sprites.getOrPut("$key|$px") {
             val bmp = Bitmap.createBitmap(max(1, ((rr - l) * px).toInt() + 1), max(1, ((b - t) * px).toInt() + 1), Bitmap.Config.ARGB_8888)
             Canvas(bmp).apply { scale(px, px); translate(-l, -t); draw() }
@@ -106,7 +109,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
         drawBitmap(s.bitmap, null, box, image)
     }
     /** Geçilen sokak sayısı: yol başa sarınca aynı binalar yerinde zıplamasın. */
-    private var block = 0
+    internal var block = 0
 
     /** [still]: alan yer değiştirmiyor. */
     fun draw(c: Canvas, area: RectF, d: Design, m: DashModel, speed: Float, time: Float, road: Float, still: Boolean, map: Boolean) {
@@ -133,16 +136,17 @@ internal class DeepDesigns(private val r: DashRenderer) {
             Design.DAY -> full(c, area, m, speed, day)
             Design.ROAD -> road(c, area, m, speed, road)
             Design.RETRO -> retro(c, area, m, speed)
+            else -> extra(c, area, d, m, speed, time, road)
         }
     }
 
     // ---------------- Neon ----------------
 
-    private fun neon(c: Canvas, area: RectF, m: DashModel, speed: Float, time: Float) {
+    internal fun neon(c: Canvas, area: RectF, m: DashModel, speed: Float, time: Float) {
         val x = w - 325f; val y = h / 2; val oy = (h - 630f) / 2
         val hot = if (m.over) 0xFFFF3B3B.toInt() else 0xFFFF7A3D.toInt()
         layer(0, c, area) { l ->
-            if (map) { l.dim { l.drawColor(0x59080414) }; return@layer }
+            if (map) { l.drawColor(0x59080414); return@layer }
             l.paint(radial(x, y, 900f, 0f to "#2A0F45", 0.45f to "#120A26", 1f to "#05040C"))
             l.glow(120f, 120f, 330f, 0x48FF4678); l.glow(480f, h - 20f, 360f, 0x4D286EFF)
         }
@@ -166,7 +170,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
             line.xfermode = null; line.shader = null
         }
         layer(1, c, area) { l ->
-            l.dim { l.shade(0f, oy + 330f, linear(0f, oy + 330f, 0f, h, 0f to "#0005040C", 0.45f to "#D105040C", 1f to "#F505040C")) }
+            l.shade(0f, oy + 330f, linear(0f, oy + 330f, 0f, h, 0f to "#0005040C", 0.45f to "#D105040C", 1f to "#F505040C"))
             shadow(fill, 78f, 0f, if (m.over) 0xFFE02040.toInt() else 0xFF7A3DFF.toInt()); l.disc(x, y, 272f, 0xFF0A0616.toInt()); fill.clearShadowLayer()
             for (i in 0 until 7) {
                 line.color = Color.BLACK; line.shader = sweep(x, y, 115f + i * 7f, 0f to "#FF7A3D", 0.3f to "#FF2F7D", 0.6f to "#7B4DFF", 0.82f to "#33C6FF", 1f to "#FF7A3D")
@@ -202,7 +206,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
 
     // ---------------- Krom ----------------
 
-    private fun chrome(c: Canvas, area: RectF, m: DashModel, speed: Float) {
+    internal fun chrome(c: Canvas, area: RectF, m: DashModel, speed: Float) {
         val x = 345f; val y = h / 2; val R = 292f; val oy = (h - 630f) / 2
         val tone = 0xFFFF3322.toInt()
         val right = w - 50f
@@ -262,13 +266,13 @@ internal class DeepDesigns(private val r: DashRenderer) {
         }
     }
 
-    private fun metal(x: Float, y: Float, turn: Float) = sweep(
+    internal fun metal(x: Float, y: Float, turn: Float) = sweep(
         x, y, turn, 0f to "#F7F9FB", 0.08f to "#8D949C", 0.18f to "#33373C", 0.3f to "#C9CED4", 0.4f to "#6D737A", 0.5f to "#F2F4F6",
         0.6f to "#575C62", 0.72f to "#24272B", 0.84f to "#B8BEC5", 0.93f to "#7B8188", 1f to "#F7F9FB"
     )
 
     /** Karbon örgü: 24 x 24'lük döşeme. */
-    private fun carbon(): Shader {
+    internal fun carbon(): Shader {
         val b = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888); val t = Canvas(b)
         for (j in 0..1) for (i in 0..1) {
             val x = i * 12f; val y = j * 12f
@@ -281,7 +285,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
 
     // ---------------- Kapak ----------------
 
-    private fun cover(c: Canvas, area: RectF, m: DashModel, speed: Float) {
+    internal fun cover(c: Canvas, area: RectF, m: DashModel, speed: Float) {
         val oy = (h - 630f) / 2; val right = w - 54f; val split = h - 186f
         val gx = 494f + 196f; val gy = (44f + split) / 2 + 4f
         val ix = (gx + 170f + right) / 2
@@ -311,7 +315,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
 
     // ---------------- Gün batımı ----------------
 
-    private fun sunset(c: Canvas, area: RectF, m: DashModel, speed: Float, road: Float) {
+    internal fun sunset(c: Canvas, area: RectF, m: DashModel, speed: Float, road: Float) {
         val hy = h * 0.59f; val cx = w / 2; val sy = hy - 72f
         val top = h - 174f
         layer(0, c, area) { l ->
@@ -357,7 +361,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
         }
     }
 
-    private fun Canvas.mountains(base: Float, high: Float, seed: Int, top: String, low: String) {
+    internal fun Canvas.mountains(base: Float, high: Float, seed: Int, top: String, low: String) {
         val rnd = kotlin.random.Random(seed)
         path.rewind(); path.moveTo(-w, base)
         for (i in -8..24) {
@@ -371,7 +375,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
 
     // ---------------- Gece şehri ----------------
 
-    private fun city(c: Canvas, area: RectF, m: DashModel, speed: Float, road: Float) {
+    internal fun city(c: Canvas, area: RectF, m: DashModel, speed: Float, road: Float) {
         val hz = h * 0.19f; val cx = w * 0.57f
         val accent = if (m.over) 0xFFFF4A4A.toInt() else night.accent
         fun px(x: Float, z: Float) = cx + x * 450f / (z + 360f)
@@ -426,9 +430,9 @@ internal class DeepDesigns(private val r: DashRenderer) {
         }
     }
 
-    private val lamps = FloatArray(2 * 4 * 12)
+    internal val lamps = FloatArray(2 * 4 * 12)
     /** Ön yüzdeki ışıklı pencereler: bina başına tek çizim. */
-    private fun Canvas.windows(x: Float, z: Float, high: Float, seed: Int, near: Float, px: (Float, Float) -> Float, py: (Float, Float) -> Float) {
+    internal fun Canvas.windows(x: Float, z: Float, high: Float, seed: Int, near: Float, px: (Float, Float) -> Float, py: (Float, Float) -> Float) {
         var n = 0; var i = 0
         var y = 20f
         while (y < high - 12f && n < lamps.size - 1) {
@@ -440,13 +444,13 @@ internal class DeepDesigns(private val r: DashRenderer) {
         drawPoints(lamps, 0, n, line); line.strokeCap = Paint.Cap.ROUND
     }
 
-    private fun mix(color: Int, f: Float): Int {
+    internal fun mix(color: Int, f: Float): Int {
         fun ch(s: Int, fog: Int): Int { val v = color shr s and 255; return (v + (fog - v) * f).toInt() }
         return Color.rgb(ch(16, 36), ch(8, 78), ch(0, 118))
     }
 
     /** Aynı sayılar için hep aynı, dağınık sonuç. */
-    private fun noise(a: Int, b: Int): Int {
+    internal fun noise(a: Int, b: Int): Int {
         var v = a * 374761393 + b * 668265263
         v = (v xor (v ushr 13)) * 1274126177
         return (v xor (v ushr 16)) and 0x7FFFFFFF
@@ -454,7 +458,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
 
     // ---------------- Elektrikli ----------------
 
-    private fun electric(c: Canvas, area: RectF, m: DashModel, speed: Float, road: Float) {
+    internal fun electric(c: Canvas, area: RectF, m: DashModel, speed: Float, road: Float) {
         val cx = w / 2; val oy = (h - 630f) / 2; val hz = oy + 232f
         val tone = if (m.over) 0xFFFF4A4A.toInt() else 0xFF3DFFC6.toInt()
         fun Canvas.lane(x0: Float, x1: Float, t0: Float, t1: Float, shader: Shader?, color: Int = Color.WHITE) {
@@ -498,7 +502,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
         }
     }
 
-    private fun Canvas.bracket(x: Float, y: Float, left: Boolean, part: Float, over: Boolean) {
+    internal fun Canvas.bracket(x: Float, y: Float, left: Boolean, part: Float, over: Boolean) {
         val span = (0.17f * PI).toFloat(); val n = 36
         line.strokeCap = Paint.Cap.BUTT
         val hsv = floatArrayOf(0f, 0.75f, 1f)
@@ -514,7 +518,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
         line.strokeCap = Paint.Cap.ROUND
     }
 
-    private fun Canvas.car(x: Float, y: Float) {
+    internal fun Canvas.car(x: Float, y: Float) {
         save(); translate(x, y + 58f); scale(1f, 0.16f); disc(0f, 0f, 150f, radial(0f, 0f, 150f, 0f to "#F0000000", 0.7f to "#B3000000", 1f to "#00000000")); restore()
         round(x - 104f, y + 20f, x - 66f, y + 68f, 10f, 0xFF050708.toInt()); round(x + 66f, y + 20f, x + 104f, y + 68f, 10f, 0xFF050708.toInt())
         path.rewind(); path.moveTo(x - 112f, y + 44f); path.cubicTo(x - 122f, y - 6f, x - 108f, y - 18f, x - 86f, y - 26f); path.cubicTo(x - 68f, y - 78f, x - 46f, y - 88f, x, y - 90f)
@@ -528,12 +532,12 @@ internal class DeepDesigns(private val r: DashRenderer) {
 
     // ---------------- Harita üstü paneller ----------------
 
-    private class Skin(val face: Int, val shade: String?, val track: Int, val bar: Int, val ink: Int, val soft: Int, val accent: Int, val edge: Int, val hot: Int, val a: String, val b: String)
-    private val night = Skin(0xD9060C18.toInt(), "050A14", 0x24FFFFFF, 0xF0081020.toInt(), Color.WHITE, 0xFFA9C4E6.toInt(), 0xFF2A9BFF.toInt(), 0x702A9BFF, 0xFFFF9592.toInt(), "#1E6BFF", "#5FF0FF")
-    private val day = Skin(0xF7FFFFFF.toInt(), null, 0x1F0B2A4A, 0xFAFFFFFF.toInt(), 0xFF0B2A4A.toInt(), 0xFF50627A.toInt(), 0xFF1769E0.toInt(), 0x260B2A4A, 0xFFC4202B.toInt(), "#0F4FB8", "#2FA8FF")
+    internal class Skin(val face: Int, val shade: String?, val track: Int, val bar: Int, val ink: Int, val soft: Int, val accent: Int, val edge: Int, val hot: Int, val a: String, val b: String)
+    internal val night = Skin(0xD9060C18.toInt(), "050A14", 0x24FFFFFF, 0xF0081020.toInt(), Color.WHITE, 0xFFA9C4E6.toInt(), 0xFF2A9BFF.toInt(), 0x702A9BFF, 0xFFFF9592.toInt(), "#1E6BFF", "#5FF0FF")
+    internal val day = Skin(0xF7FFFFFF.toInt(), null, 0x1F0B2A4A, 0xFAFFFFFF.toInt(), 0xFF0B2A4A.toInt(), 0xFF50627A.toInt(), 0xFF1769E0.toInt(), 0x260B2A4A, 0xFFC4202B.toInt(), "#0F4FB8", "#2FA8FF")
 
     /** Sol üstte hız, sağ üstte yol bilgisi ve levha, altta müzik. */
-    private fun Canvas.hud(m: DashModel, k: Skin, accent: Int) {
+    internal fun Canvas.hud(m: DashModel, k: Skin, accent: Int) {
         val top = h - 154f
         if (k.shade != null) {
             fill.color = Color.BLACK; fill.shader = linear(0f, 0f, 430f, 0f, 0f to "#D9${k.shade}", 0.6f to "#80${k.shade}", 1f to "#00${k.shade}"); drawRect(-w, -h, 430f, 2 * h, fill); fill.shader = null
@@ -551,7 +555,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
         art(m, 44f, top + 15f, 96f, 18f, false)
     }
 
-    private fun Canvas.hud(m: DashModel, speed: Float, k: Skin, accent: Int) {
+    internal fun Canvas.hud(m: DashModel, speed: Float, k: Skin, accent: Int) {
         beam(192f, 206f, 150f, speed, 16f, accent, if (m.over) null else keep("ring") { sweep(192f, 206f, 130f, 0f to k.a, 0.36f to k.b, 0.77f to k.b, 0.78f to k.a, 1f to k.a) })
         type(if (m.hasFix) speed.roundToInt().toString() else "–", 192f, 246f, 124f, if (m.over) k.hot else k.ink, 1, bold, glow = if (k.shade != null) 12f else 0f)
         unit(m, 192f, 282f, 26f, k.soft)
@@ -561,7 +565,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
 
     // ---------------- Tam harita ve Gündüz ----------------
 
-    private fun full(c: Canvas, area: RectF, m: DashModel, speed: Float, k: Skin) {
+    internal fun full(c: Canvas, area: RectF, m: DashModel, speed: Float, k: Skin) {
         val accent = if (m.over) 0xFFE5383B.toInt() else k.accent
         layer(0, c, area) { l ->
             if (!map) l.sampleMap(w * 0.57f, h * 0.52f, k === day)
@@ -571,7 +575,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
     }
 
     /** Önizlemede ve harita açılamazsa: uydurma bir mahalle, navigasyondaki gibi öne eğik. */
-    private fun Canvas.sampleMap(x: Float, y: Float, light: Boolean) {
+    internal fun Canvas.sampleMap(x: Float, y: Float, light: Boolean) {
         fun pick(l: Long, d: Long) = (if (light) l else d).toInt()
         drawColor(pick(0xFFE9ECE6, 0xFF172030))
         val far = y + h * 0.12f
@@ -610,7 +614,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
         pointer(x, y, if (light) 0xFF1769E0.toInt() else 0xFF2A9BFF.toInt(), light)
     }
 
-    private fun Canvas.pointer(x: Float, y: Float, tone: Int, light: Boolean) {
+    internal fun Canvas.pointer(x: Float, y: Float, tone: Int, light: Boolean) {
         save(); translate(x, y); scale(1f, 0.76f); disc(0f, 0f, 78f, (tone and 0xFFFFFF) or 0x30000000); disc(0f, 0f, 62f, (tone and 0xFFFFFF) or 0x40000000)
         for (s in intArrayOf(1, -1)) {
             path.rewind(); path.moveTo(0f, -54f); path.lineTo(42f * s, 45f); path.lineTo(0f, 22f); path.close()
@@ -621,13 +625,13 @@ internal class DeepDesigns(private val r: DashRenderer) {
 
     // ---------------- Dijital kokpit ----------------
 
-    private fun cockpit(c: Canvas, area: RectF, m: DashModel, speed: Float) {
+    internal fun cockpit(c: Canvas, area: RectF, m: DashModel, speed: Float) {
         val x = 222f; val y = h / 2 + 12f; val mx = w - 222f; val rr = 204f
         val tone = if (m.over) 0xFFFF4A4A.toInt() else 0xFFFF8A3D.toInt()
         layer(0, c, area) { l ->
             if (!map) l.sampleMap(w / 2, h * 0.6f, false)
             // Kenarlar karanlığa karışsın
-            l.dim { for (s in 0..1) { fill.color = Color.BLACK; fill.shader = if (s == 0) linear(0f, 0f, 470f, 0f, 0f to "#FA04070C", 0.55f to "#D904070C", 1f to "#0004070C") else linear(w, 0f, w - 470f, 0f, 0f to "#FA04070C", 0.55f to "#D904070C", 1f to "#0004070C"); l.drawRect(-w, -h, 2 * w, 2 * h, fill); fill.shader = null } }
+            for (s in 0..1) { fill.color = Color.BLACK; fill.shader = if (s == 0) linear(0f, 0f, 470f, 0f, 0f to "#FA04070C", 0.55f to "#D904070C", 1f to "#0004070C") else linear(w, 0f, w - 470f, 0f, 0f to "#FA04070C", 0.55f to "#D904070C", 1f to "#0004070C"); l.drawRect(-w, -h, 2 * w, 2 * h, fill); fill.shader = null }
             for (px in floatArrayOf(x, mx)) {
                 shadow(fill, 40f, 10f, Color.BLACK); l.disc(px, y, rr, 0xFF0A0E15.toInt()); fill.clearShadowLayer()
                 l.disc(px, y, rr, metal(px, y, -50f)); l.disc(px, y, rr - 5f, 0xFF020305.toInt())
@@ -663,20 +667,20 @@ internal class DeepDesigns(private val r: DashRenderer) {
     }
 
     /** Yuvarlak kapak, üstüne yazı okunsun diye karartma. */
-    private fun Canvas.round2(m: DashModel, x: Float, y: Float, radius: Float, top: String, low: String) {
+    internal fun Canvas.round2(m: DashModel, x: Float, y: Float, radius: Float, top: String, low: String) {
         art(m, x - radius, y - radius, radius * 2, radius, false)
         disc(x, y, radius + 1f, linear(0f, y - radius, 0f, y + radius, 0f to top, 1f to low))
     }
 
     /** Şarkının ilerleyişi: tepeden saat yönünde dolan halka. */
-    private fun Canvas.ring(m: DashModel, x: Float, y: Float, radius: Float, width: Float, color: Int) {
+    internal fun Canvas.ring(m: DashModel, x: Float, y: Float, radius: Float, width: Float, color: Int) {
         val p = r.part(m); if (p <= 0f) return
         box.set(x - radius, y - radius, x + radius, y + radius); line.color = (color and 0xFFFFFF) or 0x38000000; line.strokeWidth = width * 2.2f; drawArc(box, -90f, 360f * p, false, line)
         line.color = color; line.strokeWidth = width; drawArc(box, -90f, 360f * p, false, line)
     }
 
     /** Camın üstündeki ışık. */
-    private fun Canvas.shine(x: Float, y: Float, radius: Float) {
+    internal fun Canvas.shine(x: Float, y: Float, radius: Float) {
         save(); path.rewind(); path.addCircle(x, y, radius, Path.Direction.CW); clipPath(path); rotate(-14f, x, y)
         box.set(x - radius * 1.25f, y - radius * 1.5f, x + radius * 0.95f, y - radius * 0.12f)
         fill.color = Color.BLACK; fill.shader = linear(0f, y - radius, 0f, y - radius * 0.12f, 0f to "#36FFFFFF", 1f to "#05FFFFFF"); drawOval(box, fill); fill.shader = null; restore()
@@ -684,7 +688,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
 
     // ---------------- Çift kadran ----------------
 
-    private fun dials(c: Canvas, area: RectF, m: DashModel, speed: Float) {
+    internal fun dials(c: Canvas, area: RectF, m: DashModel, speed: Float) {
         val rr = 252f; val y = h / 2; val lx = 268f; val x = w - 268f; val mid = w / 2
         val amber = if (m.over) 0xFFFF4A3A.toInt() else 0xFFFFB04A.toInt()
         layer(0, c, area) { l ->
@@ -724,7 +728,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
     }
 
     /** Işıklı kırmızı ibre. */
-    private fun Canvas.pin(x: Float, y: Float, speed: Float, length: Float) {
+    internal fun Canvas.pin(x: Float, y: Float, speed: Float, length: Float) {
         save(); translate(x, y); rotate(DashRenderer.angle(speed))
         fill.color = 0x40FF2416; path.rewind(); path.moveTo(-40f, -16f); path.lineTo(length + 6f, -7f); path.lineTo(length + 6f, 7f); path.lineTo(-40f, 16f); path.close(); drawPath(path, fill)
         path.rewind(); path.moveTo(-40f, -9f); path.lineTo(length, -2f); path.lineTo(length, 2f); path.lineTo(-40f, 9f); path.close()
@@ -734,13 +738,13 @@ internal class DeepDesigns(private val r: DashRenderer) {
 
     // ---------------- Antika ----------------
 
-    private val serif = Typeface.create(Typeface.SERIF, Typeface.BOLD)
-    private fun brass(x: Float, y: Float, turn: Float) = sweep(
+    internal val serif = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+    internal fun brass(x: Float, y: Float, turn: Float) = sweep(
         x, y, turn, 0f to "#FFF3C4", 0.08f to "#C79A45", 0.18f to "#6B4716", 0.3f to "#E9C77A", 0.4f to "#A87A30", 0.5f to "#FFF0BE",
         0.6f to "#8A5F22", 0.72f to "#4F3410", 0.84f to "#DDB866", 0.93f to "#B4863A", 1f to "#FFF3C4"
     )
 
-    private fun antique(c: Canvas, area: RectF, m: DashModel, speed: Float) {
+    internal fun antique(c: Canvas, area: RectF, m: DashModel, speed: Float) {
         val x = 330f; val y = h / 2; val rr = 288f; val oy = (h - 630f) / 2; val right = w - 50f
         val ink = 0xFF2E2013.toInt(); val ivory = 0xFFF6E9CC.toInt()
         layer(0, c, area) { l ->
@@ -802,7 +806,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
     }
 
     /** Cilalı ceviz: dalgalı damarlar ve üstten vuran ışık. */
-    private fun Canvas.wood() {
+    internal fun Canvas.wood() {
         paint(linear(0f, 0f, w, h, 0f to "#5B3419", 0.45f to "#43240F", 1f to "#2A1508"))
         val rnd = kotlin.random.Random(12)
         for (i in 0 until 150) {
@@ -816,12 +820,12 @@ internal class DeepDesigns(private val r: DashRenderer) {
 
     // ---------------- Sade büyük rakam ----------------
 
-    private fun big(c: Canvas, area: RectF, m: DashModel, speed: Float) {
+    internal fun big(c: Canvas, area: RectF, m: DashModel, speed: Float) {
         val fy = h - 212f; val top = h - 150f; val rx = w - 150f; val cx = (rx - 90f) / 2 + 10f
         val tone = if (m.over) 0xFFFF3B30.toInt() else 0xFFFF8A3D.toInt()
         val high = min(330f, (fy - 40f) / 0.74f)
         layer(0, c, area) { l ->
-            if (map) l.dim { l.drawColor(0x66050608); fill.color = Color.BLACK; fill.shader = linear(0f, fy - 60f, 0f, h, 0f to "#00050608", 0.4f to "#E6050608", 1f to "#FA050608"); l.drawRect(-w, fy - 60f, 2 * w, 2 * h, fill); fill.shader = null }
+            if (map) { l.drawColor(0x66050608); fill.color = Color.BLACK; fill.shader = linear(0f, fy - 60f, 0f, h, 0f to "#00050608", 0.4f to "#E6050608", 1f to "#FA050608"); l.drawRect(-w, fy - 60f, 2 * w, 2 * h, fill); fill.shader = null }
             else {
                 l.paint(radial(cx, fy - 120f, 900f, 0f to if (m.over) "#3A1012" else "#232833", 0.5f to "#0D0F14", 1f to "#030405"))
                 fill.color = Color.BLACK; fill.shader = linear(0f, fy, 0f, h, 0f to "#1B1E25", 0.35f to "#0A0B0E", 1f to "#030405"); l.drawRect(-w, fy, 2 * w, 2 * h, fill); fill.shader = null
@@ -854,7 +858,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
 
     // ---------------- Gece yolu ----------------
 
-    private fun road(c: Canvas, area: RectF, m: DashModel, speed: Float, phase: Float) {
+    internal fun road(c: Canvas, area: RectF, m: DashModel, speed: Float, phase: Float) {
         val hz = h * 0.47f; val cx = w / 2; val top = h - 154f
         val tone = if (m.over) 0xFFFF4A4A.toInt() else 0xFFFFB04A.toInt()
         fun d(t: Float) = 0.03f + t * 0.97f
@@ -930,15 +934,15 @@ internal class DeepDesigns(private val r: DashRenderer) {
     // ---------------- Retro dijital ----------------
 
     // Yedi parça: a üst, b sağ üst, c sağ alt, d alt, e sol alt, f sol üst, g orta
-    private val digits = arrayOf("abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcdfg")
-    private fun segment(k: Char) {
+    internal val digits = arrayOf("abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcdfg")
+    internal fun segment(k: Char) {
         val a = 150f; val b = 122f; val t = 13f
         fun flat(y: Float) { path.rewind(); path.moveTo(4f, y); path.lineTo(4f + t, y - t); path.lineTo(a - 4f - t, y - t); path.lineTo(a - 4f, y); path.lineTo(a - 4f - t, y + t); path.lineTo(4f + t, y + t); path.close() }
         fun tall(x: Float, y: Float) { path.rewind(); path.moveTo(x, y + 4f); path.lineTo(x + t, y + 4f + t); path.lineTo(x + t, y + b - 4f - t); path.lineTo(x, y + b - 4f); path.lineTo(x - t, y + b - 4f - t); path.lineTo(x - t, y + 4f + t); path.close() }
         when (k) { 'a' -> flat(0f); 'g' -> flat(b); 'd' -> flat(2 * b); 'f' -> tall(0f, 0f); 'b' -> tall(a, 0f); 'e' -> tall(0f, b); else -> tall(a, b) }
     }
 
-    private fun retro(c: Canvas, area: RectF, m: DashModel, speed: Float) {
+    internal fun retro(c: Canvas, area: RectF, m: DashModel, speed: Float) {
         val on = if (m.over) 0xFFFF6A55.toInt() else 0xFF6CFFE0.toInt(); val amber = 0xFFFFB648.toInt()
         val oy = (h - 630f) / 2; val x0 = 92f; val y0 = oy + 174f; val mono = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         val rx = w - 250f; val step = (w - 150f) / 48f
@@ -993,10 +997,10 @@ internal class DeepDesigns(private val r: DashRenderer) {
 
     // ---------------- Kapak resmi ----------------
 
-    private fun picture(m: DashModel): Bitmap = m.cover ?: stock
+    internal fun picture(m: DashModel): Bitmap = m.cover ?: stock
 
     /** Kapak yokken: ışıklı daireler ve dalgalar. */
-    private val stock: Bitmap by lazy {
+    internal val stock: Bitmap by lazy {
         val b = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888); val c = Canvas(b)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.shader = linear(0f, 0f, 300f, 300f, 0f to "#FF7A3D", 0.5f to "#D1246F", 1f to "#3A1482"); c.drawPaint(p); p.shader = null
@@ -1012,7 +1016,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
     }
 
     /** Kapağın renkleri: küçültülüp üç kez yayılır, büyütülünce yumuşak bir zemin olur. */
-    private fun blurred(src: Bitmap): Bitmap {
+    internal fun blurred(src: Bitmap): Bitmap {
         val n = 48; val rad = 7
         val b = Bitmap.createScaledBitmap(src, n, n, true).copy(Bitmap.Config.ARGB_8888, true)
         var a = IntArray(n * n); b.getPixels(a, 0, n, 0, 0, n, n)
@@ -1032,7 +1036,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
         return b
     }
 
-    private fun Canvas.art(m: DashModel, x: Float, y: Float, s: Float, corner: Float, raised: Boolean = true) {
+    internal fun Canvas.art(m: DashModel, x: Float, y: Float, s: Float, corner: Float, raised: Boolean = true) {
         if (raised) shadow(fill, 34f, 16f, 0xA6000000.toInt())
         round(x, y, x + s, y + s, corner, Color.BLACK); fill.clearShadowLayer()
         val p = picture(m); val side = min(p.width, p.height).toFloat()
@@ -1047,7 +1051,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
     // ---------------- Ortak parçalar ----------------
 
     /** Altta müzik şeridi: ad, sanatçı, ilerleme ve düğmeler. Zemini ve kapağı katmanda. */
-    private fun Canvas.strip(m: DashModel, top: Float, tone: Int, soft: Int, ink: Int = Color.WHITE, track: Int = white(0.18f)) {
+    internal fun Canvas.strip(m: DashModel, top: Float, tone: Int, soft: Int, ink: Int = Color.WHITE, track: Int = white(0.18f)) {
         val room = w - 184f - 382f
         type(m.title, 184f, top + 56f, 40f, ink, 0, bold, max = room)
         type(m.subtitle, 184f, top + 91f, 27f, soft, max = room)
@@ -1055,13 +1059,13 @@ internal class DeepDesigns(private val r: DashRenderer) {
         controls(m, w - 210f, top + 71f, 118f, 1.1f, tone, Color.WHITE, ink)
     }
 
-    private fun Canvas.speed(m: DashModel, speed: Float, x: Float, y: Float, size: Float, glow: Float, over: Int = 0xFFFF9592.toInt()) =
+    internal fun Canvas.speed(m: DashModel, speed: Float, x: Float, y: Float, size: Float, glow: Float, over: Int = 0xFFFF9592.toInt()) =
         type(if (m.hasFix) speed.roundToInt().toString() else "–", x, y, size, if (m.over) over else Color.WHITE, 1, bold, glow = glow)
 
-    private fun Canvas.unit(m: DashModel, x: Float, y: Float, size: Float, color: Int) = type(if (m.hasFix) "km/h" else "GPS yok", x, y, size, color, 1)
+    internal fun Canvas.unit(m: DashModel, x: Float, y: Float, size: Float, color: Int) = type(if (m.hasFix) "km/h" else "GPS yok", x, y, size, color, 1)
 
     /** [align]: 0 sol, 1 orta, 2 sağ. */
-    private fun Canvas.type(s: String, x: Float, y: Float, size: Float, color: Int, align: Int = LEFT_ALIGN, face: Typeface = regular, glow: Float = 0f, max: Float = 0f) {
+    internal fun Canvas.type(s: String, x: Float, y: Float, size: Float, color: Int, align: Int = LEFT_ALIGN, face: Typeface = regular, glow: Float = 0f, max: Float = 0f) {
         if (s.isEmpty()) return
         text.textSize = size; text.color = color; text.typeface = face
         text.textAlign = when (align) { 0 -> Paint.Align.LEFT; 1 -> Paint.Align.CENTER; else -> Paint.Align.RIGHT }
@@ -1075,7 +1079,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
         }
     }
 
-    private fun Canvas.progress(m: DashModel, x: Float, y: Float, length: Float, color: Int, times: Boolean, track: Int = white(0.18f)) {
+    internal fun Canvas.progress(m: DashModel, x: Float, y: Float, length: Float, color: Int, times: Boolean, track: Int = white(0.18f)) {
         if (m.durationMs <= 0) return
         val p = r.part(m)
         round(x, y, x + length, y + 6f, 3f, track)
@@ -1084,7 +1088,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
         if (times) { type(Format.time(m.positionMs), x, y + 42f, 24f, white(0.72f)); type(Format.time(m.durationMs), x + length, y + 42f, 24f, white(0.72f), 2) }
     }
 
-    private fun Canvas.controls(m: DashModel, x: Float, y: Float, gap: Float, k: Float, color: Int, ink: Int, side: Int = Color.WHITE) {
+    internal fun Canvas.controls(m: DashModel, x: Float, y: Float, gap: Float, k: Float, color: Int, ink: Int, side: Int = Color.WHITE) {
         for (d in intArrayOf(-1, 1)) {
             val cx = x + d * gap
             fill.color = side
@@ -1098,7 +1102,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
         r.button(Tap.PREV, (x - gap) / K, y / K, 13f * k); r.button(Tap.PLAY, x / K, y / K, 13f * k); r.button(Tap.NEXT, (x + gap) / K, y / K, 13f * k)
     }
 
-    private fun Canvas.sign(m: DashModel, x: Float, y: Float, s: Float) {
+    internal fun Canvas.sign(m: DashModel, x: Float, y: Float, s: Float) {
         val limit = m.limit ?: return
         shadow(fill, 15f, 5f, 0x99000000.toInt()); disc(x, y, s, Color.WHITE); fill.clearShadowLayer()
         if (limit == SpeedLimits.NONE) { save(); scale(K, K); r.sign(this, m, x / K, y / K, s / K); restore(); return }
@@ -1107,42 +1111,39 @@ internal class DeepDesigns(private val r: DashRenderer) {
         type(t, x, y + size * 0.355f, size, 0xFF15161A.toInt(), 1, bold)
     }
 
-    private fun Canvas.glass(l: Float, t: Float, rr: Float, b: Float, corner: Float) {
+    internal fun Canvas.glass(l: Float, t: Float, rr: Float, b: Float, corner: Float) {
         shadow(fill, 29f, 12f, 0x73000000); round(l, t, rr, b, corner, 0x800A0A12.toInt()); fill.clearShadowLayer()
         fill.color = Color.BLACK; fill.shader = linear(0f, t, 0f, b, 0f to "#2BFFFFFF", 1f to "#0DFFFFFF"); drawRoundRect(box, corner, corner, fill); fill.shader = null
         line.color = Color.BLACK; line.shader = linear(l, t, rr, b, 0f to "#8CFFFFFF", 0.4f to "#14FFFFFF", 1f to "#38FFFFFF"); line.strokeWidth = 1.5f; drawRoundRect(box, corner, corner, line); line.shader = null
     }
 
-    /** Karartma. Google haritasında alttaki şerit açık kalır: Google yazısı kapatılamaz. */
-    private inline fun Canvas.dim(draw: () -> Unit) { save(); if (map && BuildConfig.HAS_MAPS) clipRect(-w, -h, 2 * w, h); draw(); restore() }
+    internal fun rad(speed: Float) = DashRenderer.angle(speed) * PI.toFloat() / 180f
+    internal fun white(a: Float) = Color.argb((255 * a).toInt().coerceIn(0, 255), 255, 255, 255)
+    internal fun shadow(p: Paint, radius: Float, dy: Float, color: Int) = p.setShadowLayer(radius, 0f, dy, color)
 
-    private fun rad(speed: Float) = DashRenderer.angle(speed) * PI.toFloat() / 180f
-    private fun white(a: Float) = Color.argb((255 * a).toInt().coerceIn(0, 255), 255, 255, 255)
-    private fun shadow(p: Paint, radius: Float, dy: Float, color: Int) = p.setShadowLayer(radius, 0f, dy, color)
-
-    private fun Canvas.ray(x: Float, y: Float, a: Float, from: Float, to: Float) = drawLine(x + from * cos(a), y + from * sin(a), x + to * cos(a), y + to * sin(a), line)
-    private fun Canvas.disc(x: Float, y: Float, radius: Float, color: Int) { fill.color = color; drawCircle(x, y, radius, fill) }
-    private fun Canvas.disc(x: Float, y: Float, radius: Float, s: Shader) { fill.color = Color.BLACK; fill.shader = s; drawCircle(x, y, radius, fill); fill.shader = null }
-    private fun Canvas.round(l: Float, t: Float, rr: Float, b: Float, corner: Float, color: Int) { fill.color = color; box.set(l, t, rr, b); drawRoundRect(box, corner, corner, fill) }
-    private fun Canvas.paint(s: Shader) { fill.color = Color.BLACK; fill.shader = s; drawPaint(fill); fill.shader = null }
-    private fun Canvas.shade(l: Float, t: Float, s: Shader) { fill.color = Color.BLACK; fill.shader = s; drawRect(l - w, t, 2 * w, 2 * h, fill); fill.shader = null }
-    private fun Canvas.glow(x: Float, y: Float, radius: Float, color: Int) = disc(x, y, radius, RadialGradient(x, y, radius, color, color and 0xFFFFFF, Shader.TileMode.CLAMP))
-    private fun Canvas.arc(x: Float, y: Float, radius: Float, from: Float, to: Float, width: Float, color: Int) {
+    internal fun Canvas.ray(x: Float, y: Float, a: Float, from: Float, to: Float) = drawLine(x + from * cos(a), y + from * sin(a), x + to * cos(a), y + to * sin(a), line)
+    internal fun Canvas.disc(x: Float, y: Float, radius: Float, color: Int) { fill.color = color; drawCircle(x, y, radius, fill) }
+    internal fun Canvas.disc(x: Float, y: Float, radius: Float, s: Shader) { fill.color = Color.BLACK; fill.shader = s; drawCircle(x, y, radius, fill); fill.shader = null }
+    internal fun Canvas.round(l: Float, t: Float, rr: Float, b: Float, corner: Float, color: Int) { fill.color = color; box.set(l, t, rr, b); drawRoundRect(box, corner, corner, fill) }
+    internal fun Canvas.paint(s: Shader) { fill.color = Color.BLACK; fill.shader = s; drawPaint(fill); fill.shader = null }
+    internal fun Canvas.shade(l: Float, t: Float, s: Shader) { fill.color = Color.BLACK; fill.shader = s; drawRect(l - w, t, 2 * w, 2 * h, fill); fill.shader = null }
+    internal fun Canvas.glow(x: Float, y: Float, radius: Float, color: Int) = disc(x, y, radius, RadialGradient(x, y, radius, color, color and 0xFFFFFF, Shader.TileMode.CLAMP))
+    internal fun Canvas.arc(x: Float, y: Float, radius: Float, from: Float, to: Float, width: Float, color: Int) {
         line.color = color; line.strokeWidth = width; box.set(x - radius, y - radius, x + radius, y + radius)
         drawArc(box, DashRenderer.angle(from), DashRenderer.angle(to) - DashRenderer.angle(from), false, line)
     }
     /** Işıyan hız yayı. */
-    private fun Canvas.beam(x: Float, y: Float, radius: Float, speed: Float, width: Float, color: Int, ring: Shader?) {
+    internal fun Canvas.beam(x: Float, y: Float, radius: Float, speed: Float, width: Float, color: Int, ring: Shader?) {
         if (speed < 0.3f) return
         for (i in 8 downTo 1) arc(x, y, radius, 0f, speed, width * (1 + i * 0.3f), (color and 0xFFFFFF) or 0x0B000000)
         line.shader = ring; arc(x, y, radius, 0f, speed, width, color); line.shader = null
     }
 
-    private fun linear(x0: Float, y0: Float, x1: Float, y1: Float, vararg s: Pair<Float, String>) =
+    internal fun linear(x0: Float, y0: Float, x1: Float, y1: Float, vararg s: Pair<Float, String>) =
         LinearGradient(x0, y0, x1, y1, colors(s), stops(s), Shader.TileMode.CLAMP)
-    private fun radial(x: Float, y: Float, radius: Float, vararg s: Pair<Float, String>) = RadialGradient(x, y, radius, colors(s), stops(s), Shader.TileMode.CLAMP)
-    private fun sweep(x: Float, y: Float, turn: Float, vararg s: Pair<Float, String>) =
+    internal fun radial(x: Float, y: Float, radius: Float, vararg s: Pair<Float, String>) = RadialGradient(x, y, radius, colors(s), stops(s), Shader.TileMode.CLAMP)
+    internal fun sweep(x: Float, y: Float, turn: Float, vararg s: Pair<Float, String>) =
         SweepGradient(x, y, colors(s), stops(s)).apply { setLocalMatrix(Matrix().apply { setRotate(turn, x, y) }) }
-    private fun colors(s: Array<out Pair<Float, String>>) = IntArray(s.size) { Color.parseColor(s[it].second) }
-    private fun stops(s: Array<out Pair<Float, String>>) = FloatArray(s.size) { s[it].first }
+    internal fun colors(s: Array<out Pair<Float, String>>) = IntArray(s.size) { Color.parseColor(s[it].second) }
+    internal fun stops(s: Array<out Pair<Float, String>>) = FloatArray(s.size) { s[it].first }
 }

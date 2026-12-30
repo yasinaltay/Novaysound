@@ -37,7 +37,7 @@ class DashRenderer {
         private set
     internal var h = MIN_H
         private set
-    private val deep by lazy { DeepDesigns(this) }
+    private val deep by lazy { LuxDesigns(this) }
     internal fun button(tap: Tap, x: Float, y: Float, r: Float) { buttons += Button(tap, x, y, r) }
 
     private val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)

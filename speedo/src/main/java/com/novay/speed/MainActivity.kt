@@ -319,7 +319,7 @@ class MainActivity : Activity() {
         page.addView(card {
             addView(text("Harita", 17f, Color.WHITE, true))
             addView(switch("Arkada harita", settings.map) { settings.map = it })
-            addView(text("Neon ve Sade büyük rakam tasarımlarında arkaya harita koyar. Dijital kokpit, Tam harita ve Gündüz tasarımlarında harita hep açıktır.", 13f, SOFT))
+            addView(text("Neon ve Sade büyük rakam tasarımlarında arkaya harita koyar. Dijital kokpit, Tam harita, Gündüz, Buzlu cam ve 3B navigasyon tasarımlarında harita hep açıktır.", 13f, SOFT))
             val dir = File(cacheDir, "harita")
             val bytes = dir.listFiles()?.sumOf { it.length() } ?: 0L
             if (bytes > 0) {
@@ -353,7 +353,7 @@ class MainActivity : Activity() {
         page.addView(
             text(
                 "Hız GPS'ten gelir, arabanın kendi göstergesi esastır. Hız sınırları ve harita OpenStreetMap verisidir " +
-                    "(© OpenStreetMap katkıcıları), eksik ya da eski olabilir; yoldaki levha geçerlidir. Bunlar indirilirken sunucuya tam konumun değil, bulunduğun yaklaşık 2 km'lik kare gider.\n\n" +
+                    "(© OpenStreetMap katkıcıları, harita kareleri OpenFreeMap ve OpenMapTiles), eksik ya da eski olabilir; yoldaki levha geçerlidir. Bunlar indirilirken sunucuya tam konumun değil, bulunduğun yaklaşık 2 km'lik kare gider.\n\n" +
                     "Altayweb · Sürüm ${BuildConfig.VERSION_NAME}", 13f, SOFT
             ), margins(24)
         )
@@ -458,7 +458,8 @@ class MainActivity : Activity() {
         private val WARN = Color.parseColor("#FFB37A")
         val SAMPLE = DashModel(
             speed = 86, hasFix = true, limit = 100, title = "Şarkı adı", subtitle = "Sanatçı", playing = true,
-            positionMs = 64_000, durationMs = 265_000, tripMeters = 9_800.0, tripMinutes = 52, clock = "21:10", heading = 40f
+            positionMs = 64_000, durationMs = 265_000, tripMeters = 9_800.0, tripMinutes = 52, clock = "21:10", heading = 40f,
+            history = List(120) { i -> 62f + 24f * kotlin.math.sin(i / 17f) + 9f * kotlin.math.sin(i / 5f) + i * 0.12f }
         )
     }
 }

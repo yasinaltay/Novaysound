@@ -14,14 +14,12 @@ android {
         applicationId = "com.novay.speed"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "2.8.0"
+        versionCode = 11
+        versionName = "2.9.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Arkadaki Google haritası: anahtar GitHub'da MAPS_API_KEY olarak durur, yoksa harita seçeneği kapalı kalır
-        val mapsKey = System.getenv("MAPS_API_KEY").orEmpty()
-        manifestPlaceholders["mapsKey"] = mapsKey
-        buildConfigField("boolean", "HAS_MAPS", mapsKey.isNotBlank().toString())
+        // Harita motorunun işlemci türleri: telefonlar ve sanal telefon
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     // Play'e yükleme anahtarı: Novay Sound ile aynı (CI'da app/release.jks)
@@ -60,7 +58,7 @@ dependencies {
     implementation("androidx.car.app:app-projected:1.7.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.media3:media3-session:1.11.1")
-    implementation("com.google.android.gms:play-services-maps:20.0.0")
+    implementation("org.maplibre.gl:android-sdk-opengl:13.8.1") // 3 boyutlu harita, anahtarsız
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 
     testImplementation("junit:junit:4.13.2")

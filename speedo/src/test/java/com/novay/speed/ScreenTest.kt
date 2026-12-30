@@ -134,6 +134,20 @@ class ScreenTest {
         CarAddressScreen(car).onGetTemplate()
     }
 
+    @Test fun haritaStiliGecerli() {
+        for (light in listOf(true, false)) {
+            val j = org.json.JSONObject(MapStyle.json(light))
+            assertEquals(8, j.getInt("version")); assertTrue(j.getJSONArray("layers").length() > 12)
+            assertEquals("https://tiles.openfreemap.org/planet", j.getJSONObject("sources").getJSONObject("omt").getString("url"))
+        }
+    }
+
+    @Test fun simge() {
+        val b = Bitmap.createBitmap(432, 432, Bitmap.Config.ARGB_8888)
+        for (id in listOf(R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground)) app.getDrawable(id)!!.apply { setBounds(0, 0, 432, 432); draw(Canvas(b)) }
+        File("build/ekranlar/telefon").mkdirs(); File("build/ekranlar/telefon/simge.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     @Test fun hizRozetsizKapak() {
         val base = "content://com.novay.sound.artwork/art?u=https%3A%2F%2Fi.ytimg.com%2Fvi%2Fabc%2Fhq.jpg"
         val plain = android.net.Uri.parse(base)
@@ -181,7 +195,7 @@ class ScreenTest {
         assertEquals("Sade büyük rakam", rows[0].texts[0].toString())
         assertEquals(6, rows.size)
         val groups = (CarDesignScreen(car).onGetTemplate() as ListTemplate).singleList!!.items.map { it as Row }
-        assertEquals(listOf("Göstergeler", "Harita ve yol", "Renkli"), groups.map { it.title.toString() })
+        assertEquals(listOf("Göstergeler", "Harita ve yol", "Renkli", "Lüks", "Yeni nesil"), groups.map { it.title.toString() })
         assertEquals("Seçili: Sade büyük rakam", groups[0].texts[0].toString())
         val all = Design.Group.entries.flatMap { g ->
             val r = (CarDesignGroupScreen(car, g).onGetTemplate() as ListTemplate).singleList!!.items.map { it as Row }

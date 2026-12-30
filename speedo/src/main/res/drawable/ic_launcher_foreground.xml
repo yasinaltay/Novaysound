@@ -1,9 +1,12 @@
+<!-- Hız kadranı: Novay Sound'un N harfli simgesiyle karışmasın diye harfsiz ve mavi -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.8" android:scaleY="0.8">
-        <path android:pathData="M26,74 V34 L56,74 V34" android:strokeColor="#FFFFFFFF" android:strokeWidth="10" android:strokeLineCap="round" android:strokeLineJoin="round"/>
-        <path android:pathData="M70,44 V64" android:strokeColor="#FFFFFFFF" android:strokeAlpha="0.9" android:strokeWidth="7" android:strokeLineCap="round"/>
-        <path android:pathData="M82,50 V58" android:strokeColor="#FFFFFFFF" android:strokeAlpha="0.7" android:strokeWidth="7" android:strokeLineCap="round"/>
-    </group>
+    <path android:pathData="M36.32,74.68 A25,25 0 1,1 71.68,74.68" android:strokeColor="#3DFFFFFF" android:strokeWidth="8" android:strokeLineCap="round"/>
+    <path android:pathData="M36.32,74.68 A25,25 0 0,1 71.68,39.32" android:strokeWidth="8" android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="30" android:startY="76" android:endX="74" android:endY="36"><item android:offset="0" android:color="#FF1E6BFF"/><item android:offset="1" android:color="#FF4BE3FF"/></gradient></aapt:attr>
+    </path>
+    <path android:pathData="M50.8,53.8 L68.2,42.8 L57.2,60.2 Z" android:fillColor="#FFFFFFFF"/>
+    <path android:pathData="M54,57m-6.5,0a6.5,6.5 0,1 1,13 0a6.5,6.5 0,1 1,-13 0" android:fillColor="#FFFFFFFF"/>
 </vector>
