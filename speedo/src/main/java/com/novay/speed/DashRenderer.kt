@@ -477,7 +477,7 @@ class DashRenderer {
         label(c, Format.km(m.tripMeters), tx, oy + 82f, 13f, amber, face = mono)
         label(c, Format.minutes(m.tripMinutes), tx, oy + 99f, 13f, amber, face = mono)
         sign(c, m, w - 32f, oy + 84f, 18f)
-        line.color = Color.parseColor("#0F6E56"); c.drawLine(20f, oy + 146f, w - 20f, oy + 146f, line)
+        line.color = Color.parseColor("#0F6E56"); line.strokeWidth = 1f; c.drawLine(20f, oy + 146f, w - 20f, oy + 146f, line)
         label(c, m.title, 24f, oy + 170f, 14f, Color.parseColor("#9FE1CB"), face = mono, max = w - 200f)
         label(c, m.subtitle, 24f, oy + 188f, 11.5f, teal, face = mono, max = w - 200f)
         controls(c, m, w - 84f, oy + 174f, 46f, false, Color.parseColor("#9FE1CB"))
@@ -540,6 +540,7 @@ class DashRenderer {
         sign(c, m, w - 36f, 42f, 22f)
         label(c, Format.km(m.tripMeters), w - 14f, cy + 14f, 14f, white, Paint.Align.RIGHT, medium)
         label(c, Format.minutes(m.tripMinutes), w - 14f, cy + 30f, 11.5f, soft, Paint.Align.RIGHT)
+        line.color = dim; line.strokeWidth = 1.5f
         c.drawLine(14f, h - 48f, w - 14f, h - 48f, line)
         music(c, m, 14f, h - 26f, white, soft, green)
     }
@@ -660,14 +661,16 @@ class DashRenderer {
 
     // ---------------- 13. Yıldızlar ----------------
 
+    /** Yıldızların yönü ve başlangıcı: dağınık ama her açılışta aynı. */
+    private val sky = kotlin.random.Random(7).let { r -> Array(110) { floatArrayOf(r.nextFloat() * 6.2831855f, r.nextFloat()) } }
+
     private fun stars(c: Canvas, m: DashModel, speed: Float, phase: Float) {
         val cx = w / 2; val cy = h / 2 - 16f
         val far = kotlin.math.hypot(w, h) * 0.62f
         val tail = 0.015f + 0.10f * (speed / 160f).coerceIn(0f, 1f)
-        for (i in 0 until 90) {
-            // Sabit ama dağınık: altın oran açısı ve farklı başlangıç
-            val a = i * 2.39996f
-            val p = (i * 0.6180340f + phase) % 1f
+        for (i in sky.indices) {
+            val a = sky[i][0]
+            val p = (sky[i][1] + phase) % 1f
             val r1 = far * (0.12f + p * p); val r2 = far * (0.12f + (p + tail) * (p + tail))
             line.color = alpha(when (i % 5) { 0 -> Color.parseColor("#B9A8FF"); 1 -> Color.parseColor("#8FD3FF"); else -> white }, (60 + 195 * p).toInt())
             line.strokeWidth = 0.8f + 2.2f * p

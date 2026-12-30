@@ -7,7 +7,7 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 ## Proje
 
 - `app/`: Novay Sound, Android müzik uygulaması (`com.novay.sound`). `main`'deki sürüm 0.27.0.
-- `speedo/`: Novay Hız, ayrı hız göstergesi uygulaması (`com.novay.speed`). `main`'deki sürüm 2.4.0. Play Console'da dahili test kanalından kurulur; her yükleme için `versionCode` artmalı.
+- `speedo/`: Novay Hız, ayrı hız göstergesi uygulaması (`com.novay.speed`). `main`'deki sürüm 2.5.0. Play Console'da dahili test kanalından kurulur; her yükleme için `versionCode` artmalı.
 
 ## Çalışma düzeni
 
@@ -25,6 +25,7 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 - v0.27.0 ve Novay Hız 2.3.0: Novay Hız'daki mikrofon düğmesi `novay.LISTEN` komutuyla `WakeService`'i dinletir, durum session extras ile geri gelir (`MusicLink`).
 - Novay Hız 2.3.0: anahtarsız harita (`RoadMapLayer`, hız sınırıyla aynı OpenStreetMap verisi), Tam harita / Kartlar / Retro tasarımları, yolculuk geçmişi, uyarı payı, gündüz otomatik. `MAPS_API_KEY` secret'ı eklenirse onun yerine Google haritası (`MapLayer`) kullanılır.
 - Novay Hız 2.4.0: telefonda dört sekme (`MainActivity.Tab`), haftalık grafik (`WeekChart`), arabada yolculuk listesi (`CarTripsScreen`).
+- Novay Hız 2.5.0: on yeni tasarım, toplam 18. Yeni tasarım `Design` listesine ve `DashRenderer`'a eklenir; her `Group` en fazla 6 olmalı (Auto sürüşte 6 satır gösterir, test bunu denetler).
 - Denendi, konmadı: "Hey Müzik / Hey Novay" için özel openWakeWord modeli. Yanlış uyanma azaldı (4,4 saat konuşmada 9 yerine 2) ama doğru anlaşılan komut 980'de 478'den 411'e düştü. Kod ve model `deneme/uyandirma-modeli` dalında, `olcum/` klasöründe.
 - Sesli komut kodu `app/.../voice/`, testleri `WakePhraseTest` ve `HeyNovayTest`.
 
