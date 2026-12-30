@@ -6,7 +6,7 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 
 ## Proje
 
-- `app/`: Novay Sound, Android müzik uygulaması (`com.novay.sound`). `main`'deki sürüm 0.24.0.
+- `app/`: Novay Sound, Android müzik uygulaması (`com.novay.sound`). `main`'deki sürüm 0.25.0.
 - `speedo/`: Novay Hız, ayrı hız göstergesi uygulaması (`com.novay.speed`). `main`'deki sürüm 2.2.0.
 
 ## Çalışma düzeni
@@ -20,6 +20,7 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 - v0.23.1: "Hey Müzik" kısık ve yankılı mikrofon sesinde de duyuyor. Ayarlar > Sesli komut içinde deneme alanı var.
 - v0.23.2: "Şarjda değilken de dinle" seçeneği eklendi, normalde kapalı.
 - v0.24.0: Onun yerine "Ne zaman dinlesin" ayarı: Uygulama ekrandayken / Şarjdayken / Her zaman (`WakeWhen`).
+- v0.25.0: Sesli komut cevabı: iki notalı sesler (`WakeTone`), ekranda dalga (`WakeLight`), telefonun Türkçe sesiyle konuşma (`WakeVoice`). Ayar: Ses / Konuşma / Sessiz, dalga ayrıca kapatılabilir.
 - Denendi, konmadı: "Hey Müzik / Hey Novay" için özel openWakeWord modeli. Yanlış uyanma azaldı (4,4 saat konuşmada 9 yerine 2) ama doğru anlaşılan komut 980'de 478'den 411'e düştü. Kod ve model `deneme/uyandirma-modeli` dalında, `olcum/` klasöründe.
 - Sesli komut kodu `app/.../voice/`, testleri `WakePhraseTest` ve `HeyNovayTest`.
 
