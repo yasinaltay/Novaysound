@@ -10,6 +10,7 @@ import androidx.car.app.Session
 import androidx.car.app.SessionInfo
 import androidx.car.app.validation.HostValidator
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /** Android Auto'da "Novay Hız" olarak görünen gösterge. */
@@ -28,7 +29,8 @@ class SpeedCarAppService : CarAppService() {
             if (intent.action != CarContext.ACTION_NAVIGATE) return
             when (val g = Geo.parse(intent.data?.toString())) {
                 is Geo.Point -> Navigator.start(carContext, g.hit)
-                is Geo.Query -> from.lifecycleScope.launch { from.screenManager.push(CarResultsScreen(carContext, g.text)) }
+                // Sıraya konur: açılışta önce gösterge, üstüne sonuçlar gelsin
+                is Geo.Query -> from.lifecycleScope.launch(Dispatchers.Main) { from.screenManager.push(CarResultsScreen(carContext, g.text)) }
                 null -> {}
             }
         }

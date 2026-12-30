@@ -82,7 +82,7 @@ object Navigator {
         job?.cancel(); job = null
         voice?.close(); voice = null
         val was = active
-        target = null; follower = null; note = ""; nextTryAt = 0; tries = 0; strayed = 0; arrivedAt = 0; said.clear()
+        target = null; follower = null; note = ""; nextTryAt = 0; tries = 0; strayed = 0; arrivedAt = 0; said.clear(); askedFrom = null
         if (was) changed()
     }
 
@@ -108,7 +108,8 @@ object Navigator {
 
     private fun load(from: Location, gps: Boolean) {
         val to = target ?: return
-        note = if (tries == 0) "Rota hesaplanıyor" else note
+        askedFrom = from
+        if (tries == 0) note = "Rota hesaplanıyor"
         nextTryAt = SystemClock.elapsedRealtime() + REROUTE_MS
         val heading = if (gps && from.hasBearing() && from.speed > 3f) from.bearing else null
         job = scope.launch {
@@ -126,8 +127,10 @@ object Navigator {
                 tries++
                 // Sunucu yoğunsa üstüne gitme: 12 sn, 24 sn, 48 sn, en fazla 2 dk
                 nextTryAt = SystemClock.elapsedRealtime() + minOf(120_000L, REROUTE_MS shl (tries - 1).coerceAtMost(4))
-                note = if (it is RouteService.Refused) it.message.orEmpty() else "Rota alınamadı, yeniden deneniyor"
-                if (it is RouteService.Refused) nextTryAt = Long.MAX_VALUE
+                // Eldeki rota varken yenisi gelmezse eskisi ekranda kalsın
+                if (follower != null) note = ""
+                else if (it is RouteService.Refused) { note = it.message.orEmpty(); nextTryAt = Long.MAX_VALUE }
+                else note = "Rota alınamadı, yeniden deneniyor"
                 changed()
             }
         }
@@ -148,10 +151,14 @@ object Navigator {
         if (f.left < 35 && f.off < 60) {
             arrivedAt = fixAt; note = "Hedefe vardın"; voice?.say("Hedefe vardın"); changed(); return null
         }
-        if (strayed >= 4 && job?.isActive != true && fixAt >= nextTryAt) { strayed = 0; load(loc, true) }
+        if (strayed >= 4 && job?.isActive != true && fixAt >= nextTryAt && movedOn(loc)) { strayed = 0; load(loc, true) }
         if (f.off <= slack) speak(f, loc.speed)
         return if (f.off < 25) Location(loc).apply { latitude = f.lat; longitude = f.lon } else null
     }
+
+    private var askedFrom: Location? = null
+    /** Otoparkta dururken aynı rota tekrar tekrar sorulmasın: son sorulan yerden en az 60 m uzaklaşmış olmalı. */
+    internal fun movedOn(l: Location) = askedFrom?.let { Route.meters(it.latitude, it.longitude, l.latitude, l.longitude) > 60 } ?: true
 
     /** Dönüş önce uzaktan, sonra hemen önce söylenir. Hız arttıkça daha erken. */
     private fun speak(f: RouteFollower, speed: Float) {
