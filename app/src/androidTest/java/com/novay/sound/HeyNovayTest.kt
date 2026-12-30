@@ -48,6 +48,14 @@ class HeyNovayTest {
             assertEquals(listOf(VoiceAction.Like), e.hear("s3").commands())
             assertEquals(emptyList<VoiceAction>(), e.hear("s6").commands())
             assertTrue("Konuşma uyandırdı", WakeEngine.Event.Woke !in e.hear("s6"))
+            // Mikrofon düğmesi (Novay Hız): söz söylenmeden komut beklenir, gelmezse kapanır
+            assertEquals(listOf<WakeEngine.Event>(WakeEngine.Event.Woke), e.wake())
+            assertTrue(e.wake().isEmpty())
+            assertEquals(listOf(VoiceAction.Play("tarkan çal")), e.hear("s1").commands())
+            e.wake()
+            val quiet = ArrayList<WakeEngine.Event>()
+            repeat(90) { quiet += e.feed(ShortArray(1_600), 1_600) }
+            assertEquals(listOf<WakeEngine.Event>(WakeEngine.Event.Slept(true)), quiet)
         }
         VoiceModel.delete(ctx)
     }
@@ -114,6 +122,9 @@ class HeyNovayTest {
         chip("Her zaman")
         Thread.sleep(1_500)
         state("Pilde başlamadı", WakeService.State.LISTENING)
+        assertTrue(WakeService.listenNow())
+        state("Düğmeyle dinlemedi", WakeService.State.AWAKE)
+        state("Komut gelmeyince kapanmadı", WakeService.State.LISTENING)
         shot("h1_hey_novay_ayar")
         // Cevap örneği: önce dalga, sonra anlaşılan komut. Seçenek değişince de çökmez
         fun sample(name: String) {

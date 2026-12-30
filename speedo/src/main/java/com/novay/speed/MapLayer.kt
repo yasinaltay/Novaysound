@@ -24,7 +24,7 @@ import com.google.android.gms.maps.model.MarkerOptions
 /** Temaların arkasındaki harita: Google (anahtar varsa) ya da OpenStreetMap ([RoadMapLayer]). */
 interface MapBackground {
     val view: View
-    override fun setDesign(d: Design)
+    fun setDesign(d: Design)
     fun setVisibleArea(r: Rect?)
     fun onLocation(loc: Location)
     fun refresh() {}
@@ -58,7 +58,7 @@ class MapLayer(context: Context, private var design: Design) : MapBackground {
         view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyPadding() }
     }
 
-    fun setDesign(d: Design) {
+    override fun setDesign(d: Design) {
         if (d == design) return
         design = d
         map?.mapColorScheme = scheme(d)
