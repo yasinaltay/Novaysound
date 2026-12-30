@@ -141,7 +141,44 @@ class RouteFollower(val route: Route) {
 }
 
 /** Adres aramasında bulunan yer. */
-data class Hit(val name: String, val detail: String, val lat: Double, val lon: Double)
+data class Hit(val name: String, val detail: String, val lat: Double, val lon: Double, val kind: Kind = Kind.PLACE) {
+    enum class Kind(val label: String, val icon: Int) {
+        CITY("Şehir merkezi", R.drawable.ic_s_city), VILLAGE("Köy", R.drawable.ic_s_city), DISTRICT("Semt", R.drawable.ic_s_city),
+        STREET("Sokak", R.drawable.ic_s_street), HOUSE("Adres", R.drawable.ic_s_place), JUNCTION("Otoban çıkışı", R.drawable.ic_s_street),
+        STATION("Tren istasyonu", R.drawable.ic_s_train), BUS("Otobüs durağı", R.drawable.ic_s_train), AIRPORT("Havaalanı", R.drawable.ic_s_plane),
+        SHOP("Mağaza", R.drawable.ic_s_shop), FOOD("Yeme içme", R.drawable.ic_s_shop), FUEL("Benzinlik", R.drawable.ic_s_place), HOTEL("Otel", R.drawable.ic_s_place),
+        PLACE("", R.drawable.ic_s_place);
+
+        companion object {
+            /** OpenStreetMap etiketi. */
+            fun of(key: String, value: String): Kind = when (key) {
+                "place" -> when (value) { "city", "town", "municipality" -> CITY; "village", "hamlet", "isolated_dwelling" -> VILLAGE; "suburb", "quarter", "neighbourhood", "borough", "city_district" -> DISTRICT; "house" -> HOUSE; else -> PLACE }
+                "highway" -> when (value) { "motorway_junction" -> JUNCTION; "bus_stop" -> BUS; "services", "rest_area" -> PLACE; else -> STREET }
+                "railway" -> if (value == "station" || value == "halt") STATION else PLACE
+                "aeroway" -> if (value == "aerodrome") AIRPORT else PLACE
+                "building" -> HOUSE
+                "shop" -> SHOP
+                "tourism" -> if (value in setOf("hotel", "guest_house", "hostel", "motel", "apartment")) HOTEL else PLACE
+                "amenity" -> when (value) { "restaurant", "fast_food", "cafe", "bar", "pub", "ice_cream", "food_court" -> FOOD; "fuel" -> FUEL; "bus_station" -> BUS; else -> PLACE }
+                else -> PLACE
+            }
+        }
+    }
+
+    /** Listede adın altında yazan: tür ve adres. */
+    val about get() = listOf(kind.label, detail).filter { it.isNotBlank() }.joinToString(" · ")
+    fun same(o: Hit) = Route.meters(lat, lon, o.lat, o.lon) < 30
+
+    private fun clean(s: String) = s.replace(Regex("\\s+"), " ").trim()
+    fun save() = listOf(clean(name), clean(detail), lat, lon, kind.name).joinToString("\t")
+
+    companion object {
+        fun load(line: String): Hit? {
+            val p = line.split('\t'); if (p.size != 5) return null
+            return Hit(p[0], p[1], p[2].toDoubleOrNull() ?: return null, p[3].toDoubleOrNull() ?: return null, Kind.entries.firstOrNull { it.name == p[4] } ?: Kind.PLACE)
+        }
+    }
+}
 
 /** Anahtarsız, ücretsiz ortak sunucular. Arka plan iş parçacığında çağrılmalı; yalnız kullanıcı istediğinde sorulur. */
 object RouteService {
@@ -168,8 +205,8 @@ object RouteService {
             val road = listOf(p.optString("street"), p.optString("housenumber")).filter { it.isNotBlank() }.joinToString(" ")
             val place = listOf(p.optString("postcode"), p.optString("city").ifBlank { p.optString("county") }).filter { it.isNotBlank() }.joinToString(" ")
             val name = p.optString("name").ifBlank { road }.ifBlank { place }
-            if (name.isBlank()) null else Hit(name, listOf(road, place, p.optString("country")).filter { it.isNotBlank() && it != name }.joinToString(", "), c.getDouble(1), c.getDouble(0))
-        }.distinctBy { it.name to it.detail }
+            if (name.isBlank()) null else Hit(name, listOf(road, place, p.optString("state").takeIf { p.optString("city").isBlank() }.orEmpty(), p.optString("country").takeIf { p.optString("countrycode") != "DE" }.orEmpty()).filter { it.isNotBlank() && it != name }.joinToString(", "), c.getDouble(1), c.getDouble(0), if (p.optString("housenumber").isNotBlank() && p.optString("name").isBlank()) Hit.Kind.HOUSE else Hit.Kind.of(p.optString("osm_key"), p.optString("osm_value")))
+        }.distinctBy { it.name to it.about }
     }
 
     fun search(q: String, lat: Double?, lon: Double?) = parseHits(get(searchUrl(q, lat, lon)))

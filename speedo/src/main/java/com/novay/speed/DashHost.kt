@@ -43,7 +43,7 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
     private val clock = SimpleDateFormat("HH:mm", Locale.GERMANY)
 
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key != "trip" && key != "trips" && key != "places") applySettings()
+        if (key != "trip" && key != "trips" && key != "places" && key != "recents") applySettings()
     }
 
     private val navListener: () -> Unit = { applySettings(); publish() }

@@ -75,7 +75,8 @@ class CarSurfaceTest {
             }
             // Gerçek sunucularla yol tarifi: önce adres araması, sonra rota
             val hits = runCatching { RouteService.search("Seesen Bahnhof", 51.73, 10.25) }
-            android.util.Log.i("NovayTest", "adres: $hits")
+            android.util.Log.i("NovayTest", "adres: ${hits.getOrNull()?.map { it.name + " | " + it.about }}")
+            android.util.Log.i("NovayTest", "adres2: ${runCatching { RouteService.search("Flensburg", 51.73, 10.25) }.getOrNull()?.map { it.name + " | " + it.about }}")
             hits.getOrNull()?.firstOrNull()?.let { h ->
                 ins.runOnMainSync { Navigator.start(app, h) }
                 for (d in listOf(Design.NAV, Design.NEON, Design.CHROME_MAP, Design.SPLIT, Design.DAY, Design.CHROME)) {

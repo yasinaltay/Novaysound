@@ -21,18 +21,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Kayıtlı adres. Yalnızca telefonda durur. */
-data class Place(val name: String, val address: String) {
-    fun save() = "${clean(name)}\t${clean(address)}"
+data class Place(val name: String, val address: String, val lat: Double? = null, val lon: Double? = null) {
+    fun save() = "${clean(name)}\t${clean(address)}" + if (lat != null && lon != null) "\t$lat\t$lon" else ""
+    /** Aramadan kaydedildiyse yeri bellidir, yeniden aranmaz. */
+    val hit get() = if (lat != null && lon != null) Hit(name, address.takeIf { it != name }.orEmpty(), lat, lon) else null
 
     companion object {
         /** Arabada sürerken en az 6 satır görünür. */
         const val MAX = 6
         private fun clean(s: String) = s.replace(Regex("\\s+"), " ").trim()
-        fun of(name: String, address: String): Place? {
+        fun of(name: String, address: String, lat: Double? = null, lon: Double? = null): Place? {
             val a = clean(address)
-            return if (a.isEmpty()) null else Place(clean(name).ifEmpty { a }, a)
+            return if (a.isEmpty()) null else Place(clean(name).ifEmpty { a }, a, lat, lon)
         }
-        fun parse(line: String): Place? = line.split('\t').takeIf { it.size == 2 }?.let { of(it[0], it[1]) }
+        fun parse(line: String): Place? = line.split('\t').takeIf { it.size == 2 || it.size == 4 }?.let { of(it[0], it[1], it.getOrNull(2)?.toDoubleOrNull(), it.getOrNull(3)?.toDoubleOrNull()) }
     }
 }
 
@@ -82,7 +84,10 @@ class CarPlacesScreen(carContext: CarContext) : Screen(carContext) {
         val goal = Navigator.goal
         if (goal != null) list.addItem(Row.Builder().setTitle("Yol tarifini bitir").addText(goal.name).setOnClickListener { Navigator.stop(); screenManager.popToRoot() }.build())
         Settings(carContext).places.take(if (goal != null) Place.MAX - 1 else Place.MAX).forEach { p ->
-            val row = Row.Builder().setTitle(p.name).setOnClickListener { screenManager.push(CarResultsScreen(carContext, p.address)) }
+            val row = Row.Builder().setTitle(p.name).setOnClickListener {
+                val h = p.hit
+                if (h != null) { Navigator.start(carContext, h); screenManager.popToRoot() } else screenManager.push(CarResultsScreen(carContext, p.address))
+            }
             if (p.address != p.name) row.addText(p.address)
             list.addItem(row.build())
         }
@@ -130,7 +135,7 @@ class CarResultsScreen(carContext: CarContext, private val address: String, priv
         val b = ListTemplate.Builder().setTitle(address.take(60)).setHeaderAction(Action.BACK)
         val found = hits ?: return b.setLoading(true).build()
         val list = ItemList.Builder()
-        found.forEach { h -> list.addItem(Row.Builder().setTitle(h.name).apply { if (h.detail.isNotBlank()) addText(h.detail) }.setOnClickListener { go(h) }.build()) }
+        found.forEach { h -> list.addItem(Row.Builder().setTitle(h.name).apply { if (h.about.isNotBlank()) addText(h.about) }.setOnClickListener { go(h) }.build()) }
         list.addItem(Row.Builder().setTitle("Google Haritalar'da aç").apply { if (found.isEmpty()) addText(if (failed) "Adres sunucusuna ulaşılamadı" else "Bu adres bulunamadı") }
             .setOnClickListener { screenManager.popToRoot(); Directions.openInCar(carContext, address) }.build())
         return b.setSingleList(list.build()).build()

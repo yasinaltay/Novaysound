@@ -35,6 +35,9 @@
             </intent-filter>
         </activity>
 
+        <!-- Hedef arama -->
+        <activity android:name=".SearchActivity" android:exported="false" android:windowSoftInputMode="adjustResize|stateVisible" />
+
         <!-- Gösterge telefonda tam ekran -->
         <activity
             android:name=".DriveActivity"

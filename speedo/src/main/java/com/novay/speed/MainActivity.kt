@@ -12,23 +12,12 @@ import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings as SystemSettings
-import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
-import android.annotation.SuppressLint
-import android.location.LocationManager
-import android.util.Log
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -69,7 +58,6 @@ class MainActivity : Activity() {
         settings = Settings(this)
         mapped = savedInstanceState?.getBoolean("mapped") ?: settings.design.group.map
         asked = savedInstanceState?.getBoolean("asked") ?: false
-        typed = savedInstanceState?.getString("typed").orEmpty()
         page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(24)) }
         scroll = ScrollView(this).apply { isFillViewport = true; addView(page) }
         val bar = LinearLayout(this).apply { setBackgroundColor(CARD) }
@@ -101,7 +89,7 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
-        out.putString("typed", typed); out.putInt("tab", tab.ordinal); out.putBoolean("asked", asked); out.putBoolean("mapped", mapped)
+        out.putInt("tab", tab.ordinal); out.putBoolean("asked", asked); out.putBoolean("mapped", mapped)
     }
 
     override fun onResume() { super.onResume(); render() }
@@ -163,20 +151,13 @@ class MainActivity : Activity() {
         }, margins(12))
     }
 
-    /** Döndürünce ya da sayfa yenilenince yazılan kaybolmasın. */
-    private var typed = ""
-
     private fun directions() = card {
         addView(text("Adrese git", 17f, Color.WHITE, true))
-        addView(text("Yol tarifi seçtiğin tasarımın içinde açılır.", 14f, SOFT))
-        val field = input("Adres ya da yer adı", typed) { typed = it }
-        field.imeOptions = EditorInfo.IME_ACTION_GO
-        field.setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_GO) { go(field.text.toString()); true } else false }
-        addView(field, margins(10))
-        addView(LinearLayout(context).apply {
-            addView(button("Git", true) { go(field.text.toString()) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            addView(button("Kaydet") { if (field.text.isNotBlank()) name(null, field.text.toString()) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { leftMargin = dp(8) })
-        }, margins(8))
+        addView(text("Nereye?", 17f, SOFT).apply {
+            gravity = Gravity.CENTER_VERTICAL; minHeight = dp(54); setPadding(dp(16), 0, dp(16), 0); background = ripple(shape(LINE, 27))
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_s_search, 0, 0, 0); compoundDrawablePadding = dp(12)
+            isClickable = true; isFocusable = true; contentDescription = "Adres ya da yer ara"; setOnClickListener { search("") }
+        }, margins(10))
         Navigator.goal?.let { g -> addView(button("Yol tarifini bitir: ${g.name}") { Navigator.stop(); render() }, margins(8)) }
         val places = settings.places
         places.forEach { p ->
@@ -188,79 +169,36 @@ class MainActivity : Activity() {
                     contentDescription = "${p.name} adresine git"
                     addView(text(p.name, 16f, Color.WHITE, true).apply { setSingleLine(); ellipsize = TextUtils.TruncateAt.END })
                     if (p.address != p.name) addView(text(p.address, 13f, SOFT).apply { setSingleLine(); ellipsize = TextUtils.TruncateAt.END })
-                    setOnClickListener { go(p.address) }
+                    setOnClickListener { go(p) }
                 }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                addView(link("Düzenle") { name(p, p.address) })
+                addView(link("Düzenle") { edit(p) })
             }, margins(4))
         }
-        addView(text(if (places.isEmpty()) "Ev ve iş gibi adresleri kaydet, arabada tek dokunuşla açılsın." else "Kayıtlı adresler arabada da görünür: ekrandaki yön tabelası düğmesine bas.", 13f, SOFT), margins(8))
+        addView(text(if (places.isEmpty()) "Arama sonucundaki yıldıza basınca adres kaydedilir, arabada tek dokunuşla açılır." else "Kayıtlı adresler arabada da görünür: ekrandaki yön tabelası düğmesine bas.", 13f, SOFT), margins(8))
     }
 
-    private fun go(address: String) {
-        if (address.isBlank() || searching) return
-        searching = true
-        Toast.makeText(this, "Adres aranıyor", Toast.LENGTH_SHORT).show()
-        val l = Navigator.lastPlace ?: lastKnown()
-        scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { RouteService.search(address, l?.latitude, l?.longitude) } }
-            searching = false
-            r.onFailure { Log.w("NovayHiz", "Adres aranamadı", it) }
-            if (!isFinishing) choose(address, r.getOrNull())
-        }
-    }
+    private fun search(q: String) = startActivity(Intent(this, SearchActivity::class.java).putExtra(SearchActivity.QUERY, q))
+    private fun go(p: Place) { p.hit?.let { SearchActivity.go(this, it) } ?: search(p.address) }
 
-    private val scope = MainScope()
-    private var searching = false
-    override fun onDestroy() { super.onDestroy(); scope.cancel() }
-
-    @SuppressLint("MissingPermission")
-    private fun lastKnown() = if (!DriveTracker.hasPermission(this)) null else getSystemService(LocationManager::class.java)
-        ?.let { m -> m.allProviders.mapNotNull { runCatching { m.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time } }
-
-    /** [found] null: sunucuya ulaşılamadı. */
-    private fun choose(address: String, found: List<Hit>?) {
-        if (found?.size == 1) { guide(found[0]); return }
-        val b = AlertDialog.Builder(this).setNegativeButton("Vazgeç", null).setNeutralButton("Google Haritalar") { _, _ -> openMaps(address) }
-        if (found.isNullOrEmpty()) b.setTitle(if (found == null) "Adres aranamadı" else "Adres bulunamadı")
-            .setMessage(if (found == null) "İnternetini kontrol et ya da adresi Google Haritalar'da aç." else "Şehri de yazarak tekrar dene ya da Google Haritalar'da aç.")
-        else b.setTitle("Hangisi?").setItems(found.map { if (it.detail.isBlank()) it.name else "${it.name}\n${it.detail}" }.toTypedArray()) { _, i -> guide(found[i]) }
-        b.show()
-    }
-
-    private fun guide(h: Hit) { Navigator.start(this, h); startActivity(Intent(this, DriveActivity::class.java)) }
-
-    private fun openMaps(address: String) {
-        if (!Directions.openOnPhone(this, address)) Toast.makeText(this, "Bu telefonda harita uygulaması yok", Toast.LENGTH_LONG).show()
-    }
-
-    /** Yeni adres ([old] null) ya da düzenleme. */
-    private fun name(old: Place?, address: String) {
-        if (old == null && settings.places.size >= Place.MAX) {
-            Toast.makeText(this, "En fazla ${Place.MAX} adres kaydedilir. Önce birini sil.", Toast.LENGTH_LONG).show(); return
-        }
-        val title = input("Ad (Ev, İş…)", old?.name?.takeIf { it != old.address }.orEmpty()) {}
-        val where = input("Adres", address) {}
+    private fun edit(old: Place) {
+        val title = input("Ad (Ev, İş…)", old.name.takeIf { it != old.address }.orEmpty())
+        val where = input("Adres", old.address)
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(12), dp(20), 0); addView(title, margins(0)); addView(where, margins(8)) }
-        val b = AlertDialog.Builder(this).setTitle(if (old == null) "Adresi kaydet" else "Adresi düzenle").setView(box).setNegativeButton("Vazgeç", null)
+        AlertDialog.Builder(this).setTitle("Adresi düzenle").setView(box).setNegativeButton("Vazgeç", null)
             .setPositiveButton("Kaydet") { _, _ ->
-                val p = Place.of(title.text.toString(), where.text.toString()) ?: return@setPositiveButton
-                settings.places = if (old == null) settings.places + p else settings.places.map { if (it == old) p else it }
-                if (old == null) typed = ""
+                // Adres değiştiyse eski konum geçersizdir, gidilirken yeniden aranır
+                val same = where.text.toString().trim() == old.address
+                val p = Place.of(title.text.toString(), where.text.toString(), old.lat.takeIf { same }, old.lon.takeIf { same }) ?: return@setPositiveButton
+                settings.places = settings.places.map { if (it == old) p else it }
                 render()
             }
-        if (old != null) b.setNeutralButton("Sil") { _, _ -> settings.places = settings.places - old; render() }
-        b.show()
+            .setNeutralButton("Sil") { _, _ -> settings.places = settings.places - old; render() }.show()
     }
 
-    private fun input(hint: String, value: String, onChange: (String) -> Unit) = EditText(this).apply {
+    private fun input(hint: String, value: String) = EditText(this).apply {
         setText(value); this.hint = hint; textSize = 16f; setTextColor(Color.WHITE); setHintTextColor(SOFT); setSingleLine()
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS or InputType.TYPE_TEXT_FLAG_CAP_WORDS
         minHeight = dp(50); setPadding(dp(14), dp(8), dp(14), dp(8)); background = shape(LINE, 12)
-        addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: Editable) = onChange(s.toString())
-        })
     }
 
     // ---------------- Tasarımlar ----------------
@@ -356,7 +294,7 @@ class MainActivity : Activity() {
                     .setNegativeButton("Vazgeç", null).show()
             }, margins(16))
         }
-        page.addView(text("Sadece mesafe, süre ve hız saklanır. Gittiğin yerler kendiliğinden kaydedilmez, yolculukların telefondan çıkmaz.", 13f, SOFT), margins(16))
+        page.addView(text("Sadece mesafe, süre ve hız saklanır. Yolculukların telefondan çıkmaz. Yol tarifi istediğin son 8 yer de telefonda durur, arama sayfasından silebilirsin.", 13f, SOFT), margins(16))
     }
 
     private fun stat(name: String, value: String) = card {

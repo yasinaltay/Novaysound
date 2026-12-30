@@ -48,7 +48,7 @@ class RouteTest {
     @Test fun adresSonuclari() {
         val h = RouteService.parseHits("""{"features":[{"geometry":{"coordinates":[10.18,51.89],"type":"Point"},"type":"Feature","properties":{"name":"Seesen","postcode":"38723","country":"Deutschland"}},
             {"geometry":{"coordinates":[10.2,51.7],"type":"Point"},"type":"Feature","properties":{"street":"Hauptstraße","housenumber":"3","city":"Osterode","country":"Deutschland"}}]}""")
-        assertEquals("Seesen", h[0].name); assertEquals(51.89, h[0].lat, 0.0); assertEquals("Hauptstraße 3", h[1].name); assertEquals("Osterode, Deutschland", h[1].detail)
+        assertEquals("Seesen", h[0].name); assertEquals(51.89, h[0].lat, 0.0); assertEquals("Hauptstraße 3", h[1].name); assertEquals("Osterode, Deutschland", h[1].detail); assertEquals(Hit.Kind.HOUSE, h[1].kind)
         val u = RouteService.searchUrl("Köln & Dom", 51.72934, 10.25271); assertTrue(u, u.endsWith("q=K%C3%B6ln+%26+Dom&lat=51.73&lon=10.25"))
         assertTrue(java.net.URLDecoder.decode(RouteService.routeUrl(1.0, 2.0, 359.8f, h[0]), "UTF-8").contains("\"heading\":0"))
     }

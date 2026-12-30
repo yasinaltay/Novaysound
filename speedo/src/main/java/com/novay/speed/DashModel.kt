@@ -141,6 +141,10 @@ class Settings(context: Context) {
     var places: List<Place>
         get() = prefs.getString("places", null).orEmpty().lineSequence().mapNotNull { Place.parse(it) }.toList()
         set(v) = prefs.edit().putString("places", v.take(Place.MAX).joinToString("\n") { it.save() }).apply()
+    /** Son gidilen yerler, yenisi başta. Telefondan çıkmaz, arama sayfasından silinir. */
+    var recents: List<Hit>
+        get() = prefs.getString("recents", null).orEmpty().lineSequence().mapNotNull { Hit.load(it) }.toList()
+        set(v) = prefs.edit().putString("recents", v.take(8).joinToString("\n") { it.save() }).apply()
     var animate: Boolean
         get() = prefs.getBoolean("animate", true)
         set(v) = prefs.edit().putBoolean("animate", v).apply()

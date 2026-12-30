@@ -282,6 +282,39 @@ class ScreenTest {
         assertEquals(10, Settings(a).tolerance)
     }
 
+    @Test @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi") fun aramaEkrani() {
+        val main = shadowOf(android.os.Looper.getMainLooper())
+        val s = Settings(app); val ev = Place("Ev", "Hauptstraße 3, Osterode", 51.7270, 10.2530)
+        s.places = listOf(ev, Place("İş", "Bahnhofstraße 10, Göttingen")); assertEquals(ev, s.places[0]); assertNull(s.places[1].hit)
+        val m = app.getSystemService(android.location.LocationManager::class.java)
+        shadowOf(m).setLastKnownLocation("gps", Location("gps").apply { latitude = 51.73; longitude = 10.25; time = 5 })
+        val hits = RouteService.parseHits("""{"features":[
+          {"geometry":{"coordinates":[9.4366,54.7833]},"properties":{"osm_key":"place","osm_value":"city","name":"Flensburg","state":"Schleswig-Holstein","country":"Deutschland","countrycode":"DE"}},
+          {"geometry":{"coordinates":[9.4370,54.7741]},"properties":{"osm_key":"railway","osm_value":"station","name":"Flensburg","street":"Am Bundesbahnhof","housenumber":"5","postcode":"24937","city":"Flensburg","countrycode":"DE"}},
+          {"geometry":{"coordinates":[9.40,54.70]},"properties":{"osm_key":"highway","osm_value":"motorway_junction","name":"Flensburg","postcode":"24976","city":"Oeversee","countrycode":"DE"}}]}""")
+        assertEquals(listOf("Şehir merkezi · Schleswig-Holstein", "Tren istasyonu · Am Bundesbahnhof 5, 24937 Flensburg", "Otoban çıkışı · 24976 Oeversee"), hits.map { it.about })
+        assertEquals(hits[1], Hit.load(hits[1].save()))
+        val old = SearchActivity.find; var asked = 0
+        SearchActivity.find = { _, _ -> asked++; hits }
+        try {
+            val c = Robolectric.buildActivity(SearchActivity::class.java).setup(); val a = c.get()
+            val content = a.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0)
+            fun walk(v: View, out: ArrayList<View> = ArrayList()): List<View> { out += v; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i), out); return out }
+            fun shot(n: String) {
+                content.measure(View.MeasureSpec.makeMeasureSpec(822, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1300, View.MeasureSpec.EXACTLY)); content.layout(0, 0, 822, 1300)
+                val b = Bitmap.createBitmap(822, 1300, Bitmap.Config.ARGB_8888); content.draw(Canvas(b))
+                File("build/ekranlar/telefon").mkdirs(); File("build/ekranlar/telefon/arama-$n.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+            s.recents = hits.take(2); shot("1-bos")
+            val field = walk(content).filterIsInstance<android.widget.EditText>().single()
+            for (t in listOf("Fle", "Flen", "Flens", "Flensburg")) field.setText(t)
+            for (i in 0 until 40) { main.idleFor(java.time.Duration.ofMillis(200)); if (walk(content).any { it.tag == "hit" }) break; Thread.sleep(50) }
+            assertEquals("Yazarken sunucu yalnız bir kez sorulur", 1, asked); shot("2-sonuc")
+            walk(content).filter { it.tag == "hit" }.also { assertEquals(3, it.size) }[1].performClick()
+            assertEquals("Flensburg", Navigator.goal!!.name); assertEquals(Hit.Kind.STATION, s.recents[0].kind); assertEquals(2, s.recents.size); assertTrue(a.isFinishing)
+        } finally { SearchActivity.find = old; Navigator.stop() }
+    }
+
     @Test fun arabadaYolculuklar() {
         val car = car(); val s = Settings(car)
         assertTrue((CarTripsScreen(car).onGetTemplate() as ListTemplate).singleList!!.items.isEmpty())
