@@ -55,5 +55,18 @@ class RoadMatcherTest {
         assertEquals(SpeedLimits.NONE, r[1].backward); assertTrue(r[1].oneway); assertEquals(4.0, r[1].lons[1], 0.0)
         assertTrue(RoadTileStore.decode("").isEmpty())
     }
-}
 
+    @Test fun adKalinlikVeAlanlarSaklanir() {
+        val d = TileData(
+            listOf(Road(3, 50, 50, false, doubleArrayOf(1.0, 2.0), doubleArrayOf(3.0, 4.0), 2, "Bahnhofstraße 1a")),
+            listOf(Shape(Shape.Kind.GREEN, doubleArrayOf(1.0, 2.0, 1.5), doubleArrayOf(3.0, 4.0, 5.0)))
+        )
+        val t = RoadTileStore.encode(d)
+        val r = RoadTileStore.decode(t).single()
+        assertEquals("Bahnhofstraße 1a", r.name); assertEquals(2, r.kind)
+        val g = RoadTileStore.decodeShapes(t).single()
+        assertEquals(Shape.Kind.GREEN, g.kind); assertEquals(5.0, g.lons[2], 0.0)
+        // Eski kayıt biçimi de okunur
+        assertEquals("", RoadTileStore.decode("5;50;50;0;1.0,2.0 3.0,4.0").single().name)
+    }
+}

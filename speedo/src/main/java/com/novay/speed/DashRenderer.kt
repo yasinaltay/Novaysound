@@ -99,7 +99,30 @@ class DashRenderer {
             Design.BIG -> big(c, m, speed, map)
             Design.DAY -> day(c, m, speed, road, map)
         }
+        if (m.voice.isNotEmpty()) voice(c, m, time)
         c.restore()
+    }
+
+    /** Sesli komut bilgisi: üst ortada, dinlerken oynayan çubuklarla. */
+    private fun voice(c: Canvas, m: DashModel, time: Float) {
+        text.textSize = 14f; text.typeface = medium
+        val s = fit(m.voice, w - 90f)
+        val half = (text.measureText(s) + (if (m.listening) 58f else 32f)) / 2
+        val cx = w / 2
+        fill.color = Color.parseColor("#F01A1326")
+        oval.set(cx - half, 8f, cx + half, 40f); c.drawRoundRect(oval, 16f, 16f, fill)
+        line.color = orange; line.strokeWidth = 1.5f; c.drawRoundRect(oval, 16f, 16f, line)
+        var x = cx - half + 16f
+        if (m.listening) {
+            line.strokeWidth = 2.6f
+            for (i in 0 until 4) {
+                val y = 3f + 6f * kotlin.math.abs(sin(time * 7f + i * 1.1f))
+                line.color = waveColors[i * 2]
+                c.drawLine(x + i * 5f, 24f - y, x + i * 5f, 24f + y, line)
+            }
+            x += 26f
+        }
+        label(c, s, x, 29f, 14f, white, face = medium)
     }
 
     private fun permission(c: Canvas, light: Boolean) {

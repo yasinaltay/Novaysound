@@ -66,7 +66,47 @@ class ScreenTest {
             save(render(d, DashModel(clock = "21:10"), 1140, 630), "${d.key}-4-gps-yok")
         }
         save(render(Design.DAY, DashModel(needsPermission = true), 1140, 630), "izin")
-        assertEquals(Design.entries.size * 4 + 1, out.listFiles { f -> f.name != "telefon.png" }!!.size)
+        assertEquals(Design.entries.size * 4 + 1, out.listFiles { f -> f.isFile && f.name != "telefon.png" }!!.size)
+    }
+
+    @Test fun haritaVerisiOkunur() {
+        val d = RoadTileStore.parse(
+            """{"elements":[
+              {"type":"way","id":1,"tags":{"highway":"primary","name":"Hauptstraße; B 243","maxspeed":"70"},"geometry":[{"lat":51.72,"lon":10.25},{"lat":51.73,"lon":10.25}]},
+              {"type":"way","id":2,"tags":{"natural":"water"},"geometry":[{"lat":51.72,"lon":10.25},{"lat":51.73,"lon":10.25},{"lat":51.73,"lon":10.26}]},
+              {"type":"way","id":3,"tags":{"waterway":"river"},"geometry":[{"lat":51.72,"lon":10.25},{"lat":51.73,"lon":10.25}]}]}"""
+        )
+        assertEquals(1, d.roads.size); assertEquals(2, d.roads[0].kind); assertEquals(70, d.roads[0].forward)
+        assertEquals("Hauptstraße B 243", d.roads[0].name)
+        assertEquals(listOf(Shape.Kind.WATER, Shape.Kind.RIVER), d.shapes.map { it.kind })
+    }
+
+    /** Uydurma bir şehir: harita her tasarımın arkasında, sesli komut bilgisi üstte. */
+    @Test fun haritaCizilir() {
+        val lat = 51.729; val lon = 10.251
+        val t = RoadTile.of(lat, lon)
+        fun way(id: Long, kind: Int, vararg p: Pair<Double, Double>) =
+            Road(id, 50, 50, false, DoubleArray(p.size) { lat + p[it].second / 111_320 }, DoubleArray(p.size) { lon + p[it].first / 68_900 }, kind, "Bahnhofstraße")
+        val roads = ArrayList<Road>()
+        for (i in -8..8) { roads += way(i + 100L, 0, i * 90.0 to -900.0, i * 90.0 + 60 to 900.0); roads += way(i + 200L, if (i % 4 == 0) 1 else 0, -900.0 to i * 110.0, 900.0 to i * 110.0 + 80) }
+        roads += way(1, 2, 0.0 to -900.0, 0.0 to 120.0, 150.0 to 400.0, 150.0 to 900.0); roads += way(2, 3, -900.0 to 300.0, 900.0 to 420.0)
+        fun shape(k: Shape.Kind, vararg p: Pair<Double, Double>) = Shape(k, DoubleArray(p.size) { lat + p[it].second / 111_320 }, DoubleArray(p.size) { lon + p[it].first / 68_900 })
+        val data = TileData(roads, listOf(shape(Shape.Kind.GREEN, 30.0 to 30.0, 200.0 to 30.0, 200.0 to 200.0, 30.0 to 180.0), shape(Shape.Kind.RIVER, -300.0 to -900.0, -120.0 to 0.0, -300.0 to 900.0)))
+        for (d in Design.entries) for ((w, h) in listOf(1140 to 630, 1400 to 620)) {
+            val map = RoadMapLayer(app, d, { mapOf(t to data) }, { "Bahnhofstraße" })
+            val dash = DashView(app, d, live = false).apply {
+                model = MainActivity.SAMPLE.copy(speed = 48, limit = 50, voice = if (w == 1400) "Seni dinliyorum…" else "", listening = w == 1400); this.map = true
+            }
+            for (v in listOf<View>(map, dash)) { v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)); v.layout(0, 0, w, h) }
+            map.onLocation(Location("gps").apply { latitude = lat; longitude = lon; speed = 13.3f; bearing = 20f })
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = Canvas(b); map.draw(c); dash.draw(c)
+            val dir = File("build/ekranlar/harita").apply { mkdirs() }
+            File(dir, "${d.key}-$w.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            // Zemin tek renk kalmamalı
+            val seen = HashSet<Int>(); for (y in 0 until h step 7) for (x in 0 until w step 7) seen += b.getPixel(x, y)
+            assertTrue("$d", seen.size > 20)
+        }
     }
 
     @Test fun dugmelereDokunma() {
@@ -89,7 +129,7 @@ class ScreenTest {
         c.moveToState(Lifecycle.State.RESUMED)
         val t = screen.onGetTemplate() as NavigationTemplate
         assertEquals(4, t.actionStrip!!.actions.size)
-        assertNotNull(t.mapActionStrip)
+        assertEquals(2, t.mapActionStrip!!.actions.size)
         c.moveToState(Lifecycle.State.DESTROYED)
     }
 

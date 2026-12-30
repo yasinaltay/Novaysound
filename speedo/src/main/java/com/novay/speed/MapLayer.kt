@@ -9,6 +9,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.location.Location
 import android.util.Log
+import android.view.View
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.GoogleMapOptions
@@ -20,8 +21,18 @@ import com.google.android.gms.maps.model.MapColorScheme
 import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
 
+/** Temaların arkasındaki harita: Google (anahtar varsa) ya da OpenStreetMap ([RoadMapLayer]). */
+interface MapBackground {
+    val view: View
+    override fun setDesign(d: Design)
+    fun setVisibleArea(r: Rect?)
+    fun onLocation(loc: Location)
+    fun refresh() {}
+    fun close()
+}
+
 /** Temaların arkasındaki Google haritası: temaya göre koyu ya da açık, gidiş yönüne döner, arabayı takip eder. */
-class MapLayer(context: Context, private var design: Design) {
+class MapLayer(context: Context, private var design: Design) : MapBackground {
     private var map: GoogleMap? = null
     private var car: Marker? = null
     private var last: Location? = null
@@ -29,7 +40,7 @@ class MapLayer(context: Context, private var design: Design) {
     private var area: Rect? = null
     private var closed = false
 
-    val view = MapView(context, GoogleMapOptions().mapColorScheme(scheme(design))).apply {
+    override val view = MapView(context, GoogleMapOptions().mapColorScheme(scheme(design))).apply {
         onCreate(null); onStart(); onResume()
     }
 
@@ -55,7 +66,7 @@ class MapLayer(context: Context, private var design: Design) {
         last?.let { move(it, false) }
     }
 
-    fun setVisibleArea(r: Rect?) { area = r?.takeIf { !it.isEmpty }?.let { Rect(it) }; applyPadding() }
+    override fun setVisibleArea(r: Rect?) { area = r?.takeIf { !it.isEmpty }?.let { Rect(it) }; applyPadding() }
 
     private fun scheme(d: Design) = if (d == Design.DAY) MapColorScheme.LIGHT else MapColorScheme.DARK
 
@@ -76,7 +87,7 @@ class MapLayer(context: Context, private var design: Design) {
         m.setPadding(a.left + l, a.top + t, w - a.right + r, h - a.bottom)
     }
 
-    fun onLocation(loc: Location) { move(loc, last != null); last = loc }
+    override fun onLocation(loc: Location) { move(loc, last != null); last = loc }
 
     private fun move(loc: Location, smooth: Boolean) {
         val m = map ?: return
@@ -109,7 +120,7 @@ class MapLayer(context: Context, private var design: Design) {
         return b
     }
 
-    fun close() {
+    override fun close() {
         closed = true
         map = null; car = null
         runCatching { view.onPause(); view.onStop(); view.onDestroy() }.onFailure { Log.w("NovayHiz", "Harita kapatılamadı", it) }

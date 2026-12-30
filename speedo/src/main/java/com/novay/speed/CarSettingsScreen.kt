@@ -19,7 +19,7 @@ class CarSettingsScreen(carContext: CarContext) : Screen(carContext) {
             Row.Builder().setTitle("Tasarım").addText(settings.design.title).setBrowsable(true)
                 .setOnClickListener { screenManager.pushForResult(CarDesignScreen(carContext)) { invalidate() } }.build()
         )
-        if (BuildConfig.HAS_MAPS) list.addItem(toggle("Arkada Google haritası", settings.map) { settings.map = it })
+        list.addItem(toggle("Arkada harita", settings.map) { settings.map = it })
         list.addItem(toggle("Hız uyarı sesi", settings.warn) { settings.warn = it })
         list.addItem(toggle("Hareketli çizgiler", settings.animate) { settings.animate = it })
         return ListTemplate.Builder().setTitle("Ayarlar").setHeaderAction(Action.BACK).setSingleList(list.build()).build()

@@ -1,8 +1,10 @@
 #!/bin/bash
 # CI: önce araba ekranı testi, sonra Play'e gidecek küçültülmüş sürüm açılıyor mu
 set -x
-# Harita kodu da denensin: anahtar yoksa sahte anahtarla (harita boş kalır ama çökmemeli)
-MAPS_API_KEY="${MAPS_API_KEY:-deneme}" gradle -p speedo connectedDebugAndroidTest --no-daemon; RC=$?
+# Test sürerken sahte GPS: kuzeye 27 knot (50 km/h)
+( i=0; while true; do adb emu geo fix 10.2530 $(awk "BEGIN{printf \"%.6f\", 51.7270+($i%60)*0.000125}") 200 8 27 >/dev/null; i=$((i+1)); sleep 1; done ) & GPS=$!
+gradle -p speedo connectedDebugAndroidTest --no-daemon; RC=$?
+kill $GPS
 mkdir -p speedo/build/ekranlar
 adb pull /data/local/tmp/hiz speedo/build/ekranlar/sanal || true
 adb uninstall com.novay.speed

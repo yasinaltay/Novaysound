@@ -61,11 +61,13 @@ class CarSurfaceTest {
             for (y in 0 until h step 4) for (x in 0 until w step 4) { val p = b.getPixel(x, y); if (Color.red(p) + Color.green(p) + Color.blue(p) > 450) bright++ }
             assertTrue("$d: ekran boş görünüyor ($bright)", bright > 100)
         }
-        // Harita aç/kapa: anahtar sahte olsa da ekran çökmemeli, gösterge çizilmeye devam etmeli
-        if (BuildConfig.HAS_MAPS) {
-            ins.runOnMainSync { settings.design = Design.ROAD; settings.map = true }
-            Thread.sleep(6_000)
-            save(grab(reader, w, h) ?: error("Harita açıkken çizilmedi"), "araba-harita")
+        // Harita aç/kapa. emulator.sh bu sırada sahte GPS gönderir, yollar internetten iner
+        run {
+            for (d in listOf(Design.DAY, Design.ROAD)) {
+                ins.runOnMainSync { settings.design = d; settings.map = true }
+                Thread.sleep(if (d == Design.DAY) 25_000 else 4_000)
+                save(grab(reader, w, h) ?: error("Harita açıkken çizilmedi"), "harita-${d.key}")
+            }
             ins.runOnMainSync { settings.map = false }
             Thread.sleep(1_000)
         }

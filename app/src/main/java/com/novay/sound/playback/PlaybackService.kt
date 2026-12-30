@@ -69,6 +69,11 @@ class PlaybackService : MediaLibraryService() {
         const val CMD_CLOSE = "novay.CLOSE"
         const val CMD_SHUFFLE = "novay.SHUFFLE"
         const val CMD_REPEAT = "novay.REPEAT"
+        /** Novay Hız: "Hey Müzik" demeden dinle. Durum [EXTRA_VOICE] ve [EXTRA_VOICE_NOTE] ile bildirilir. */
+        const val CMD_LISTEN = "novay.LISTEN"
+        const val EXTRA_VOICE = "novay.voice"
+        const val EXTRA_VOICE_NOTE = "novay.voiceNote"
+        private const val SPEEDO_PACKAGE = "com.novay.speed"
         const val CMD_RADIO = "novay.RADIO"
         const val CMD_LYRIC_LATER = "novay.LYRIC_LATER"
         const val CMD_LYRIC_EARLIER = "novay.LYRIC_EARLIER"
@@ -268,6 +273,16 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             kotlinx.coroutines.flow.combine(com.novay.sound.voice.WakeService.state, com.novay.sound.voice.WakeVoice.speaking) { _, _ -> com.novay.sound.voice.WakeService.wantsQuiet }
                 .distinctUntilChanged().drop(1).collect { applyMaster() }
+        }
+        // Novay Hız ekranında "Seni dinliyorum…" ve sonuç görünsün
+        scope.launch {
+            kotlinx.coroutines.flow.combine(com.novay.sound.voice.WakeService.state, com.novay.sound.voice.WakeService.note) { s, n -> s to n }
+                .distinctUntilChanged().collect { (s, n) ->
+                    session?.setSessionExtras(Bundle().apply {
+                        putString(EXTRA_VOICE, if (s == com.novay.sound.voice.WakeService.State.AWAKE) "AWAKE" else "")
+                        if (n != null) putString(EXTRA_VOICE_NOTE, n)
+                    })
+                }
         }
         scope.launch {
             sleepTimer.state.collect { player.pauseAtEndOfMediaItems = it.endOfSong }
@@ -1136,7 +1151,8 @@ class PlaybackService : MediaLibraryService() {
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
                 .buildUpon().add(likeCommand).add(closeCommand).add(dismissedCommand)
                 .add(shuffleCommand).add(repeatCommand).add(radioCommand)
-                .add(lyricLaterCommand).add(lyricEarlierCommand).build()
+                .add(lyricLaterCommand).add(lyricEarlierCommand)
+                .apply { if (controller.packageName == SPEEDO_PACKAGE) add(SessionCommand(CMD_LISTEN, Bundle.EMPTY)) }.build()
             if (controller.packageName == AUTO_PACKAGE) {
                 autoControllers += controller
                 onCarConnected()
@@ -1166,6 +1182,8 @@ class PlaybackService : MediaLibraryService() {
                     else -> Player.REPEAT_MODE_OFF
                 }
                 CMD_RADIO -> startRadioFromCurrent()
+                CMD_LISTEN -> if (!com.novay.sound.voice.WakeService.listenNow())
+                    return Futures.immediateFuture(SessionResult(androidx.media3.session.SessionError.ERROR_INVALID_STATE))
                 CMD_LYRIC_LATER -> shiftCarLyrics(-LYRIC_STEP_MS)
                 CMD_LYRIC_EARLIER -> shiftCarLyrics(LYRIC_STEP_MS)
                 androidx.media3.session.MediaNotification.NOTIFICATION_DISMISSED_EVENT_KEY -> repostNotification()

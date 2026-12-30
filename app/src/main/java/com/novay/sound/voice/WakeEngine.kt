@@ -78,6 +78,17 @@ class WakeEngine(modelDir: File) : Closeable {
         return ShortArray(count) { (samples[it] * gain).toInt().coerceIn(-32768, 32767).toShort() }
     }
 
+    /** Mikrofon düğmesi: uyandırma sözü söylenmiş gibi komut bekle. */
+    fun wake(): List<Event> {
+        if (mode == Mode.AWAKE) return emptyList()
+        light.reset(); full.reset(); short.reset()
+        shortText = ""; suspectText = ""
+        recent.clear()
+        mode = Mode.AWAKE
+        modeSamples = 0
+        return listOf(Event.Woke)
+    }
+
     private fun listen(samples: ShortArray, count: Int, raw: Double, out: MutableList<Event>) {
         recent.addLast(samples.copyOf(count))
         while (recent.size > KEEP) recent.removeFirst()

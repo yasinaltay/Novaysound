@@ -49,6 +49,8 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
 
         val settling = speed.step(model.speed.toFloat(), dt)
         val moving = moveArea(dt)
+        val hearing = live && model.listening
+        if (hearing) time = (time + dt) % 1000f
         val flowing = live && animate && when (design) {
             Design.WAVES -> model.playing
             Design.ROAD, Design.DAY -> !map && speed.value > 0.5f
@@ -60,7 +62,7 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
         }
         renderer.draw(canvas, area, design, model, speed.value, time, road, map)
 
-        if (live && (settling || moving || flowing)) postInvalidateDelayed(FRAME_MS)
+        if (live && (settling || moving || flowing || hearing)) postInvalidateDelayed(FRAME_MS)
         else lastFrame = 0L // sonraki çizim uzun aradan sonra: geçen süre sayılmasın
     }
 

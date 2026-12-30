@@ -31,7 +31,10 @@ data class DashModel(
     val tripMeters: Double = 0.0,
     val tripMinutes: Int = 0,
     val clock: String = "",
-    val needsPermission: Boolean = false
+    val needsPermission: Boolean = false,
+    /** Sesli komut: "Seni dinliyorum…" ya da son sonuç; boşsa gösterilmez. */
+    val voice: String = "",
+    val listening: Boolean = false
 ) {
     /** Sınır 3 km/h'den fazla aşıldı mı (GPS payı). */
     val over get() = hasFix && limit != null && limit > 0 && speed > limit + 3
@@ -50,9 +53,9 @@ class Settings(context: Context) {
     var animate: Boolean
         get() = prefs.getBoolean("animate", true)
         set(v) = prefs.edit().putBoolean("animate", v).apply()
-    /** Temaların arkasında Google haritası (derlemede anahtar varsa). */
+    /** Temaların arkasında harita. */
     var map: Boolean
-        get() = BuildConfig.HAS_MAPS && prefs.getBoolean("map", false)
+        get() = prefs.getBoolean("map", false)
         set(v) = prefs.edit().putBoolean("map", v).apply()
     var trip: String?
         get() = prefs.getString("trip", null)

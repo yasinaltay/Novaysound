@@ -36,7 +36,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         settings = Settings(this)
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#0D0A12")); clipToPadding = false; setPadding(dp(16), dp(16), dp(16), dp(24)); addView(page) }
+        val scroll = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#0D0A12")); setPadding(dp(16), dp(16), dp(16), dp(24)); addView(page) }
         ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             v.setPadding(b.left + dp(16), b.top + dp(16), b.right + dp(16), b.bottom + dp(24))
@@ -59,14 +59,23 @@ class MainActivity : Activity() {
         Design.entries.forEach { page.addView(card(it), margins(top = 12)) }
 
         page.addView(text("Ayarlar", 20f, Color.WHITE, true), margins(top = 28))
-        page.addView(switch("Arkada Google haritası", settings.map, BuildConfig.HAS_MAPS) { settings.map = it })
-        if (!BuildConfig.HAS_MAPS) page.addView(text("Google harita anahtarı eklenince açılacak.", 13f, SOFT))
+        page.addView(switch("Arkada harita", settings.map) { settings.map = it })
+        page.addView(text("En iyi Gündüz, Gece yolu ve Sade büyük rakam tasarımlarında görünür. Yollar internetten iner, telefonda saklanır.", 13f, SOFT))
         page.addView(switch("Hız uyarı sesi", settings.warn) { settings.warn = it })
         page.addView(switch("Hareketli çizgiler", settings.animate) { settings.animate = it })
 
+        page.addView(text("Sesli komut", 20f, Color.WHITE, true), margins(top = 28))
         page.addView(
             text(
-                "Hız GPS'ten gelir, arabanın kendi göstergesi esastır. Hız sınırları OpenStreetMap verisidir " +
+                "\"Hey Müzik\" Novay Hız açıkken de çalışır. Novay Sound'da Ayarlar > Sesli komut bölümünden aç, " +
+                    "\"Ne zaman dinlesin\" için \"Android Auto'ya bağlıyken\" ya da \"Her zaman\" seç ve Novay Sound'u telefonda bir kez aç. " +
+                    "Arabada mikrofon düğmesine basıp doğrudan komut da söyleyebilirsin.", 14f, SOFT
+            )
+        )
+
+        page.addView(
+            text(
+                "Hız GPS'ten gelir, arabanın kendi göstergesi esastır. Hız sınırları ve harita OpenStreetMap verisidir " +
                     "(© OpenStreetMap katkıcıları), eksik ya da eski olabilir; yoldaki levha geçerlidir.\n\n" +
                     "Altayweb · Sürüm ${BuildConfig.VERSION_NAME}", 13f, SOFT
             ), margins(top = 28)

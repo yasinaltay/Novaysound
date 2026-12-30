@@ -160,6 +160,7 @@ class WakeService : Service() {
                 if (n < 0) error("Mikrofon okunamadı: $n")
                 if (am.mode != AudioManager.MODE_NORMAL) continue // telefon görüşmesi
                 if (WakeVoice.speaking.value) continue // kendi sesimiz komut sanılmasın
+                if (askNow) { askNow = false; engine.wake().forEach { e -> scope.launch { if (me.on) onEvent(e) } } }
                 engine.monitoring = monitoring
                 engine.feed(buf, n).forEach { e -> scope.launch { if (me.on) onEvent(e) } }
                 _level.value = engine.level
@@ -263,6 +264,7 @@ class WakeService : Service() {
     override fun onDestroy() {
         session?.on = false
         session = null
+        askNow = false
         CarLink.stop()
         _state.value = State.OFF
         _note.value = null
@@ -300,6 +302,15 @@ class WakeService : Service() {
         private val _lastCommand = MutableStateFlow("")
         val lastCommand = _lastCommand.asStateFlow()
         @Volatile var monitoring = false
+
+        @Volatile private var askNow = false
+
+        /** Novay Hız'daki mikrofon düğmesi. false: mikrofon şu an kapalı, dinlenemez. */
+        fun listenNow(): Boolean {
+            if (_state.value == State.OFF || _state.value == State.STANDBY) return false
+            askNow = true
+            return true
+        }
 
         /** Uygulama ekranda mı? */
         val appVisible = MutableStateFlow(false)

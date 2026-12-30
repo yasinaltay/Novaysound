@@ -43,8 +43,15 @@ class DriveTracker(
     private var limitFoundAt = 0L
     private var roadId: Long? = null
     private var loading: Job? = null
-    private val store = RoadTileStore(File(context.cacheDir, "roads"))
-    private val tiles = LinkedHashMap<RoadTile, List<Road>>()
+    private val store = RoadTileStore(File(context.cacheDir, "harita"))
+    private val tiles = LinkedHashMap<RoadTile, TileData>()
+    /** İnmiş harita kareleri. */
+    val loaded: Map<RoadTile, TileData> get() = tiles
+    /** Harita görünüyorsa çevredeki kareler de indirilir. */
+    var wide = false
+    /** Üzerinde gidilen yolun adı. */
+    var street = ""
+        private set
     /** İndirilemeyen kare: (deneme sayısı, bir sonraki deneme zamanı). */
     private val failed = HashMap<RoadTile, Pair<Int, Long>>()
     private val trip = TripMeter(settings.trip)
@@ -108,10 +115,14 @@ class DriveTracker(
             val r = Math.toRadians(it.toDouble())
             RoadTile.of(loc.latitude + d * cos(r), loc.longitude + d * sin(r) / cos(Math.toRadians(loc.latitude)))
         }
-        load(here, ahead)
+        val around = if (!wide) emptyList() else listOf(1 to 0, 0 to 1, -1 to 0, 0 to -1, 1 to 1, 1 to -1, -1 to 1, -1 to -1).map { (y, x) ->
+            RoadTile.of(loc.latitude + y * 700 / 111_320.0, loc.longitude + x * 700 / (111_320.0 * cos(Math.toRadians(loc.latitude))))
+        }
+        load(here, listOf(here, ahead) + around)
 
         if (!moving && limit != null) return
-        val m = tiles[here]?.let { RoadMatcher.match(it, loc.latitude, loc.longitude, bearing, roadId) }
+        val m = tiles[here]?.let { RoadMatcher.match(it.roads, loc.latitude, loc.longitude, bearing, roadId) }
+        if (m != null) street = m.name else if (now - limitFoundAt > 20_000) street = ""
         when {
             m?.limit != null -> { limit = m.limit; limitFoundAt = now; roadId = m.roadId }
             // Yol belli ama sınırı haritada yok: eski yolun sınırını gösterme
@@ -120,7 +131,7 @@ class DriveTracker(
         }
     }
 
-    private fun load(vararg wanted: RoadTile?) {
+    private fun load(here: RoadTile, wanted: List<RoadTile?>) {
         if (loading?.isActive == true) return
         val now = SystemClock.elapsedRealtime()
         val t = wanted.firstOrNull { it != null && it !in tiles && (failed[it]?.second ?: 0L) <= now } ?: return
@@ -129,7 +140,7 @@ class DriveTracker(
             r.onSuccess {
                 failed.remove(t)
                 tiles[t] = it
-                while (tiles.size > 6) tiles.remove(tiles.keys.first())
+                while (tiles.size > 12) tiles.remove(tiles.keys.maxBy { k -> maxOf(kotlin.math.abs(k.y - here.y), kotlin.math.abs(k.x - here.x)) })
             }.onFailure {
                 // Sunucular yoğun olabilir: 30 sn, 1 dk, 2 dk, en fazla 5 dk arayla dene
                 val n = (failed[t]?.first ?: 0) + 1

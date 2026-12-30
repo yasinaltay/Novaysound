@@ -2,11 +2,14 @@ package com.novay.speed
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.Bundle
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 
@@ -14,6 +17,10 @@ import com.google.common.util.concurrent.ListenableFuture
 class MusicLink(private val context: Context, private val onChange: () -> Unit) {
     companion object {
         const val PACKAGE = "com.novay.sound"
+        // Novay Sound PlaybackService ile aynı olmalı
+        private const val CMD_LISTEN = "novay.LISTEN"
+        private const val EXTRA_STATE = "novay.voice"
+        private const val EXTRA_NOTE = "novay.voiceNote"
 
         /** Novay Sound arabada başlığa hız ya da söz satırı ekleyebiliyor; onlar şarkı adı değildir. */
         fun isDecorated(title: String) = title.startsWith("♪") || Regex("""\d+ km/h""").containsMatchIn(title) || title == "GPS bekleniyor"
@@ -41,6 +48,7 @@ class MusicLink(private val context: Context, private val onChange: () -> Unit) 
         retryAt = SystemClock.elapsedRealtime() + 10_000
         val token = runCatching { SessionToken(context, ComponentName(PACKAGE, "$PACKAGE.playback.PlaybackService")) }.getOrNull() ?: return
         val f = MediaController.Builder(context, token).setListener(object : MediaController.Listener {
+            override fun onExtrasChanged(c: MediaController, extras: Bundle) = onChange()
             override fun onDisconnected(c: MediaController) {
                 controller = null
                 onChange()
@@ -59,7 +67,9 @@ class MusicLink(private val context: Context, private val onChange: () -> Unit) 
 
     val playing get() = controller?.isPlaying == true
 
-    fun fill(m: DashModel): DashModel {
+    fun fill(base: DashModel): DashModel {
+        val (said, listening) = voice()
+        val m = base.copy(voice = said, listening = listening)
         val c = controller
         val item = c?.currentMediaItem
         if (c == null || item == null) return m.copy(
@@ -71,6 +81,28 @@ class MusicLink(private val context: Context, private val onChange: () -> Unit) 
         )
         val duration = c.duration.takeIf { it != C.TIME_UNSET && !c.isCurrentMediaItemLive } ?: 0L
         return m.copy(title = title, subtitle = subtitle, playing = c.isPlaying, positionMs = c.currentPosition, durationMs = duration)
+    }
+
+    private var note = ""
+    private var noteUntil = 0L
+    private fun say(s: String) { note = s; noteUntil = SystemClock.elapsedRealtime() + 5_000; onChange() }
+
+    /** "Hey Müzik" demeden komut dinlet. Dinleyen Novay Sound'dur, ses telefonda işlenir. */
+    fun listen() {
+        val c = controller ?: run { retryAt = 0; connect(); say("Novay Sound'a bağlanılıyor, tekrar dene"); return }
+        val cmd = SessionCommand(CMD_LISTEN, Bundle.EMPTY)
+        if (!c.isSessionCommandAvailable(cmd)) { say("Novay Sound'u güncelle"); return }
+        val f = c.sendCustomCommand(cmd, Bundle.EMPTY)
+        f.addListener({
+            if (runCatching { f.get().resultCode }.getOrNull() != SessionResult.RESULT_SUCCESS) say("Hey Müzik kapalı, telefonda Novay Sound'u aç")
+        }, ContextCompat.getMainExecutor(context))
+    }
+
+    /** Novay Sound'un bildirdiği dinleme durumu ve son sonuç. */
+    private fun voice(): Pair<String, Boolean> {
+        val e = controller?.sessionExtras
+        if (e?.getString(EXTRA_STATE) == "AWAKE") return "Seni dinliyorum…" to true
+        return (e?.getString(EXTRA_NOTE) ?: note.takeIf { SystemClock.elapsedRealtime() < noteUntil }).orEmpty() to false
     }
 
     fun tap(t: Tap) {

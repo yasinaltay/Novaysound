@@ -32,7 +32,7 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
 
     private var box: FrameLayout? = null
     private var dash: DashView? = null
-    private var mapLayer: MapLayer? = null
+    private var mapLayer: MapBackground? = null
     private var visible: Rect? = null
 
     private var ticker: Job? = null
@@ -93,6 +93,8 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
 
     fun tapAt(x: Float, y: Float): Boolean = dash?.hit(x, y)?.let { music.tap(it); true } ?: false
     fun tap(t: Tap) = music.tap(t)
+    /** Mikrofon düğmesi: "Hey Müzik" demeden komut dinle. */
+    fun listen() = music.listen()
 
     fun onPermission() { drive.start(); publish() }
 
@@ -102,7 +104,7 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
         v.design = settings.design
         v.animate = settings.animate
         if (settings.map && mapLayer == null) {
-            mapLayer = runCatching { MapLayer(b.context, settings.design) }
+            mapLayer = runCatching { if (BuildConfig.HAS_MAPS) MapLayer(b.context, settings.design) else RoadMapLayer(b.context, settings.design, { drive.loaded }, { drive.street }) }
                 .onFailure { Log.e("NovayHiz", "Harita açılamadı", it) }.getOrNull()
                 ?.also { b.addView(it.view, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
             mapLayer?.setVisibleArea(visible)
@@ -110,6 +112,7 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
         } else if (!settings.map) mapLayer?.let { b.removeView(it.view); it.close(); mapLayer = null }
         mapLayer?.setDesign(settings.design)
         v.map = mapLayer != null
+        drive.wide = mapLayer is RoadMapLayer
     }
 
     private fun publish() {
@@ -121,6 +124,7 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
             )
         )
         dash?.model = m
+        mapLayer?.refresh()
         onModel(m)
     }
 

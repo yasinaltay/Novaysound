@@ -13,13 +13,23 @@ class Road(
     val backward: Int?,
     val oneway: Boolean,
     val lats: DoubleArray,
-    val lons: DoubleArray
+    val lons: DoubleArray,
+    /** Çizim kalınlığı: 0 sokak, 1 ara yol, 2 ana yol, 3 otoyol. */
+    val kind: Int = 0,
+    val name: String = ""
 ) {
     private val minLat = lats.min(); private val maxLat = lats.max()
     private val minLon = lons.min(); private val maxLon = lons.max()
     fun near(lat: Double, lon: Double, dLat: Double, dLon: Double) =
         lat > minLat - dLat && lat < maxLat + dLat && lon > minLon - dLon && lon < maxLon + dLon
 }
+
+/** Haritada boyanan alan ya da çizgi: göl, nehir, orman. */
+class Shape(val kind: Kind, val lats: DoubleArray, val lons: DoubleArray) {
+    enum class Kind(val key: Char) { WATER('w'), RIVER('r'), GREEN('g') }
+}
+
+class TileData(val roads: List<Road>, val shapes: List<Shape>)
 
 /** Haritanın sabit karesi (yaklaşık 2 x 2 km). Sunucuya tam konum değil, sadece bu kare gider. */
 data class RoadTile(val y: Int, val x: Int) {
@@ -34,7 +44,7 @@ data class RoadTile(val y: Int, val x: Int) {
 
 /** Üzerinde gidilen yolu bulur: uzaklık + gidiş yönü. Saf mantık, testlerde doğrudan çağrılır. */
 object RoadMatcher {
-    data class Match(val roadId: Long, val limit: Int?)
+    data class Match(val roadId: Long, val limit: Int?, val name: String = "")
 
     private const val MAX_METERS = 25.0
     private const val M_PER_DEG = 111_320.0
@@ -77,7 +87,7 @@ object RoadMatcher {
                         along -> r.forward
                         else -> r.backward
                     }
-                    best = Match(r.id, limit)
+                    best = Match(r.id, limit, r.name)
                 }
             }
         }
