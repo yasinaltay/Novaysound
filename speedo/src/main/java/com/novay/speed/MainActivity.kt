@@ -51,10 +51,12 @@ class MainActivity : Activity() {
         page.addView(text("Arabaya bağlanınca Android Auto'nun uygulama listesinden Novay Hız'ı aç.", 15f, SOFT))
         status = text("", 15f, SOFT)
         page.addView(status, margins(top = 12))
-        allow = Button(this).apply { text = "Konum izni ver"; setOnClickListener { askPermission() } }
+        allow = Button(this).apply {
+            isAllCaps = false; text = "Konum izni ver"; setOnClickListener { askPermission() } }
         page.addView(allow, margins(top = 4))
 
         page.addView(Button(this).apply {
+            isAllCaps = false
             text = "Göstergeyi telefonda aç"
             setOnClickListener { startActivity(Intent(this@MainActivity, DriveActivity::class.java)) }
         }, margins(top = 8))
@@ -67,6 +69,7 @@ class MainActivity : Activity() {
         page.addView(text("En iyi Gündüz, Gece yolu ve Sade büyük rakam tasarımlarında görünür. Tam harita tasarımında hep açıktır. Yollar internetten iner, telefonda saklanır.", 13f, SOFT))
         page.addView(switch("Hız uyarı sesi", settings.warn) { settings.warn = it })
         page.addView(Button(this).apply {
+            isAllCaps = false
             fun show() { text = "Uyarı payı: sınırın ${settings.tolerance} km/h üstü" }
             show()
             setOnClickListener { settings.nextTolerance(); show() }
@@ -113,6 +116,7 @@ class MainActivity : Activity() {
             trips.addView(text("Ortalama ${t.average} km/h · En yüksek ${t.max} km/h", 14f, SOFT))
         }
         trips.addView(Button(this).apply {
+            isAllCaps = false
             text = "Geçmişi sil"
             setOnClickListener { settings.trips = emptyList(); settings.trip = null; showTrips() }
         }, margins(top = 8))

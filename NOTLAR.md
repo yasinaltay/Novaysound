@@ -6,8 +6,8 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 
 ## Proje
 
-- `app/`: Novay Sound, Android müzik uygulaması (`com.novay.sound`). `main`'deki sürüm 0.26.0.
-- `speedo/`: Novay Hız, ayrı hız göstergesi uygulaması (`com.novay.speed`). `main`'deki sürüm 2.2.0.
+- `app/`: Novay Sound, Android müzik uygulaması (`com.novay.sound`). `main`'deki sürüm 0.27.0.
+- `speedo/`: Novay Hız, ayrı hız göstergesi uygulaması (`com.novay.speed`). `main`'deki sürüm 2.3.0. Play Console'da dahili test kanalından kurulur; her yükleme için `versionCode` artmalı.
 
 ## Çalışma düzeni
 
@@ -22,9 +22,12 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 - v0.24.0: Onun yerine "Ne zaman dinlesin" ayarı: Uygulama ekrandayken / Şarjdayken / Her zaman (`WakeWhen`).
 - v0.25.0: Sesli komut cevabı: iki notalı sesler (`WakeTone`), ekranda dalga (`WakeLight`), telefonun Türkçe sesiyle konuşma (`WakeVoice`). Ayar: Ses / Konuşma / Sessiz, dalga ayrıca kapatılabilir.
 - v0.26.0: "Ne zaman dinlesin" içinde Android Auto'ya bağlıyken (`CarLink`; servis mikrofon kapalı bekler, Android arka planda mikrofonu başlatmaya izin vermez). Konuşarak cevapta en doğal telefon sesi ve ses seçimi (`WakeSpeakers`).
+- v0.27.0 ve Novay Hız 2.3.0: Novay Hız'daki mikrofon düğmesi `novay.LISTEN` komutuyla `WakeService`'i dinletir, durum session extras ile geri gelir (`MusicLink`).
+- Novay Hız 2.3.0: anahtarsız harita (`RoadMapLayer`, hız sınırıyla aynı OpenStreetMap verisi), Tam harita / Kartlar / Retro tasarımları, yolculuk geçmişi, uyarı payı, gündüz otomatik. `MAPS_API_KEY` secret'ı eklenirse onun yerine Google haritası (`MapLayer`) kullanılır.
 - Denendi, konmadı: "Hey Müzik / Hey Novay" için özel openWakeWord modeli. Yanlış uyanma azaldı (4,4 saat konuşmada 9 yerine 2) ama doğru anlaşılan komut 980'de 478'den 411'e düştü. Kod ve model `deneme/uyandirma-modeli` dalında, `olcum/` klasöründe.
 - Sesli komut kodu `app/.../voice/`, testleri `WakePhraseTest` ve `HeyNovayTest`.
 
 ## Açık işler
 
+- Novay Hız gerçek arabada denenecek: listede çıkıyor mu, telefon kilitliyken hız akıyor mu, ekrandaki düğmeler ve mikrofon çalışıyor mu. Kilitliyken durursa ön plan konum servisi gerekir (Play'de ayrıca beyan ister).
 - "Hey Müzik" kullanıcının telefonunda ve arabasında denenecek.
