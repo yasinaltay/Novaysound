@@ -8,6 +8,7 @@ kill $GPS
 mkdir -p speedo/build/ekranlar
 adb pull /data/local/tmp/hiz speedo/build/ekranlar/sanal || true
 adb uninstall com.novay.speed
+timeout 30 adb get-state || { echo "Sanal telefon kapandı"; exit 1; }
 adb logcat -c
 adb install -g speedo/build/outputs/apk/release/*.apk || exit 1
 adb shell am start -W -n com.novay.speed/.MainActivity
