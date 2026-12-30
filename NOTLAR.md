@@ -7,7 +7,7 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 ## Proje
 
 - `app/`: Novay Sound, Android müzik uygulaması (`com.novay.sound`). `main`'deki sürüm 0.27.0.
-- `speedo/`: Novay Hız, ayrı hız göstergesi uygulaması (`com.novay.speed`). `main`'deki sürüm 2.7.0. Play Console'da dahili test kanalından kurulur; her yükleme için `versionCode` artmalı.
+- `speedo/`: Novay Hız, ayrı hız göstergesi uygulaması (`com.novay.speed`). `main`'deki sürüm 2.8.0. Play Console'da dahili test kanalından kurulur; her yükleme için `versionCode` artmalı.
 
 ## Çalışma düzeni
 
@@ -29,7 +29,7 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 - Novay Hız 2.6.0: altı derinlikli tasarım (Neon, Krom, Kapak, Gün batımı, Gece şehri, Elektrikli) `DeepDesigns.kt` içinde, `Design.deep = true`. Gölge ve metal gibi pahalı parçalar arka ve ön katmana bir kez çizilir; katman tasarım, boyut, sınır, aşım ya da kapak değişince yenilenir. Her karede yalnızca hareketli parça çizilir. Basit bulunan Su, Yıldızlar, LED, Kartlar, Hız grafiği ve Kokpit çıkarıldı.
 - Şarkı kapağı `MusicLink.loadCover` ile Novay Sound'un `ArtworkProvider`'ından okunur (hız rozeti ayıklanır), `DashModel.cover` olarak gelir.
 - Novay Hız 2.7.0: bütün tasarımlar (14) `DeepDesigns.kt` içinde. `DashRenderer` yalnızca ölçek, düğme alanları, izin ve ses bilgisini çizer. Dalgalar, Afiş, Yol levhası, Pusula ve Panorama çıkarıldı. Arabanın haritadaki yeri `Design.focus`. `RoadMapLayer` öne eğik çizer. Koyu geçişler `dim {}` ile çizilir, Google yazısının şeridi açık kalır.
-- Google haritası ve yol tarifi: `MAPS_API_KEY` secret'ı 30.12.2026'da henüz yoktu. Eklenince Navigation SDK (play-services-maps yerine) ve adres arama yapılacak.
+- Google haritası yok: kullanıcı kart vermek istemedi (30.12.2026), `MAPS_API_KEY` eklenmeyecek, harita OpenStreetMap kalıyor. Yol tarifi `Places.kt`: telefonda `google.navigation:`, arabada `startCarApp(ACTION_NAVIGATE, geo:0,0?q=)` ile Google Haritalar açılır. En fazla 6 kayıtlı adres.
 - Sanal telefon testi `-gpu swangle_indirect` ile çalışır: `swiftshader_indirect` 2.7 ekranlarında sanal telefonun kendisini çökertiyordu (RenderThread segfault). Google anahtarı eklenince `target` yeniden `google_apis` olmalı.
 - Denendi, konmadı: "Hey Müzik / Hey Novay" için özel openWakeWord modeli. Yanlış uyanma azaldı (4,4 saat konuşmada 9 yerine 2) ama doğru anlaşılan komut 980'de 478'den 411'e düştü. Kod ve model `deneme/uyandirma-modeli` dalında, `olcum/` klasöründe.
 - Sesli komut kodu `app/.../voice/`, testleri `WakePhraseTest` ve `HeyNovayTest`.
