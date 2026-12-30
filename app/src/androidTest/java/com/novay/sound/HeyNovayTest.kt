@@ -90,12 +90,28 @@ class HeyNovayTest {
         state("Ekrandan çıkınca durmadı", WakeService.State.OFF)
         ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         state("Dönünce başlamadı", WakeService.State.LISTENING)
-        waitFor("Her zaman seçeneği yok", 25_000) {
-            val o = device.findObject(By.text("Her zaman"))
-            if (o != null) { val c = o.visibleCenter; device.click(c.x, c.y); true }
-            // Satır yana kayar
-            else { device.findObject(By.text("Şarjdayken"))?.visibleCenter?.let { device.swipe(it.x, it.y, 40, it.y, 30) }; false }
+        // Seçenek satırı yana kayar
+        fun chip(text: String) = waitFor("$text seçeneği yok", 40_000) {
+            val o = device.findObject(By.text(text))?.visibleCenter
+            if (o != null && o.x in 30..device.displayWidth - 30) { device.click(o.x, o.y); true }
+            else {
+                val y = listOf("Uygulama ekrandayken", "Android Auto'ya bağlıyken", "Şarjdayken", "Her zaman").firstNotNullOfOrNull { device.findObject(By.text(it)) }?.visibleCenter?.y
+                if (y != null) device.swipe(device.displayWidth * 3 / 4, y, device.displayWidth / 3, y, 30)
+                false
+            }
         }
+        // Araba yokken mikrofon kapalı bekler, bağlanınca açılır, ayrılınca kapanır; uygulama ekranda olmasa da
+        chip("Android Auto'ya bağlıyken")
+        state("Beklemeye geçmedi", WakeService.State.STANDBY)
+        shot("h4_auto_bekliyor")
+        device.pressHome()
+        Thread.sleep(2_000)
+        com.novay.sound.voice.CarLink.connected.value = true
+        state("Arabaya bağlanınca dinlemedi", WakeService.State.LISTENING)
+        com.novay.sound.voice.CarLink.connected.value = false
+        state("Arabadan ayrılınca durmadı", WakeService.State.STANDBY)
+        ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        chip("Her zaman")
         Thread.sleep(1_500)
         state("Pilde başlamadı", WakeService.State.LISTENING)
         shot("h1_hey_novay_ayar")

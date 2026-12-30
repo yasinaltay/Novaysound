@@ -51,17 +51,18 @@ import javax.inject.Inject
  */
 @AndroidEntryPoint
 class WakeService : Service() {
-    enum class State { OFF, STARTING, LISTENING, CHECKING, AWAKE }
+    enum class State { OFF, /** Mikrofon kapalı, Android Auto bekleniyor. */ STANDBY, STARTING, LISTENING, CHECKING, AWAKE }
 
     @Inject lateinit var player: PlayerConnection
     @Inject lateinit var library: LibraryRepository
     @Inject lateinit var settings: SettingsRepository
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var thread: Thread? = null
     private lateinit var voice: WakeVoice
     private var light = true
-    @Volatile private var running = false
+    /** Açık bir dinleme. Kapanan dinleme yenisine karışmasın diye her birinin kendi durumu var. */
+    private class Session { @Volatile var on = true }
+    private var session: Session? = null
 
     private val power = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -80,12 +81,15 @@ class WakeService : Service() {
         scope.launch {
             settings.settings.map { it.on(Toggle.HEY_NOVAY) to it.wakeWhen }.distinctUntilChanged().collect { (on, w) ->
                 whenOn = w
-                if (!on) stopSelf() else stopIfNotNeeded()
+                if (!on) stopSelf() else { stopIfNotNeeded(); sync() }
             }
         }
         scope.launch {
-            settings.settings.map { it.wakeReply to it.on(Toggle.WAKE_LIGHT) }.distinctUntilChanged().collect { (r, l) -> voice.reply = r; light = l }
+            settings.settings.map { Triple(it.wakeReply, it.wakeSpeaker, it.on(Toggle.WAKE_LIGHT)) }.distinctUntilChanged()
+                .collect { (r, who, l) -> voice.reply = r; voice.speaker = who; light = l }
         }
+        CarLink.watch(this)
+        scope.launch { CarLink.connected.drop(1).collect { sync() } }
         scope.launch { carScreen.drop(1).collect { stopIfNotNeeded() } }
         scope.launch { appVisible.drop(1).collect { stopIfNotNeeded() } }
     }
@@ -100,12 +104,32 @@ class WakeService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (!running) {
-            running = true
-            _state.value = State.STARTING
-            thread = Thread(::listen, "hey-novay").apply { start() }
-        }
+        started = true
+        getSystemService(NotificationManager::class.java).cancel(HINT)
+        sync()
         return START_NOT_STICKY
+    }
+
+    /** Ön plana geçildi mi? Ondan önce mikrofon açılmaz. */
+    private var started = false
+
+    /** Mikrofonu aç ya da kapat: "Android Auto'ya bağlıyken" seçiliyse araba yokken kapalı bekler. */
+    private fun sync() {
+        if (!started) return
+        val listen = whenOn != WakeWhen.CAR || CarLink.connected.value
+        val now = session
+        if (listen && now == null) {
+            val s = Session().also { session = it }
+            _state.value = State.STARTING
+            Thread({ listen(s) }, "hey-novay").start()
+        } else if (!listen) {
+            now?.on = false
+            session = null
+            _level.value = 0
+            _note.value = null
+            _state.value = State.STANDBY
+        }
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification())
     }
 
     /** Ne zaman dinleneceği; servis başlatılırken ekrandan gelir, sonra ayarlardan izlenir. */
@@ -114,7 +138,7 @@ class WakeService : Service() {
     private fun stopIfNotNeeded() { if (!needed(this, whenOn)) stopSelf() }
 
     @SuppressLint("MissingPermission")
-    private fun listen() {
+    private fun listen(me: Session) {
         var engine: WakeEngine? = null
         var record: AudioRecord? = null
         var echo: AcousticEchoCanceler? = null
@@ -128,22 +152,22 @@ class WakeService : Service() {
             // Telefonun kendi çaldığı müziği mikrofondan ayıkla (telefon destekliyorsa)
             if (AcousticEchoCanceler.isAvailable()) echo = AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true }
             record.startRecording()
-            if (running) _state.value = State.LISTENING
+            scope.launch { if (me.on) _state.value = State.LISTENING }
             val am = getSystemService(AudioManager::class.java)
             val buf = ShortArray(1_600) // 0,1 sn
-            while (running) {
+            while (me.on) {
                 val n = record.read(buf, 0, buf.size)
                 if (n < 0) error("Mikrofon okunamadı: $n")
                 if (am.mode != AudioManager.MODE_NORMAL) continue // telefon görüşmesi
                 if (WakeVoice.speaking.value) continue // kendi sesimiz komut sanılmasın
                 engine.monitoring = monitoring
-                engine.feed(buf, n).forEach { e -> scope.launch { onEvent(e) } }
+                engine.feed(buf, n).forEach { e -> scope.launch { if (me.on) onEvent(e) } }
                 _level.value = engine.level
                 _heard.value = engine.heard
             }
         } catch (e: Throwable) {
             CrashLogger.log("Hey Novay durdu", e)
-            scope.launch { stopSelf() }
+            scope.launch { if (me.on) stopSelf() }
         } finally {
             runCatching { record?.stop() }
             runCatching { echo?.release() }
@@ -155,7 +179,6 @@ class WakeService : Service() {
     private var likeJob: Job? = null
 
     private fun onEvent(e: WakeEngine.Event) {
-        if (!running) return
         when (e) {
             WakeEngine.Event.Woke -> { _state.value = State.AWAKE; _note.value = null; voice.listening() }
             WakeEngine.Event.Checking -> _state.value = State.CHECKING
@@ -191,7 +214,7 @@ class WakeService : Service() {
         VoiceAction.Louder -> "Sesi açtım"
         VoiceAction.Quieter -> "Sesi kıstım"
         VoiceAction.Like -> if (likeable() == null) "Beğenilecek şarkı yok" else "Favorilere ekledim"
-        is VoiceAction.Play -> VoiceAction.withoutPlay(a.query).ifEmpty { "Müzik" } + " açılıyor"
+        is VoiceAction.Play -> VoiceAction.withoutPlay(a.query).let { if (it.isEmpty()) "Tamam, açıyorum" else "Tamam, $it açılıyor" }
     }
 
     private var noteJob: Job? = null
@@ -229,8 +252,8 @@ class WakeService : Service() {
             .createNotificationChannel(NotificationChannel("wake", "Hey Novay", NotificationManager.IMPORTANCE_LOW))
         return NotificationCompat.Builder(this, "wake")
             .setSmallIcon(R.drawable.ic_stat_music)
-            .setContentTitle("\"Hey Novay\" dinleniyor")
-            .setContentText("Ses telefonda işlenir, kaydedilmez")
+            .setContentTitle(if (session != null) "\"Hey Müzik\" dinleniyor" else "Android Auto bekleniyor")
+            .setContentText(if (session != null) "Ses telefonda işlenir, kaydedilmez" else "Mikrofon kapalı. Arabaya bağlanınca \"Hey Müzik\" dinlenir")
             .setOngoing(true)
             .setContentIntent(PendingIntent.getActivity(this, 71, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             .addAction(0, "Durdur", PendingIntent.getService(this, 72, Intent(this, WakeService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE))
@@ -238,7 +261,9 @@ class WakeService : Service() {
     }
 
     override fun onDestroy() {
-        running = false
+        session?.on = false
+        session = null
+        CarLink.stop()
         _state.value = State.OFF
         _note.value = null
         voice.close()
@@ -250,6 +275,7 @@ class WakeService : Service() {
 
     companion object {
         private const val NOTIFICATION = 7301
+        private const val HINT = 7302
         private const val EXTRA_WHEN = "when"
         private const val ACTION_STOP = "com.novay.sound.action.STOP_WAKE"
 
@@ -291,7 +317,26 @@ class WakeService : Service() {
         private fun needed(context: Context, whenOn: WakeWhen) = when (whenOn) {
             WakeWhen.SCREEN -> appVisible.value
             WakeWhen.CHARGING -> carScreen.value || charging(context)
-            WakeWhen.ALWAYS -> true
+            WakeWhen.ALWAYS, WakeWhen.CAR -> true // CAR: servis bekler, mikrofonu [sync] açar
+        }
+
+        /**
+         * Android Auto bağlandı ama servis kapalı (ör. telefon yeniden başladı). Android mikrofonu arka planda
+         * açtırmaz: telefonda bildirim çıkar, dokununca uygulama açılır ve dinleme başlar.
+         */
+        fun hintIfOff(context: Context, enabled: Boolean, whenOn: WakeWhen) {
+            if (!enabled || whenOn != WakeWhen.CAR || _state.value != State.OFF || !hasPermission(context) || !VoiceModel.isReady(context)) return
+            runCatching {
+                val nm = context.getSystemService(NotificationManager::class.java)
+                nm.createNotificationChannel(NotificationChannel("wake_hint", "Hey Müzik hatırlatması", NotificationManager.IMPORTANCE_DEFAULT))
+                nm.notify(HINT, NotificationCompat.Builder(context, "wake_hint")
+                    .setSmallIcon(R.drawable.ic_stat_music)
+                    .setContentTitle("\"Hey Müzik\" için dokun")
+                    .setContentText("Uygulama bir kez açılınca arabada dinlemeye başlar")
+                    .setAutoCancel(true)
+                    .setContentIntent(PendingIntent.getActivity(context, 73, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+                    .build())
+            }
         }
 
         /** Uygulama ekrandayken çağrılır. [enabled]: ayar açık mı? */
