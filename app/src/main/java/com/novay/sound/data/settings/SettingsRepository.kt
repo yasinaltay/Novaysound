@@ -48,6 +48,7 @@ enum class Toggle(val key: String, val default: Boolean, val title: String, val 
 /** "Hey Müzik" ne zaman dinlesin? [id] ayarda saklanır. */
 enum class WakeWhen(val id: Int, val label: String, val note: String) {
     SCREEN(1, "Uygulama ekrandayken", "Uygulamadan çıkınca ya da ekran kapanınca mikrofon da kapanır"),
+    CAR(3, "Android Auto'ya bağlıyken", "Uygulamayı bir kez aç: mikrofon kapalı bekler, arabaya bağlanınca kendiliğinden dinler, ayrılınca kapanır"),
     CHARGING(0, "Şarjdayken", "Şarjda ve Araç modu ekranında dinler. Bir kez açman yeter, sonra ekran kapansa da sürer"),
     ALWAYS(2, "Her zaman", "Uygulamayı bir kez açman yeter, sonra ekran kapansa da dinler. Pil daha hızlı biter");
     companion object { fun of(id: Int) = entries.firstOrNull { it.id == id } ?: CHARGING }
@@ -85,6 +86,7 @@ data class AppSettings(
     val autoSpeedStyle: Int = 2,
     val wakeWhen: WakeWhen = WakeWhen.CHARGING,
     val wakeReply: WakeReply = WakeReply.SOUND,
+    val wakeSpeaker: String = "",          // boş = en doğal ses
     val accentColor: Int = 0,              // seçilen vurgu rengi (Theme.kt > ACCENTS)
     val autoLyricsShift: Int = 0,          // Arabada sözleri kaydır (ms), artı = daha erken
     val autoLyricsStyle: Int = 1,          // Auto'da söz: 0 alt satır, 1 başlık satırı (büyük)           // Auto'da hız: 0 alt satır, 1 başlık satırı, 2 kapak üstünde
@@ -149,6 +151,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             // v0.23.2'deki "Şarjda değilken de dinle" açıksa: Her zaman
             wakeWhen = p[intKey("wake_when")]?.let(WakeWhen::of)
                 ?: if (p[booleanPreferencesKey("f_hey_novay_battery")] == true) WakeWhen.ALWAYS else WakeWhen.CHARGING,
+            wakeSpeaker = p[stringPreferencesKey("wake_speaker")].orEmpty(),
             wakeReply = WakeReply.of(p[intKey("wake_reply")]),
             accentColor = p[intKey("accent_color")] ?: 0,
             autoLyricsShift = p[intKey("auto_lyrics_shift")] ?: 0,
@@ -203,6 +206,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         it[Keys.EQ_BANDS] = bands.joinToString(",")
     }
     suspend fun setToggle(t: Toggle, on: Boolean) = set { it[booleanPreferencesKey(t.key)] = on }
+    suspend fun setWakeSpeaker(name: String) = set { it[stringPreferencesKey("wake_speaker")] = name }
     suspend fun setInt(name: String, value: Int) = set { it[intKey(name)] = value }
     suspend fun setBtDevices(addrs: Set<String>) = set { it[stringPreferencesKey("bt_devices")] = addrs.joinToString(",") }
     suspend fun setEqProfile(output: String, enabled: Boolean, preset: Int, bands: List<Int>) = set {

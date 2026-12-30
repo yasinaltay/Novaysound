@@ -63,6 +63,19 @@ class WakePhraseTest {
         assertEquals("", VoiceAction.withoutPlay("çal"))
     }
 
+    @Test fun enDogalSesSecilir() {
+        fun v(n: String, q: Int = 400) = com.novay.sound.voice.SpeechVoice(n, q, n.endsWith("-network"))
+        val all = listOf(v("tr-TR-language"), v("tr-tr-x-ama-local"), v("tr-tr-x-ama-network"), v("tr-tr-x-efu-local"), v("tr-tr-x-mfm-local", 300))
+        val s = com.novay.sound.voice.WakeSpeakers
+        assertEquals(listOf("tr-tr-x-ama", "tr-tr-x-efu", "tr-tr-x-mfm"), s.list(all))
+        assertEquals("tr-tr-x-ama-network", s.pick(all, "", true)?.name)
+        assertEquals("tr-tr-x-ama-local", s.pick(all, "", false)?.name)
+        assertEquals("tr-tr-x-mfm-local", s.pick(all, "tr-tr-x-mfm", true)?.name)
+        assertEquals("tr-tr-x-ama-network", s.pick(all, "silinmiş", true)?.name)
+        assertEquals("tr-TR-language", s.pick(listOf(v("tr-TR-language")), "", false)?.name)
+        assertEquals(null, s.pick(emptyList(), "", true))
+    }
+
     @Test fun ucDinleyiciBirlikte() {
         fun all(heard: String, commands: String, awake: Boolean = false, light: String = "hey müzik") = WakePhrase.decide(heard, light, commands, awake)
         assertEquals(WakePhrase.Result.Do(VoiceAction.Next), all("hey müzik zoraki şarkı", "hey müzik sonraki şarkı"))

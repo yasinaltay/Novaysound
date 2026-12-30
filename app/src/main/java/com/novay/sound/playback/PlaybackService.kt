@@ -506,6 +506,7 @@ class PlaybackService : MediaLibraryService() {
     /** Android Auto bağlandı: araba ses ayarı + (isteğe bağlı) kaldığın yerden çal. */
     private fun onCarConnected() {
         effects.carMode.value = true
+        com.novay.sound.voice.WakeService.hintIfOff(this, flags.on(Toggle.HEY_NOVAY), flags.current.wakeWhen)
         // Auto bağlanırken ses yolu değişir; o sırada duran müzik birkaç sn içinde kendiliğinden devam etsin
         val pausedBySwitch = System.currentTimeMillis() - lastSwitchPauseAt < 30_000
         openAutoWindow()
