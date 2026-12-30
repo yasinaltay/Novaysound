@@ -35,7 +35,8 @@ internal object Previews {
     private fun draw(d: Design): Bitmap {
         val m = MainActivity.SAMPLE
         return Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888).also {
-            DashRenderer().draw(Canvas(it), RectF(0f, 0f, W.toFloat(), H.toFloat()), d, m, m.speed.toFloat(), 0.6f, 0.4f, false)
+            val r = DashRenderer().apply { sample = d.map == Design.Map.OPTIONAL }
+            r.draw(Canvas(it), RectF(0f, 0f, W.toFloat(), H.toFloat()), d, m, m.speed.toFloat(), 0.6f, 0.4f, r.sample)
         }
     }
 }

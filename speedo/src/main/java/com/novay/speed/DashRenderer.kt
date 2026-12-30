@@ -12,7 +12,7 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 
-enum class Tap { PREV, PLAY, NEXT }
+enum class Tap { PREV, PLAY, NEXT, MUTE, STOP }
 
 /**
  * Tasarımları çizer. Ölçüler en az 380 x 210 birimlik bir sahneye göredir; sahne ekrana
@@ -23,6 +23,9 @@ class DashRenderer {
         const val MIN_W = 380f
         const val MIN_H = 210f
         const val SCALE_MAX = 240f
+        /** Yol tarifi şeridi: tasarım bu kadar aşağıdan başlar. */
+        private const val STRIP = 41f
+        fun strip(width: Float, height: Float) = STRIP * min(width / MIN_W, height / MIN_H)
         private val BACK = Color.parseColor("#05060A")
         /** Hızın kadrandaki açısı: 0 sol altta (135°), 240 sağ altta (405°). */
         fun angle(speed: Float) = 135f + (speed / SCALE_MAX).coerceIn(0f, 1f) * 270f
@@ -37,10 +40,13 @@ class DashRenderer {
         private set
     internal var h = MIN_H
         private set
-    private val deep by lazy { LuxDesigns(this) }
+    /** Telefon listesindeki küçük resim: haritasız da çalışan tasarımın arkasına örnek harita. */
+    internal var sample = false
+    private val deep by lazy { MapDesigns(this) }
     internal fun button(tap: Tap, x: Float, y: Float, r: Float) { buttons += Button(tap, x, y, r) }
 
     private val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    private val bold: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val text = TextPaint(Paint.ANTI_ALIAS_FLAG)
@@ -57,6 +63,7 @@ class DashRenderer {
 
     /** Dokunulan yer bir düğmeyse onu verir (ekran pikseli). */
     fun hit(x: Float, y: Float): Tap? {
+        navButtons.firstOrNull { (x - it.x).pow(2) + (y - it.y).pow(2) <= it.r.pow(2) }?.let { return it.tap }
         val sx = (x - left) / scale
         val sy = (y - top) / scale
         // Araba ekranında parmakla kolay basılsın: düğmeden 8 birim geniş alan
@@ -107,6 +114,70 @@ class DashRenderer {
             x += 26f
         }
         label(c, s, x, 29f, 14f, white, face = medium)
+    }
+
+    // ---------------- Yol tarifi şeridi ----------------
+
+    private val navButtons = ArrayList<Button>(2)
+
+    /** [full]: ekranın kapanmayan kısmının tamamı. Solda dönüş, sağda kalan süre ve düğmeler. */
+    fun drawNav(c: Canvas, full: RectF, n: NavState?) {
+        navButtons.clear()
+        if (n == null) return
+        val s = min(full.width() / MIN_W, full.height() / MIN_H); val wide = full.width() / s
+        c.save(); c.translate(full.left, full.top); c.scale(s, s)
+        val t = 5f; val b = 39f; val mid = (t + b) / 2
+        val end = 6f + min(wide * 0.56f, 260f); val from = wide - 6f - min(wide * 0.36f, 160f)
+        fill.color = 0xFF0B6B5E.toInt(); oval.set(6f, t, end, b); c.drawRoundRect(oval, 8f, 8f, fill)
+        if (n.note.isNotEmpty()) {
+            label(c, n.note, 16f, 19f, 12f, white, face = medium, max = end - 26f); label(c, n.street, 16f, 33f, 10f, 0xFFD5EBE6.toInt(), max = end - 26f)
+        } else {
+            var right = end - 8f
+            n.then?.let { k ->
+                fill.color = 0xFF07483F.toInt(); oval.set(end - 38f, t + 3f, end - 3f, b - 3f); c.drawRoundRect(oval, 6f, 6f, fill)
+                label(c, "sonra", end - 20.5f, 16f, 8f, 0xFFD5EBE6.toInt(), Paint.Align.CENTER); arrow(c, k, 0, end - 20.5f, 27f, 14f); right = end - 42f
+            }
+            arrow(c, n.turn, n.exit, 25f, mid, 25f)
+            label(c, n.distance, 45f, 20f, 15f, white, face = bold); label(c, n.street, 45f, 34f, 11f, white, max = right - 45f)
+        }
+        fill.color = 0xF20A1217.toInt(); oval.set(from, t, wide - 6f, b); c.drawRoundRect(oval, 8f, 8f, fill)
+        val stop = wide - 21f; val mute = stop - 28f
+        label(c, n.time.ifEmpty { "–" }, from + 9f, 20f, 14f, 0xFF7FD69A.toInt(), face = bold, max = mute - from - 24f); label(c, n.rest, from + 9f, 34f, 9.5f, 0xFFC2D0D8.toInt(), max = mute - from - 23f)
+        fill.color = 0xFF26343C.toInt(); c.drawCircle(mute, mid, 12f, fill); fill.color = 0xFFC93636.toInt(); c.drawCircle(stop, mid, 12f, fill)
+        line.color = white; line.strokeWidth = 2.2f
+        c.drawLine(stop - 4f, mid - 4f, stop + 4f, mid + 4f, line); c.drawLine(stop + 4f, mid - 4f, stop - 4f, mid + 4f, line)
+        fill.color = white; path.rewind(); path.moveTo(mute - 6f, mid - 2.5f); path.lineTo(mute - 3.5f, mid - 2.5f); path.lineTo(mute, mid - 6f); path.lineTo(mute, mid + 6f); path.lineTo(mute - 3.5f, mid + 2.5f); path.lineTo(mute - 6f, mid + 2.5f); path.close(); c.drawPath(path, fill)
+        line.strokeWidth = 1.6f
+        if (n.muted) { c.drawLine(mute + 2.5f, mid - 2.5f, mute + 7f, mid + 2.5f, line); c.drawLine(mute + 7f, mid - 2.5f, mute + 2.5f, mid + 2.5f, line) }
+        else for (q in 1..2) { oval.set(mute - q * 3.2f, mid - q * 3.2f, mute + q * 3.2f, mid + q * 3.2f); c.drawArc(oval, -45f, 90f, false, line) }
+        c.restore()
+        for ((tap, x) in listOf(Tap.MUTE to mute, Tap.STOP to stop)) navButtons += Button(tap, full.left + x * s, full.top + mid * s, 14f * s)
+    }
+
+    /** Dönüş oku: ([x], [y]) ortası, [z] boyu. */
+    private fun arrow(c: Canvas, k: Turn, exit: Int, x: Float, y: Float, z: Float) {
+        c.save(); c.translate(x, y); c.scale(z / 24f, z / 24f)
+        if (k in listOf(Turn.RIGHT, Turn.SLIGHT_RIGHT, Turn.SHARP_RIGHT, Turn.KEEP_RIGHT, Turn.EXIT_RIGHT)) c.scale(-1f, 1f)
+        line.color = white; line.strokeWidth = 3.4f; line.strokeJoin = Paint.Join.ROUND
+        fun head(tx: Float, ty: Float, turn: Float) { c.save(); c.translate(tx, ty); c.rotate(turn); path.rewind(); path.moveTo(-5f, 5f); path.lineTo(0f, 0f); path.lineTo(5f, 5f); c.drawPath(path, line); c.restore() }
+        when (k) {
+            Turn.LEFT, Turn.RIGHT -> { path.rewind(); path.moveTo(5f, 10f); path.lineTo(5f, -1f); path.quadTo(5f, -4f, 2f, -4f); path.lineTo(-8f, -4f); c.drawPath(path, line); head(-8f, -4f, -90f) }
+            Turn.SLIGHT_LEFT, Turn.SLIGHT_RIGHT, Turn.KEEP_LEFT, Turn.KEEP_RIGHT -> { path.rewind(); path.moveTo(4f, 10f); path.lineTo(4f, 1f); path.lineTo(-5f, -9f); c.drawPath(path, line); head(-5f, -9f, -42f) }
+            Turn.EXIT_LEFT, Turn.EXIT_RIGHT -> {
+                line.color = 0x80FFFFFF.toInt(); c.drawLine(6f, 10f, 6f, -10f, line); line.color = white
+                path.rewind(); path.moveTo(6f, 10f); path.lineTo(6f, 5f); path.lineTo(-5f, -6f); c.drawPath(path, line); head(-5f, -6f, -45f)
+            }
+            Turn.SHARP_LEFT, Turn.SHARP_RIGHT -> { path.rewind(); path.moveTo(6f, 10f); path.lineTo(6f, -8f); path.lineTo(-6f, 4f); c.drawPath(path, line); head(-6f, 4f, -135f) }
+            Turn.UTURN -> { path.rewind(); path.moveTo(6f, 10f); path.lineTo(6f, -3f); path.cubicTo(6f, -11f, -6f, -11f, -6f, -3f); path.lineTo(-6f, 6f); c.drawPath(path, line); head(-6f, 6f, 180f) }
+            Turn.ROUNDABOUT -> {
+                oval.set(-7f, -7f, 7f, 7f); c.drawOval(oval, line); c.drawLine(0f, 7f, 0f, 12f, line); c.drawLine(5f, -5f, 9f, -9f, line); head(10f, -10f, 45f)
+                if (exit > 0) label(c, exit.toString(), 0f, 3.6f, 10f, white, Paint.Align.CENTER, bold)
+            }
+            Turn.ARRIVE -> { path.rewind(); path.moveTo(0f, 11f); path.cubicTo(-10f, 0f, -8f, -10f, 0f, -10f); path.cubicTo(8f, -10f, 10f, 0f, 0f, 11f); fill.color = white; c.drawPath(path, fill); fill.color = 0xFF0B6B5E.toInt(); c.drawCircle(0f, -3f, 3f, fill) }
+            Turn.MERGE -> { c.drawLine(0f, 2f, 0f, -9f, line); path.rewind(); path.moveTo(-7f, 10f); path.lineTo(0f, 2f); path.lineTo(7f, 10f); c.drawPath(path, line); head(0f, -9f, 0f) }
+            Turn.STRAIGHT, Turn.FERRY -> { c.drawLine(0f, 10f, 0f, -9f, line); head(0f, -9f, 0f) }
+        }
+        c.restore()
     }
 
     private fun permission(c: Canvas) {

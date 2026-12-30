@@ -7,6 +7,7 @@ import androidx.car.app.model.Action
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
+import androidx.car.app.model.SectionedItemList
 import androidx.car.app.model.Template
 import androidx.car.app.model.Toggle
 import java.text.SimpleDateFormat
@@ -49,16 +50,20 @@ class CarDesignScreen(carContext: CarContext) : Screen(carContext) {
     private val settings = Settings(carContext)
 
     override fun onGetTemplate(): Template {
-        val list = ItemList.Builder()
-        Design.Group.entries.forEach { g ->
-            val names = Design.entries.filter { it.group == g }
-            list.addItem(
-                Row.Builder().setTitle(g.title)
-                    .addText(if (settings.design.group == g) "Seçili: ${settings.design.title}" else "${names.size} tasarım").setBrowsable(true)
-                    .setOnClickListener { screenManager.push(CarDesignGroupScreen(carContext, g)) }.build()
-            )
+        // Haritalı ve haritasız aynı sayfada iki başlık: Auto en fazla 5 sayfa derine inmeye izin verir
+        val b = ListTemplate.Builder().setTitle("Tasarım").setHeaderAction(Action.BACK)
+        for (map in listOf(true, false)) {
+            val list = ItemList.Builder()
+            Design.Group.entries.filter { it.map == map }.forEach { g ->
+                list.addItem(
+                    Row.Builder().setTitle(g.title)
+                        .addText(if (settings.design.group == g) "Seçili: ${settings.design.title}" else "${Design.entries.count { it.group == g }} tasarım").setBrowsable(true)
+                        .setOnClickListener { screenManager.push(CarDesignGroupScreen(carContext, g)) }.build()
+                )
+            }
+            b.addSectionedList(SectionedItemList.create(list.build(), if (map) "Haritalı" else "Haritasız"))
         }
-        return ListTemplate.Builder().setTitle("Tasarım").setHeaderAction(Action.BACK).setSingleList(list.build()).build()
+        return b.build()
     }
 }
 

@@ -23,6 +23,10 @@ class RoadMatcherTest {
         assertEquals(70, RoadMatcher.match(roads, 51.702, 10.25, 180f)?.limit)
         assertNull("dururken yön bilinmez", RoadMatcher.match(roads, 51.702, 10.25, null)?.limit)
     }
+    @Test fun okYolunUstunde() {
+        val m = RoadMatcher.match(roads, 51.702, 10.2501, 0f)!!
+        assertEquals(51.702, m.lat, 1e-6); assertEquals(10.25, m.lon, 1e-6)
+    }
     @Test fun uzakYolSayilmaz() = assertNull(RoadMatcher.match(roads, 51.702, 10.251, 0f))
     @Test fun otoyoldaKarsiSerit() {
         // İki şerit ~15 m arayla; GPS karşı şeride 6 m, kendi şeridine 9 m yakın

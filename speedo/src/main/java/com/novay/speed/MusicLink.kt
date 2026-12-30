@@ -169,6 +169,7 @@ class MusicLink(private val context: Context, private val onChange: () -> Unit) 
                 if (c.playbackState == Player.STATE_IDLE) c.prepare()
                 c.play()
             }
+            else -> {}
         }
     }
 

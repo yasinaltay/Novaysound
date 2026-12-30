@@ -118,7 +118,7 @@ internal open class DeepDesigns(internal val r: DashRenderer) {
         if (still || sprites.isEmpty()) px = area.width() / w
         if (road < lastRoad - 0.5f) block++
         lastRoad = road
-        val look = listOf(d, c.width, c.height, m.over, m.limit, m.cover, map)
+        val look = listOf(d, c.width, c.height, m.over, m.limit, m.cover, map, m.day)
         val k = look + RectF(area)
         if (k != key && (still || key.take(look.size) != look)) { key = k; layers.fill(null); shaders.clear() }
         when (d) {
@@ -146,7 +146,8 @@ internal open class DeepDesigns(internal val r: DashRenderer) {
         val x = w - 325f; val y = h / 2; val oy = (h - 630f) / 2
         val hot = if (m.over) 0xFFFF3B3B.toInt() else 0xFFFF7A3D.toInt()
         layer(0, c, area) { l ->
-            if (map) { l.drawColor(0x59080414); return@layer }
+            if (r.sample) l.sampleMap(w * 0.24f, h * 0.26f, false)
+            if (map) { l.drawColor(0x14080414); return@layer }
             l.paint(radial(x, y, 900f, 0f to "#2A0F45", 0.45f to "#120A26", 1f to "#05040C"))
             l.glow(120f, 120f, 330f, 0x48FF4678); l.glow(480f, h - 20f, 360f, 0x4D286EFF)
         }
@@ -170,7 +171,8 @@ internal open class DeepDesigns(internal val r: DashRenderer) {
             line.xfermode = null; line.shader = null
         }
         layer(1, c, area) { l ->
-            l.shade(0f, oy + 330f, linear(0f, oy + 330f, 0f, h, 0f to "#0005040C", 0.45f to "#D105040C", 1f to "#F505040C"))
+            if (map) l.shade(0f, oy + 210f, linear(0f, oy + 210f, 0f, h, 0f to "#0005040C", 0.24f to "#D905040C", 1f to "#F505040C"))
+            else l.shade(0f, oy + 330f, linear(0f, oy + 330f, 0f, h, 0f to "#0005040C", 0.45f to "#D105040C", 1f to "#F505040C"))
             shadow(fill, 78f, 0f, if (m.over) 0xFFE02040.toInt() else 0xFF7A3DFF.toInt()); l.disc(x, y, 272f, 0xFF0A0616.toInt()); fill.clearShadowLayer()
             for (i in 0 until 7) {
                 line.color = Color.BLACK; line.shader = sweep(x, y, 115f + i * 7f, 0f to "#FF7A3D", 0.3f to "#FF2F7D", 0.6f to "#7B4DFF", 0.82f to "#33C6FF", 1f to "#FF7A3D")
@@ -825,7 +827,8 @@ internal open class DeepDesigns(internal val r: DashRenderer) {
         val tone = if (m.over) 0xFFFF3B30.toInt() else 0xFFFF8A3D.toInt()
         val high = min(330f, (fy - 40f) / 0.74f)
         layer(0, c, area) { l ->
-            if (map) { l.drawColor(0x66050608); fill.color = Color.BLACK; fill.shader = linear(0f, fy - 60f, 0f, h, 0f to "#00050608", 0.4f to "#E6050608", 1f to "#FA050608"); l.drawRect(-w, fy - 60f, 2 * w, 2 * h, fill); fill.shader = null }
+            if (r.sample) l.sampleMap(w * 0.70f, h * 0.34f, false)
+            if (map) { l.drawColor(0x2E050608); fill.color = Color.BLACK; fill.shader = linear(0f, fy - 60f, 0f, h, 0f to "#00050608", 0.4f to "#E6050608", 1f to "#FA050608"); l.drawRect(-w, fy - 60f, 2 * w, 2 * h, fill); fill.shader = null }
             else {
                 l.paint(radial(cx, fy - 120f, 900f, 0f to if (m.over) "#3A1012" else "#232833", 0.5f to "#0D0F14", 1f to "#030405"))
                 fill.color = Color.BLACK; fill.shader = linear(0f, fy, 0f, h, 0f to "#1B1E25", 0.35f to "#0A0B0E", 1f to "#030405"); l.drawRect(-w, fy, 2 * w, 2 * h, fill); fill.shader = null

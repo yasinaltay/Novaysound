@@ -82,7 +82,7 @@ class RoadMapLayer(
     private var across = 450f
     private var lastFrame = 0L
 
-    override fun setDesign(d: Design) { design = d; invalidate() }
+    override fun setDesign(d: Design, light: Boolean) { design = d; invalidate() }
     override fun setVisibleArea(r: Rect?) { area = r?.takeIf { !it.isEmpty }?.let { Rect(it) }; invalidate() }
     override fun refresh() = invalidate()
     override fun close() = geos.clear()

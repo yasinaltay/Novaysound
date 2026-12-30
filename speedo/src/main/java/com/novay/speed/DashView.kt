@@ -35,6 +35,8 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
             if (field != v) { field = v; invalidate() }
         }
 
+    private fun full() = target ?: RectF(0f, 0f, width.toFloat(), height.toFloat())
+
     /** Android Auto'nun düğmelerinin kapatmadığı alan. */
     fun setVisibleArea(r: Rect?) {
         target = r?.takeIf { !it.isEmpty }?.let { RectF(it) }
@@ -63,11 +65,12 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
             road = (road + dt * speed.value / 45f) % 1f
         }
         renderer.draw(canvas, area, design, model, speed.value, time, road, map, !moving)
+        renderer.drawNav(canvas, full(), model.nav.takeIf { !model.needsPermission })
 
         // Harita kaynağı karartmanın üstünde kalsın
         if (map) {
             val d = resources.displayMetrics.density
-            credit.textSize = 12.5f * d; credit.color = if (design.light) 0xCC0B2A4A.toInt() else 0xB3FFFFFF.toInt()
+            credit.textSize = 12.5f * d; credit.color = if (design.light || (design == Design.NAV && model.day)) 0xCC0B2A4A.toInt() else 0xB3FFFFFF.toInt()
             canvas.drawText(MapStyle.CREDIT, area.left + 14f * d, area.bottom + 16f * d, credit)
         }
 
@@ -77,7 +80,8 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
 
     /** Üstteki düğmeler çıkıp kaybolunca tasarım zıplamasın, kayarak yer değiştirsin. */
     private fun moveArea(dt: Float): Boolean {
-        val t = target ?: RectF(0f, 0f, width.toFloat(), height.toFloat())
+        val t = RectF(full())
+        if (model.nav != null) t.top += DashRenderer.strip(t.width(), t.height())
         val bottom = if (map) t.bottom - LOGO_DP * resources.displayMetrics.density else t.bottom
         if (area.isEmpty || !live) { area.set(t.left, t.top, t.right, bottom); return false }
         val k = 1f - exp(-8f * dt)

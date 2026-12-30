@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Lüks ve Yeni nesil grupları. Çizim yardımcıları ve katmanlar [DeepDesigns]'tan gelir. */
-internal class LuxDesigns(r: DashRenderer) : DeepDesigns(r) {
+internal open class LuxDesigns(r: DashRenderer) : DeepDesigns(r) {
     private val thin = Typeface.create("sans-serif", Typeface.NORMAL)
 
     override fun extra(c: Canvas, area: RectF, d: Design, m: DashModel, speed: Float, time: Float, road: Float) {

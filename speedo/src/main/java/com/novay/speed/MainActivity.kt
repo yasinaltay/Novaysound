@@ -15,6 +15,14 @@ import android.provider.Settings as SystemSettings
 import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
+import android.annotation.SuppressLint
+import android.location.LocationManager
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
@@ -59,6 +67,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = Settings(this)
+        mapped = savedInstanceState?.getBoolean("mapped") ?: settings.design.group.map
         asked = savedInstanceState?.getBoolean("asked") ?: false
         typed = savedInstanceState?.getString("typed").orEmpty()
         page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(24)) }
@@ -92,7 +101,7 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
-        out.putString("typed", typed); out.putInt("tab", tab.ordinal); out.putBoolean("asked", asked)
+        out.putString("typed", typed); out.putInt("tab", tab.ordinal); out.putBoolean("asked", asked); out.putBoolean("mapped", mapped)
     }
 
     override fun onResume() { super.onResume(); render() }
@@ -159,7 +168,7 @@ class MainActivity : Activity() {
 
     private fun directions() = card {
         addView(text("Adrese git", 17f, Color.WHITE, true))
-        addView(text("Yol tarifi Google Haritalar'da açılır.", 14f, SOFT))
+        addView(text("Yol tarifi seçtiğin tasarımın içinde açılır.", 14f, SOFT))
         val field = input("Adres ya da yer adı", typed) { typed = it }
         field.imeOptions = EditorInfo.IME_ACTION_GO
         field.setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_GO) { go(field.text.toString()); true } else false }
@@ -168,6 +177,7 @@ class MainActivity : Activity() {
             addView(button("Git", true) { go(field.text.toString()) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             addView(button("Kaydet") { if (field.text.isNotBlank()) name(null, field.text.toString()) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { leftMargin = dp(8) })
         }, margins(8))
+        Navigator.goal?.let { g -> addView(button("Yol tarifini bitir: ${g.name}") { Navigator.stop(); render() }, margins(8)) }
         val places = settings.places
         places.forEach { p ->
             addView(LinearLayout(context).apply {
@@ -187,7 +197,39 @@ class MainActivity : Activity() {
     }
 
     private fun go(address: String) {
-        if (address.isBlank()) return
+        if (address.isBlank() || searching) return
+        searching = true
+        Toast.makeText(this, "Adres aranıyor", Toast.LENGTH_SHORT).show()
+        val l = Navigator.lastPlace ?: lastKnown()
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { RouteService.search(address, l?.latitude, l?.longitude) } }
+            searching = false
+            r.onFailure { Log.w("NovayHiz", "Adres aranamadı", it) }
+            if (!isFinishing) choose(address, r.getOrNull())
+        }
+    }
+
+    private val scope = MainScope()
+    private var searching = false
+    override fun onDestroy() { super.onDestroy(); scope.cancel() }
+
+    @SuppressLint("MissingPermission")
+    private fun lastKnown() = if (!DriveTracker.hasPermission(this)) null else getSystemService(LocationManager::class.java)
+        ?.let { m -> m.allProviders.mapNotNull { runCatching { m.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time } }
+
+    /** [found] null: sunucuya ulaşılamadı. */
+    private fun choose(address: String, found: List<Hit>?) {
+        if (found?.size == 1) { guide(found[0]); return }
+        val b = AlertDialog.Builder(this).setNegativeButton("Vazgeç", null).setNeutralButton("Google Haritalar") { _, _ -> openMaps(address) }
+        if (found.isNullOrEmpty()) b.setTitle(if (found == null) "Adres aranamadı" else "Adres bulunamadı")
+            .setMessage(if (found == null) "İnternetini kontrol et ya da adresi Google Haritalar'da aç." else "Şehri de yazarak tekrar dene ya da Google Haritalar'da aç.")
+        else b.setTitle("Hangisi?").setItems(found.map { if (it.detail.isBlank()) it.name else "${it.name}\n${it.detail}" }.toTypedArray()) { _, i -> guide(found[i]) }
+        b.show()
+    }
+
+    private fun guide(h: Hit) { Navigator.start(this, h); startActivity(Intent(this, DriveActivity::class.java)) }
+
+    private fun openMaps(address: String) {
         if (!Directions.openOnPhone(this, address)) Toast.makeText(this, "Bu telefonda harita uygulaması yok", Toast.LENGTH_LONG).show()
     }
 
@@ -223,10 +265,16 @@ class MainActivity : Activity() {
 
     // ---------------- Tasarımlar ----------------
 
+    /** Tasarımlar sayfasında açık olan bölüm. */
+    private var mapped = true
+
     private fun designs() {
         page.addView(text("Tasarımlar", 28f, Color.WHITE, true))
         page.addView(text("Dokunduğun tasarım telefonda ve arabada hemen değişir.", 14f, SOFT))
-        for (g in Design.Group.entries) {
+        page.addView(LinearLayout(this).apply {
+            for (m in listOf(true, false)) addView(chip(if (m) "Haritalı" else "Haritasız", mapped == m) { mapped = m; render() }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { if (!m) leftMargin = dp(8) })
+        }, margins(16))
+        for (g in Design.Group.entries.filter { it.map == mapped }) {
             page.addView(text(g.title, 20f, Color.WHITE, true), margins(24))
             Design.entries.filter { it.group == g }.chunked(2).forEach { pair ->
             page.addView(LinearLayout(this).apply {
@@ -326,7 +374,7 @@ class MainActivity : Activity() {
                 settings.map = it
                 settings.mapHint()?.let { s -> Toast.makeText(context, s, Toast.LENGTH_LONG).show() }
             })
-            addView(text("Neon ve Sade büyük rakam tasarımlarında arkaya harita koyar. Dijital kokpit, Tam harita, Gündüz, Buzlu cam ve 3B navigasyon tasarımlarında harita hep açıktır.", 13f, SOFT))
+            addView(text("Yalnızca Neon ve Sade büyük rakam için. Öbür haritalı tasarımlarda harita hep açıktır. Yol tarifi sürerken ikisinde de açılır.", 13f, SOFT))
             val dir = File(cacheDir, "harita")
             val bytes = dir.listFiles()?.sumOf { it.length() } ?: 0L
             if (bytes > 0) {
@@ -355,12 +403,19 @@ class MainActivity : Activity() {
             addView(switch("Hareketli çizgiler", settings.animate) { settings.animate = it })
         }, margins(12))
 
+        page.addView(card {
+            addView(text("Yol tarifi", 17f, Color.WHITE, true))
+            addView(switch("Dönüşleri sesli söyle", !settings.mute) { settings.mute = !it })
+            addView(text("Telefonun Türkçe sesini kullanır, konuşurken müzik kısılır. Canlı trafik bilgisi yoktur.", 13f, SOFT))
+        }, margins(12))
+
         page.addView(voice(), margins(12))
 
         page.addView(
             text(
                 "Hız GPS'ten gelir, arabanın kendi göstergesi esastır. Hız sınırları ve harita OpenStreetMap verisidir " +
                     "(© OpenStreetMap katkıcıları, harita kareleri OpenFreeMap ve OpenMapTiles), eksik ya da eski olabilir; yoldaki levha geçerlidir. Bunlar indirilirken sunucuya tam konumun değil, bulunduğun yaklaşık 2 km'lik kare gider.\n\n" +
+                    "Yol tarifi istediğinde aradığın adres Photon (komoot) sunucusuna, konumun ve hedefin rota için Valhalla (FOSSGIS) sunucusuna gönderilir.\n\n" +
                     "Altayweb · Sürüm ${BuildConfig.VERSION_NAME}", 13f, SOFT
             ), margins(24)
         )

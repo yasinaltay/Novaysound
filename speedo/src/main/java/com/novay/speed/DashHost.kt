@@ -25,9 +25,10 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
     private val settings = Settings(context)
     private val music = MusicLink(context) { publish() }
     private val drive = DriveTracker(context, scope, settings, { mapLayer?.onLocation(it) }) { loc ->
+        val onRoute = Navigator.onFix(loc)
         publish()
         checkOverspeed()
-        mapLayer?.onLocation(loc)
+        mapLayer?.onLocation(onRoute ?: drive.road ?: loc)
     }
 
     private var box: FrameLayout? = null
@@ -45,13 +46,17 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
         if (key != "trip" && key != "trips" && key != "places") applySettings()
     }
 
+    private val navListener: () -> Unit = { applySettings(); publish() }
+
     fun start() {
         if (ticker != null) return
+        Navigator.listen(navListener)
         settings.register(settingsListener)
         ticker = scope.launch {
             while (true) {
                 drive.start()     // izin sonradan verilmiş olabilir
                 music.connect()
+                Navigator.tick(drive.place)
                 publish()
                 delay(1_000)
             }
@@ -59,6 +64,7 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
     }
 
     fun stop() {
+        Navigator.unlisten(navListener)
         settings.unregister(settingsListener)
         ticker?.cancel(); ticker = null
         drive.stop()
@@ -92,8 +98,8 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
         mapLayer?.setVisibleArea(visible)
     }
 
-    fun tapAt(x: Float, y: Float): Boolean = dash?.hit(x, y)?.let { music.tap(it); true } ?: false
-    fun tap(t: Tap) = music.tap(t)
+    fun tapAt(x: Float, y: Float): Boolean = dash?.hit(x, y)?.let { tap(it); true } ?: false
+    fun tap(t: Tap) = when (t) { Tap.STOP -> Navigator.stop(); Tap.MUTE -> Navigator.toggleMute(); else -> music.tap(t) }
     /** Mikrofon düğmesi: "Hey Müzik" demeden komut dinle. */
     fun listen() = music.listen()
 
@@ -111,7 +117,7 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
         val v = dash ?: return
         val b = box ?: return
         val design = design()
-        val wantsMap = settings.mapFor(design)
+        val wantsMap = settings.mapFor(design, Navigator.active)
         v.design = design
         v.animate = settings.animate
         if (wantsMap && mapLayer == null) {
@@ -123,7 +129,8 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
             mapLayer?.setVisibleArea(visible)
             drive.place?.let { mapLayer?.onLocation(it) }
         } else if (!wantsMap) mapLayer?.let { b.removeView(it.view); it.close(); mapLayer = null }
-        mapLayer?.setDesign(design)
+        mapLayer?.setDesign(design, design.light || (design == Design.NAV && daytime))
+        mapLayer?.setRoute(Navigator.route, Navigator.active)
         v.map = mapLayer != null
         drive.wide = mapLayer is RoadMapLayer
     }
@@ -139,13 +146,13 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
 
     private fun publish() {
         record()
-        if (settings.autoDay) isDaytime().let { if (it != daytime) { daytime = it; applySettings() } }
+        isDaytime().let { if (it != daytime) { daytime = it; applySettings() } }
         val m = music.fill(
             DashModel(
                 speed = if (drive.hasFix) drive.speed else 0, hasFix = drive.hasFix, limit = drive.limit.takeIf { drive.hasFix },
                 tripMeters = drive.tripMeters, tripMinutes = drive.tripMinutes,
                 clock = clock.format(Date()), needsPermission = !DriveTracker.hasPermission(context), tolerance = settings.tolerance, heading = drive.heading,
-                history = history.toList()
+                history = history.toList(), day = daytime, nav = Navigator.state()
             )
         )
         dash?.model = m

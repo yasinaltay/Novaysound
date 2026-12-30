@@ -137,7 +137,21 @@ class DriveTracker(
         trip.onFix(loc.latitude, loc.longitude, kmh, System.currentTimeMillis())
         if (now - savedAt > 15_000) { savedAt = now; settings.trip = trip.save() }
         updateLimit(loc, kmh, now)
+        place = loc; road = onRoad(loc)
         onFix(loc)
+    }
+
+    /** GPS birkaç metre şaşar: haritada ok evin değil yolun üstünde dursun. Hız ve yolculuk ham konumdan hesaplanır. */
+    var road: Location? = null
+        private set
+
+    private fun onRoad(loc: Location): Location {
+        val roads = tiles[RoadTile.of(loc.latitude, loc.longitude)]?.roads ?: return loc
+        val bearing = if (loc.hasBearing() && loc.speed > 2.8f) loc.bearing else null
+        // Kavşakta beklerken ok yan yola kaymasın
+        val m = (if (bearing == null) RoadMatcher.match(roads.filter { it.id == roadId }, loc.latitude, loc.longitude, null) else null)
+            ?: RoadMatcher.match(roads, loc.latitude, loc.longitude, bearing, roadId) ?: return loc
+        return Location(loc).apply { latitude = m.lat; longitude = m.lon }
     }
 
     private fun updateLimit(loc: Location, kmh: Float, now: Long) {

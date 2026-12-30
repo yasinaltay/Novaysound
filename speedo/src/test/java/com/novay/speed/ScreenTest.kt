@@ -125,6 +125,8 @@ class ScreenTest {
         assertTrue(Directions.openOnPhone(app.also { shadowOf(it).checkActivities(false) }.let { object : android.content.ContextWrapper(it) { override fun startActivity(i: android.content.Intent) = super.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }, "Köln"))
         assertEquals("google.navigation:q=K%C3%B6ln", shadowOf(app).nextStartedActivity.data.toString())
 
+        assertEquals(Geo.Query("Köln Dom"), Geo.parse("geo:0,0?q=K%C3%B6ln+Dom")); assertEquals(Geo.Point(Hit("Ev", "", 51.7, 10.2)), Geo.parse("geo:0,0?q=51.7,10.2(Ev)"))
+        assertEquals(Geo.Point(Hit("Seçilen yer", "", 51.7, 10.2)), Geo.parse("geo:51.7,10.2")); assertNull(Geo.parse("https://x")); assertNull(Geo.parse("geo:0,0"))
         val car = car()
         val rows = (CarPlacesScreen(car).onGetTemplate() as ListTemplate).singleList!!.items.map { it as Row }
         assertEquals(listOf("Ev", "Göttingen Bahnhof"), rows.map { it.title.toString() })
@@ -140,6 +142,39 @@ class ScreenTest {
             assertEquals(8, j.getInt("version")); assertTrue(j.getJSONArray("layers").length() > 12)
             assertEquals("https://tiles.openfreemap.org/planet", j.getJSONObject("sources").getJSONObject("omt").getString("url"))
         }
+    }
+
+    /** Yol tarifi şeridi her tasarımda: müzik düğmeleri şeridin altında kalmamalı. */
+    @Test fun yolTarifiHerTasarimda() {
+        val nav = NavState(turn = Turn.LEFT, distance = "250 m", street = "Klaus-Groth-Straße", then = Turn.ROUNDABOUT, time = "1 sa 42 dk", rest = "162 km · 22:17")
+        val dir = File("build/ekranlar/yoltarifi").apply { mkdirs() }
+        for (d in Design.entries) for ((w, h) in listOf(1140 to 630, 1600 to 720)) {
+            val v = DashView(app, d, live = false).apply { model = MainActivity.SAMPLE.copy(nav = nav) }
+            v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)); v.layout(0, 0, w, h)
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); v.draw(Canvas(b))
+            File(dir, "${d.key}-$w.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val found = HashSet<Tap>(); val under = DashRenderer.strip(w.toFloat(), h.toFloat())
+            for (y in 0 until h step 6) for (x in 0 until w step 6) v.hit(x.toFloat(), y.toFloat())?.let { found += it; if (it == Tap.PREV) assertTrue("$d", y > under * 0.8) }
+            assertEquals("$d", Tap.entries.toSet(), found)
+        }
+        for (t in Turn.entries) { val b = Bitmap.createBitmap(1140, 630, Bitmap.Config.ARGB_8888); DashRenderer().drawNav(Canvas(b), RectF(0f, 0f, 1140f, 630f), nav.copy(turn = t, exit = 2, then = t)); File(dir, "ok-${t.name}.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+    }
+
+    @Test fun yolTarifiIlerler() {
+        val lat = DoubleArray(21) { 51.70 + minOf(it, 10) * 0.001 }; val lon = DoubleArray(21) { 10.25 + maxOf(0, it - 10) * 0.001 }
+        val bare = Route(lat, lon, emptyList(), listOf(0.0 to 0.0))
+        val r = Route(lat, lon, listOf(Step(Turn.RIGHT, bare.along[10], "Bahnhofstraße"), Step(Turn.ARRIVE, bare.length, "Ev")), listOf(0.0 to 0.0, bare.along[10] to 80.0, bare.length to 140.0))
+        Navigator.start(app, Hit("Ev", "", lat[20], lon[20])); assertTrue(Navigator.state()!!.note.isNotEmpty())
+        Navigator.use(r)
+        fun fix(a: Double, o: Double) = Navigator.onFix(Location("gps").apply { latitude = a; longitude = o; speed = 12f })
+        val on = fix(51.705, 10.25008)!!
+        assertEquals("Ok rotanın üstüne oturur", 10.25, on.longitude, 1e-6)
+        val s = Navigator.state()!!
+        assertEquals(Turn.RIGHT, s.turn); assertEquals("550 m", s.distance); assertEquals("Bahnhofstraße", s.street); assertEquals("2 dk", s.time)
+        assertNull("Rotadan uzakta", fix(51.705, 10.252))
+        fix(51.709, 10.25); fix(51.71, 10.2505); assertEquals(Turn.ARRIVE, Navigator.state()!!.turn)
+        fix(51.71, 10.2550); fix(51.71, 10.2599); assertEquals("Hedefe vardın", Navigator.state()!!.note)
+        Navigator.stop(); assertNull(Navigator.state()); assertTrue(!Navigator.active)
     }
 
     @Test fun simge() {
@@ -161,7 +196,7 @@ class ScreenTest {
             render(d, MainActivity.SAMPLE, w, h, r = r)
             val found = HashMap<Tap, Int>()
             for (y in 0 until h step 4) for (x in 0 until w step 4) r.hit(x.toFloat(), y.toFloat())?.let { found.merge(it, 1, Int::plus) }
-            assertEquals("$d $w", Tap.entries.toSet(), found.keys)
+            assertEquals("$d $w", setOf(Tap.PREV, Tap.PLAY, Tap.NEXT), found.keys)
             // En küçük hedef bile yaklaşık 60 x 60 piksel
             found.forEach { (t, n) -> assertTrue("$d $w $t $n", n * 16 > 1_500) }
             assertNull(r.hit(1f, 1f))
@@ -194,8 +229,8 @@ class ScreenTest {
         assertEquals("Tasarım", rows[0].title.toString())
         assertEquals("Sade büyük rakam", rows[0].texts[0].toString())
         assertEquals(6, rows.size)
-        val groups = (CarDesignScreen(car).onGetTemplate() as ListTemplate).singleList!!.items.map { it as Row }
-        assertEquals(listOf("Göstergeler", "Harita ve yol", "Renkli", "Lüks", "Yeni nesil"), groups.map { it.title.toString() })
+        val groups = (CarDesignScreen(car).onGetTemplate() as ListTemplate).sectionedLists.also { l -> assertEquals(listOf("Haritalı", "Haritasız"), l.map { it.header.toString() }) }.flatMap { it.itemList.items }.map { it as Row }
+        assertEquals(Design.Group.entries.map { it.title }, groups.map { it.title.toString() })
         assertEquals("Seçili: Sade büyük rakam", groups[0].texts[0].toString())
         val all = Design.Group.entries.flatMap { g ->
             val r = (CarDesignGroupScreen(car, g).onGetTemplate() as ListTemplate).singleList!!.items.map { it as Row }
@@ -230,8 +265,12 @@ class ScreenTest {
             File(dir, "${t.ordinal}-${t.name}.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         a.open(MainActivity.Tab.DESIGNS)
-        val cards = walk(content).filter { it.tag is Design }
-        assertEquals(Design.entries.size, cards.size)
+        fun cards() = walk(content).filter { it.tag is Design }
+        val withMap = cards().map { it.tag as Design }
+        assertTrue(withMap.all { it.map != Design.Map.NEVER })
+        walk(content).filterIsInstance<android.widget.TextView>().first { it.text == "Haritasız" }.performClick()
+        val cards = cards()
+        assertTrue(cards.all { (it.tag as Design).map == Design.Map.NEVER }); assertEquals(Design.entries.size, cards.size + withMap.size)
         Settings(a).autoDay = true
         cards.first { it.tag == Design.DIALS }.performClick()
         assertEquals(Design.DIALS, Settings(a).design); assertTrue("Seçim Gündüz ayarına takılmamalı", !Settings(a).autoDay)

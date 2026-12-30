@@ -67,11 +67,24 @@ class CarSurfaceTest {
         }
         // Harita aç/kapa. emulator.sh bu sırada sahte GPS gönderir, yollar internetten iner
         run {
-            for (d in listOf(Design.DAY, Design.FULL, Design.COCKPIT, Design.NEON, Design.BIG, Design.SPATIAL, Design.GLASS)) {
+            for (d in Design.entries.filter { it.map != Design.Map.NEVER }.sortedBy { it != Design.DAY }) {
                 android.util.Log.i("NovayTest", "harita ${d.key}")
                 ins.runOnMainSync { settings.design = d; settings.map = true }
                 Thread.sleep(if (d == Design.DAY) 25_000 else 9_000)
                 save(grab(reader, w, h) ?: error("Harita açıkken çizilmedi"), "harita-${d.key}")
+            }
+            // Gerçek sunucularla yol tarifi: önce adres araması, sonra rota
+            val hits = runCatching { RouteService.search("Seesen Bahnhof", 51.73, 10.25) }
+            android.util.Log.i("NovayTest", "adres: $hits")
+            hits.getOrNull()?.firstOrNull()?.let { h ->
+                ins.runOnMainSync { Navigator.start(app, h) }
+                for (d in listOf(Design.NAV, Design.NEON, Design.CHROME_MAP, Design.SPLIT, Design.DAY, Design.CHROME)) {
+                    ins.runOnMainSync { settings.design = d }
+                    Thread.sleep(if (d == Design.NAV) 20_000 else 6_000)
+                    android.util.Log.i("NovayTest", "yol tarifi ${d.key}: ${Navigator.state()}")
+                    save(grab(reader, w, 720) ?: error("Yol tarifi açıkken çizilmedi"), "yoltarifi-${d.key}")
+                }
+                ins.runOnMainSync { Navigator.stop() }
             }
             ins.runOnMainSync { settings.map = false }
             Thread.sleep(1_000)

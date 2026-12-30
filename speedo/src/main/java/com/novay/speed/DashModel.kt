@@ -5,33 +5,38 @@ import android.content.SharedPreferences
 
 /** Seçilebilen ekran tasarımları, [DeepDesigns] ve [LuxDesigns] çizer. Sıra kayıtlı değil, [key] kayıtlı. */
 enum class Design(val key: String, val title: String, val about: String, val group: Group, val map: Map = Map.NEVER) {
-    NEON("neon", "Neon", "Işıklı dalgalar, parlayan kadran", Group.GAUGE, Map.OPTIONAL),
+    NEON("neon", "Neon", "Işıklı halkalar, parlayan kadran", Group.MAP_DIAL, Map.OPTIONAL),
+    COCKPIT("kokpit", "Dijital kokpit", "Ortada harita, yanlarda hız ve müzik", Group.MAP_DIAL, Map.ALWAYS),
+    CHROME_MAP("kromharita", "Krom harita", "Metal çerçeveli kadran, yanında harita", Group.MAP_DIAL, Map.ALWAYS),
+    LUX_MAP("luksharita", "Lüks harita", "Bakır çerçeveli kadran, yanında harita", Group.MAP_DIAL, Map.ALWAYS),
+    CYBER_MAP("siberharita", "Siber harita", "Turkuaz ışıklı kadran, yanında harita", Group.MAP_DIAL, Map.ALWAYS),
+    BIG("sade", "Sade büyük rakam", "Tek bakışta okunan dev rakam", Group.MAP_DIAL, Map.OPTIONAL),
+    NAV("navigasyon", "Navigasyon", "Navigasyon ekranı, gündüz açık gece koyu", Group.MAP_FULL, Map.ALWAYS),
+    FULL("tamharita", "Tam harita", "Bütün ekran harita, köşede hız", Group.MAP_FULL, Map.ALWAYS),
+    DAY("gunduz", "Gündüz", "Açık renk harita, beyaz paneller", Group.MAP_FULL, Map.ALWAYS),
+    GLASS("buzlucam", "Buzlu cam", "Açık renk harita üstünde cam kadran", Group.MAP_FULL, Map.ALWAYS),
+    SPATIAL("nav3b", "3B navigasyon", "3 boyutlu şehir, pusula ve cam panel", Group.MAP_FULL, Map.ALWAYS),
+    SPLIT("ikibolme", "İki bölme", "Solda hız ve müzik, sağda büyük harita", Group.MAP_FULL, Map.ALWAYS),
     CHROME("krom", "Krom", "Metal çerçeve, karbon zemin, kırmızı ibre", Group.GAUGE),
     DIALS("kadran", "Çift kadran", "Solda şarkı kapağı, sağda ibreli hız", Group.GAUGE),
     ANTIQUE("antika", "Antika", "Ahşap zemin, pirinç çerçeve, krem kadran", Group.GAUGE),
-    BIG("sade", "Sade büyük rakam", "Tek bakışta okunan dev rakam", Group.GAUGE, Map.OPTIONAL),
-    COCKPIT("kokpit", "Dijital kokpit", "Ortada harita, yanlarda hız ve müzik", Group.MAP, Map.ALWAYS),
-    FULL("tamharita", "Tam harita", "Bütün ekran harita, köşede hız", Group.MAP, Map.ALWAYS),
-    DAY("gunduz", "Gündüz", "Açık renk harita, beyaz paneller", Group.MAP, Map.ALWAYS),
-    ROAD("yol", "Gece yolu", "Ay ışığında otoban, akan şeritler", Group.MAP),
-    CITY("sehir", "Gece şehri", "3 boyutlu binalar arasında akan yol", Group.MAP),
-    COVER("kapak", "Kapak", "Renkler çalan şarkının kapağından", Group.COLOR),
-    SUNSET("gunbatimi", "Gün batımı", "80'ler tarzı güneş ve akan neon zemin", Group.COLOR),
-    ELECTRIC("elektrikli", "Elektrikli", "Ortada araba, yanlarda ışıklı çubuklar", Group.COLOR),
-    RETRO("retro", "Retro dijital", "Cam arkasında ışıklı eski usul rakamlar", Group.COLOR),
-    LUX("luks", "Lüks kronometre", "Krom çerçeve, bakır ışıklı kadran", Group.LUXURY),
-    HERITAGE("miras", "Miras GT", "Kök ceviz, altın plaka, analog saat", Group.LUXURY),
-    KINETIC("kinetik", "Kinetik", "Metal rakam, hızla uzayan ışık çizgisi", Group.LUXURY),
-    GLASS("buzlucam", "Buzlu cam", "Açık renk harita üstünde cam kadran", Group.LUXURY, Map.ALWAYS),
-    SPATIAL("nav3b", "3B navigasyon", "3 boyutlu şehir, pusula ve cam panel", Group.NEXT, Map.ALWAYS),
-    PERFORMANCE("performans", "Elektrik performans", "Akan şeritler, ışıklı dilim kadran", Group.NEXT),
-    NIGHT("gecegorusu", "Gece görüşü", "Hilal, tepeler ve bariyerli otoban", Group.NEXT),
-    CYBER("siber", "Siber ekran", "Hız grafiği, pusula, dijital rakam", Group.NEXT);
+    LUX("luks", "Lüks kronometre", "Krom çerçeve, bakır ışıklı kadran", Group.GAUGE),
+    HERITAGE("miras", "Miras GT", "Kök ceviz, altın plaka, analog saat", Group.GAUGE),
+    ROAD("yol", "Gece yolu", "Ay ışığında otoban, akan şeritler", Group.SCENE),
+    CITY("sehir", "Gece şehri", "3 boyutlu binalar arasında akan yol", Group.SCENE),
+    NIGHT("gecegorusu", "Gece görüşü", "Hilal, tepeler ve bariyerli otoban", Group.SCENE),
+    SUNSET("gunbatimi", "Gün batımı", "80'ler tarzı güneş ve akan neon zemin", Group.SCENE),
+    ELECTRIC("elektrikli", "Elektrikli", "Ortada araba, yanlarda ışıklı çubuklar", Group.SCENE),
+    COVER("kapak", "Kapak", "Renkler çalan şarkının kapağından", Group.DIGITAL),
+    RETRO("retro", "Retro dijital", "Cam arkasında ışıklı eski usul rakamlar", Group.DIGITAL),
+    KINETIC("kinetik", "Kinetik", "Metal rakam, hızla uzayan ışık çizgisi", Group.DIGITAL),
+    PERFORMANCE("performans", "Elektrik performans", "Akan şeritler, ışıklı dilim kadran", Group.DIGITAL),
+    CYBER("siber", "Siber ekran", "Hız grafiği, pusula, dijital rakam", Group.DIGITAL);
 
     /** Açık renkli harita isteyen tasarımlar. */
     val light get() = this == DAY || this == GLASS
     /** Haritada sokak adının sığacağı yer var mı? */
-    val names get() = this != NEON && this != BIG
+    val names get() = group != Group.MAP_DIAL || this == COCKPIT
 
     /** Haritada arabanın yeri: görünen alanın genişliğine ve yüksekliğine oranla. */
     val focus: Pair<Float, Float> get() = when (this) {
@@ -39,11 +44,17 @@ enum class Design(val key: String, val title: String, val about: String, val gro
         BIG -> 0.70f to 0.30f
         COCKPIT -> 0.50f to 0.58f
         SPATIAL -> 0.52f to 0.60f
+        CHROME_MAP, LUX_MAP, CYBER_MAP -> 0.27f to 0.32f
+        NAV -> 0.62f to 0.58f
+        SPLIT -> 0.68f to 0.58f
         else -> 0.57f to 0.50f
     }
 
     /** Listede başlıklar. Auto sürüşte 6 satır gösterdiği için her grupta en fazla 6 tasarım olmalı. */
-    enum class Group(val title: String) { GAUGE("Göstergeler"), MAP("Harita ve yol"), COLOR("Renkli"), LUXURY("Lüks"), NEXT("Yeni nesil") }
+    enum class Group(val title: String, val map: Boolean) {
+        MAP_DIAL("Kadranlı harita", true), MAP_FULL("Tam ekran harita", true),
+        GAUGE("İbreli göstergeler", false), SCENE("Yol ve manzara", false), DIGITAL("Dijital ve renkli", false)
+    }
 
     enum class Map { OPTIONAL, ALWAYS, NEVER }
 
@@ -78,7 +89,11 @@ data class DashModel(
     /** Çalan şarkının kapağı; yoksa tasarım kendi resmini çizer. */
     val cover: android.graphics.Bitmap? = null,
     /** Son 2 dakikanın hızı, saniyede bir. */
-    val history: List<Float> = emptyList()
+    val history: List<Float> = emptyList(),
+    /** Güneş var: [Design.NAV] açık renge geçer. */
+    val day: Boolean = false,
+    /** Yol tarifi açıksa üstteki şerit. */
+    val nav: NavState? = null
 ) {
     /** Sınır, uyarı payından fazla aşıldı mı? */
     val over get() = hasFix && limit != null && limit > 0 && speed > limit + tolerance
@@ -131,17 +146,21 @@ class Settings(context: Context) {
         set(v) = prefs.edit().putBoolean("animate", v).apply()
     /** Temaların arkasında harita. */
     var map: Boolean
-        get() = prefs.getBoolean("map", false)
+        get() = prefs.getBoolean("map", true)
         set(v) = prefs.edit().putBoolean("map", v).apply()
+    /** Yol tarifi sesi kapalı mı? */
+    var mute: Boolean
+        get() = prefs.getBoolean("mute", false)
+        set(v) = prefs.edit().putBoolean("mute", v).apply()
     var trip: String?
         get() = prefs.getString("trip", null)
         set(v) = prefs.edit().putString("trip", v).apply()
 
     /** "Arkada harita" açılınca seçili tasarımda harita çıkmayacaksa söylenecek söz. */
-    fun mapHint(): String? = if (map && design.map == Design.Map.NEVER) "${design.title} haritasız bir tasarım. Harita için 3B navigasyon'u seç" else null
+    fun mapHint(): String? = if (map && design.map == Design.Map.NEVER) "${design.title} haritasız bir tasarım. Haritalı bölümünden birini seç" else null
 
-    /** Harita bu tasarımda gösterilecek mi? */
-    fun mapFor(d: Design) = when (d.map) { Design.Map.ALWAYS -> true; Design.Map.NEVER -> false; Design.Map.OPTIONAL -> map }
+    /** Harita bu tasarımda gösterilecek mi? Yol tarifi sürerken rota görünsün diye ayara bakılmaz. */
+    fun mapFor(d: Design, guided: Boolean = false) = when (d.map) { Design.Map.ALWAYS -> true; Design.Map.NEVER -> false; Design.Map.OPTIONAL -> map || guided }
 
     fun register(l: SharedPreferences.OnSharedPreferenceChangeListener) = prefs.registerOnSharedPreferenceChangeListener(l)
     fun unregister(l: SharedPreferences.OnSharedPreferenceChangeListener) = prefs.unregisterOnSharedPreferenceChangeListener(l)

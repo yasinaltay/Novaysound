@@ -44,7 +44,9 @@ data class RoadTile(val y: Int, val x: Int) {
 
 /** Üzerinde gidilen yolu bulur: uzaklık + gidiş yönü. Saf mantık, testlerde doğrudan çağrılır. */
 object RoadMatcher {
-    data class Match(val roadId: Long, val limit: Int?, val name: String = "")
+    data class Match(val roadId: Long, val limit: Int?, val name: String = "",
+        /** Yolun üstünde arabaya en yakın nokta. */
+        val lat: Double = 0.0, val lon: Double = 0.0)
 
     private const val MAX_METERS = 25.0
     private const val M_PER_DEG = 111_320.0
@@ -87,7 +89,7 @@ object RoadMatcher {
                         along -> r.forward
                         else -> r.backward
                     }
-                    best = Match(r.id, limit, r.name)
+                    best = Match(r.id, limit, r.name, lat + (ay + t * dy) / M_PER_DEG, lon + (ax + t * dx) / kx)
                 }
             }
         }

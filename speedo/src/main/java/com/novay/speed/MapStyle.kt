@@ -11,8 +11,18 @@ object MapStyle {
         val ground: String, val green: String, val water: String, val low: String, val high: String,
         val casing: String, val minor: String, val main: String, val fast: String, val fastCasing: String, val rail: String, val text: String, val halo: String
     )
-    private val night = Colors("#101B2D", "#13312F", "#0F3A5E", "#24395A", "#4A6A98", "#0A1220", "#33486B", "#4A6592", "#C08F3F", "#5A421A", "#23324C", "#DCE8F8", "#0A1220")
-    private val day = Colors("#EDF0EE", "#C9E6C2", "#A9D5F0", "#DDE1E4", "#F7F8F9", "#CDD3D6", "#FFFFFF", "#FFFFFF", "#FFD37A", "#DDA23C", "#C2C9CE", "#2A3B52", "#FFFFFF")
+    private val night = Colors("#16404C", "#1C5A4A", "#0E2447", "#1F4A5B", "#336478", "#0C2A34", "#627A9A", "#8297BC", "#E3AA4B", "#6E4F1C", "#3A5F6E", "#F2F7FB", "#0C2A34")
+    private val day = Colors("#E9ECEF", "#BFE5BB", "#8FCDF2", "#DADFE4", "#ECEFF2", "#C1C9D1", "#FFFFFF", "#FFFFFF", "#FFCB5C", "#D9962B", "#B4BCC4", "#2A3B52", "#FFFFFF")
+
+    /** Sürücünün aradığı yerler: haritada simge ve adla gösterilir. */
+    enum class Poi(val key: String, val sign: String, val color: Int, val classes: List<String>) {
+        FUEL("yakit", "⛽", 0xFF1A73E8.toInt(), listOf("fuel")),
+        FOOD("yemek", "🍴", 0xFFF08A24.toInt(), listOf("restaurant", "fast_food", "cafe")),
+        SHOP("market", "🛒", 0xFF2F9E5B.toInt(), listOf("grocery")),
+        HEALTH("saglik", "✚", 0xFFE0433A.toInt(), listOf("hospital", "pharmacy")),
+        STAY("otel", "🛏", 0xFFB653C9.toInt(), listOf("lodging")),
+        TRAIN("istasyon", "🚆", 0xFF4C6FBF.toInt(), listOf("railway"))
+    }
 
     /** Yakınlığa göre üstel büyüyen kalınlık. */
     private fun width(a: Double, b: Double, c: Double) = """["interpolate",["exponential",1.6],["zoom"],11,$a,15,$b,18,$c]"""
@@ -28,7 +38,7 @@ object MapStyle {
         fun fill(id: String, layer: String, color: String, filter: String = "") =
             """{"id":"$id","type":"fill","source":"omt","source-layer":"$layer",$filter"paint":{"fill-color":"$color"}}"""
         return """{"version":8,"name":"Novay","glyphs":"https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
-"sources":{"omt":{"type":"vector","url":"https://tiles.openfreemap.org/planet"}},
+"sources":{"omt":{"type":"vector","url":"https://tiles.openfreemap.org/planet"},"route":{"type":"geojson","data":${Route.EMPTY}}},
 "light":{"anchor":"viewport","color":"#FFFFFF","intensity":${if (light) 0.25 else 0.45},"position":[1.3,210,35]},
 "layers":[
 {"id":"ground","type":"background","paint":{"background-color":"${c.ground}"}},
@@ -43,15 +53,28 @@ ${road("big-edge", big, c.casing, width(3.4, 18.0, 86.0), 9)},
 ${road("fast-edge", fast, c.fastCasing, width(4.4, 21.0, 96.0), 6)},
 ${road("small", small, c.minor, width(0.5, 8.0, 48.0), 13)},
 ${road("mid", mid, c.main, width(1.8, 12.0, 64.0), 11)},
-${road("big", big, if (light) "#FFE7B0" else "#6E86B4", width(2.4, 14.0, 76.0), 9)},
+${road("big", big, if (light) "#FFE7B0" else "#A9B8D6", width(2.4, 14.0, 76.0), 9)},
 ${road("fast", fast, c.fast, width(3.2, 17.0, 86.0), 6)},
 {"id":"buildings","type":"fill-extrusion","source":"omt","source-layer":"building","minzoom":14,"paint":{
 "fill-extrusion-color":["interpolate",["linear"],["coalesce",["get","render_height"],6],0,"${c.low}",40,"${c.high}"],
-"fill-extrusion-height":["interpolate",["linear"],["zoom"],14,0,15,["*",1.25,["coalesce",["get","render_height"],6]]],
-"fill-extrusion-base":["coalesce",["get","render_min_height"],0],"fill-extrusion-opacity":0.92}},
+"fill-extrusion-height":["interpolate",["linear"],["zoom"],14,0,15,["*",0.7,["coalesce",["get","render_height"],6]]],
+"fill-extrusion-base":["coalesce",["get","render_min_height"],0],"fill-extrusion-opacity":0.8}},
+{"id":"route-edge","type":"line","source":"route","layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"${if (light) "#1550B8" else "#0B7FA0"}","line-width":["interpolate",["linear"],["zoom"],10,7,15,15,17,24]}},
+{"id":"route","type":"line","source":"route","layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"${if (light) "#2B7BFF" else "#22D3F5"}","line-width":["interpolate",["linear"],["zoom"],10,4.5,15,10,17,17]}},
 {"id":"names","type":"symbol","source":"omt","source-layer":"transportation_name","minzoom":14,
-"layout":{"symbol-placement":"line","text-field":["get","name"],"text-font":["Noto Sans Regular"],"text-size":["interpolate",["linear"],["zoom"],14,11,18,17]},
-"paint":{"text-color":"${c.text}","text-halo-color":"${c.halo}","text-halo-width":1.6}}
+"layout":{"symbol-placement":"line","text-field":["get","name"],"text-font":["Noto Sans Regular"],"text-size":["interpolate",["linear"],["zoom"],14,12,18,20]},
+"paint":{"text-color":"${c.text}","text-halo-color":"${c.halo}","text-halo-width":1.8}},
+{"id":"numbers","type":"symbol","source":"omt","source-layer":"transportation_name","minzoom":10,"filter":["all",["has","ref"],["match",["get","class"],["motorway","trunk","primary"],true,false]],
+"layout":{"symbol-placement":"line","symbol-spacing":420,"text-rotation-alignment":"viewport","icon-rotation-alignment":"viewport","text-pitch-alignment":"viewport","text-field":["get","ref"],"text-font":["Noto Sans Regular"],"text-size":13,
+"icon-image":["match",["get","class"],"motorway","levha-a","levha"],"icon-text-fit":"both","icon-text-fit-padding":[3,6,3,6]},
+"paint":{"text-color":["match",["get","class"],"motorway","#FFFFFF","#2B2612"]}},
+{"id":"places","type":"symbol","source":"omt","source-layer":"poi","minzoom":15,"filter":["all",["has","name"],["match",["get","class"],[${Poi.entries.flatMap { it.classes }.joinToString(",") { "\"$it\"" }}],true,false]],
+"layout":{"icon-image":["match",["get","class"],${Poi.entries.joinToString(",") { p -> "[" + p.classes.joinToString(",") { "\"$it\"" } + "],\"${p.key}\"" }},""],"icon-size":1,"symbol-sort-key":["coalesce",["get","rank"],99],
+"text-field":["get","name"],"text-font":["Noto Sans Regular"],"text-size":12,"text-anchor":"top","text-offset":[0,1.2],"text-max-width":8,"text-optional":true,"icon-padding":14},
+"paint":{"text-color":"${c.text}","text-halo-color":"${c.halo}","text-halo-width":1.5}},
+{"id":"towns","type":"symbol","source":"omt","source-layer":"place","maxzoom":15,"filter":["match",["get","class"],["city","town","village"],true,false],
+"layout":{"text-field":["get","name"],"text-font":["Noto Sans Regular"],"text-size":["match",["get","class"],"city",20,"town",17,14]},
+"paint":{"text-color":"${c.text}","text-halo-color":"${c.halo}","text-halo-width":1.8}}
 ]}"""
     }
 }
