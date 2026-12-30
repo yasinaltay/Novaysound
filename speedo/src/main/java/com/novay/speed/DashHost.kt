@@ -114,8 +114,11 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
         val wantsMap = settings.mapFor(design)
         v.design = design
         v.animate = settings.animate
+        // Panoramada harita dar bir şerittir: Google yazısı kapanacağı için orada hep OpenStreetMap kullanılır
+        val google = BuildConfig.HAS_MAPS && design != Design.PANORAMA
+        mapLayer?.takeIf { it is MapLayer != google }?.let { b.removeView(it.view); it.close(); mapLayer = null }
         if (wantsMap && mapLayer == null) {
-            mapLayer = runCatching { if (BuildConfig.HAS_MAPS) MapLayer(b.context, design) else RoadMapLayer(b.context, design, { drive.loaded }, { drive.street }) }
+            mapLayer = runCatching { if (google) MapLayer(b.context, design) else RoadMapLayer(b.context, design, { drive.loaded }, { drive.street }) }
                 .onFailure { Log.e("NovayHiz", "Harita açılamadı", it) }.getOrNull()
                 ?.also { b.addView(it.view, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
             mapLayer?.setVisibleArea(visible)
@@ -132,7 +135,7 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
             DashModel(
                 speed = if (drive.hasFix) drive.speed else 0, hasFix = drive.hasFix, limit = drive.limit.takeIf { drive.hasFix },
                 tripMeters = drive.tripMeters, tripMinutes = drive.tripMinutes,
-                clock = clock.format(Date()), needsPermission = !DriveTracker.hasPermission(context), tolerance = settings.tolerance
+                clock = clock.format(Date()), needsPermission = !DriveTracker.hasPermission(context), tolerance = settings.tolerance, heading = drive.heading
             )
         )
         dash?.model = m

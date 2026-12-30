@@ -131,13 +131,17 @@ class RoadMapLayer(
         val u = a.width() / 380f
         val moving = step()
         if (ready) {
+            // DashRenderer sahnesinin ölçüleri: harita penceresi ve pusulanın ortası birebir tutsun
+            val sceneBottom = a.height() - DashView.LOGO_DP * resources.displayMetrics.density
             val (fx, fy) = when (design) {
                 Design.WAVES -> 0.30f to 0.17f
                 Design.ROAD -> 0.50f to 0.50f
                 Design.DIALS -> 0.50f to 0.50f
                 Design.BIG -> 0.69f to 0.42f
                 Design.DAY -> 0.62f to 0.50f
-                Design.FULL, Design.CARDS, Design.RETRO -> 0.56f to 0.52f
+                Design.COMPASS -> 0.50f to sceneBottom / 2 / a.height()
+                Design.PANORAMA -> 0.50f to (sceneBottom - DashRenderer.panoramaShift(a.width().toFloat(), sceneBottom)) / 2 / a.height()
+                else -> 0.56f to 0.52f
             }
             val x = a.left + a.width() * fx
             val y = a.top + a.height() * fy
@@ -149,7 +153,9 @@ class RoadMapLayer(
             car(canvas, col, x, y, u)
         }
         text.textAlign = Paint.Align.LEFT; text.textSize = 9.5f * u; text.color = (col.text and 0xFFFFFF) or (0xB0 shl 24)
-        canvas.drawText("© OpenStreetMap", a.left + 8f * u, a.bottom - 5f * u, text)
+        val creditY = if (design != Design.PANORAMA) a.bottom - 5f * u
+            else a.top + DashRenderer.panoramaBottom(a.width().toFloat(), a.height() - DashView.LOGO_DP * resources.displayMetrics.density) - 5f * u
+        canvas.drawText("© OpenStreetMap", a.left + 8f * u, creditY, text)
         text.textAlign = Paint.Align.CENTER
         if (moving) postInvalidateDelayed(40) else lastFrame = 0L
     }

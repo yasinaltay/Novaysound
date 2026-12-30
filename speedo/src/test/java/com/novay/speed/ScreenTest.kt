@@ -95,7 +95,7 @@ class ScreenTest {
         for (d in Design.entries.filter { it.map != Design.Map.NEVER }) for ((w, h) in listOf(1140 to 630, 1400 to 620)) {
             val map = RoadMapLayer(app, d, { mapOf(t to data) }, { "Bahnhofstraße" })
             val dash = DashView(app, d, live = false).apply {
-                model = MainActivity.SAMPLE.copy(speed = 48, limit = 50, voice = if (w == 1400) "Seni dinliyorum…" else "", listening = w == 1400); this.map = true
+                model = MainActivity.SAMPLE.copy(speed = 48, limit = 50, heading = 20f, voice = if (w == 1400) "Seni dinliyorum…" else "", listening = w == 1400); this.map = true
             }
             for (v in listOf<View>(map, dash)) { v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)); v.layout(0, 0, w, h) }
             map.onLocation(Location("gps").apply { latitude = lat; longitude = lon; speed = 13.3f; bearing = 20f })
@@ -147,14 +147,17 @@ class ScreenTest {
         val rows = main.singleList!!.items.map { it as Row }
         assertEquals("Tasarım", rows[0].title.toString())
         assertEquals("Sade büyük rakam", rows[0].texts[0].toString())
-        val designs = CarDesignScreen(car).onGetTemplate() as ListTemplate
-        val d = designs.singleList!!.items.map { it as Row }
-        assertEquals(6, d.size)
-        assertEquals("Diğer tasarımlar", d[5].title.toString())
-        val rest = (CarDesignScreen(car, 5).onGetTemplate() as ListTemplate).singleList!!.items.map { (it as Row).title.toString() }
-        assertEquals(listOf("Tam harita", "Kartlar", "Retro dijital"), rest)
         assertEquals(6, rows.size)
-        assertEquals("Seçili", d[3].texts[0].toString())
+        val groups = (CarDesignScreen(car).onGetTemplate() as ListTemplate).singleList!!.items.map { it as Row }
+        assertEquals(listOf("Göstergeler", "Harita ve yol", "Renkli"), groups.map { it.title.toString() })
+        assertEquals("Seçili: Sade büyük rakam", groups[0].texts[0].toString())
+        val all = Design.Group.entries.flatMap { g ->
+            val r = (CarDesignGroupScreen(car, g).onGetTemplate() as ListTemplate).singleList!!.items.map { it as Row }
+            assertTrue("$g sürüşte sığmaz: ${r.size}", r.size <= 6)
+            r
+        }
+        assertEquals(Design.entries.map { it.title }.toSet(), all.map { it.title.toString() }.toSet())
+        assertEquals("Sade büyük rakam", all.single { it.texts[0].toString() == "Seçili" }.title.toString())
     }
 
     /** Her sekme gerçek telefon genişliğinde çizilir ve kaydedilir. */

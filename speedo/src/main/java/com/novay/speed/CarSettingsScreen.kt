@@ -2,7 +2,6 @@ package com.novay.speed
 
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
-import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
@@ -21,7 +20,7 @@ class CarSettingsScreen(carContext: CarContext) : Screen(carContext) {
         val list = ItemList.Builder()
         list.addItem(
             Row.Builder().setTitle("Tasarım").addText(settings.design.title).setBrowsable(true)
-                .setOnClickListener { screenManager.pushForResult(CarDesignScreen(carContext)) { invalidate() } }.build()
+                .setOnClickListener { screenManager.push(CarDesignScreen(carContext)) }.build()
         )
         list.addItem(toggle("Arkada harita", settings.map) { settings.map = it })
         list.addItem(toggle("Hız uyarı sesi", settings.warn) { settings.warn = it })
@@ -41,28 +40,36 @@ class CarSettingsScreen(carContext: CarContext) : Screen(carContext) {
         Row.Builder().setTitle(title).setToggle(Toggle.Builder { set(it) }.setChecked(on).build()).build()
 }
 
-class CarDesignScreen(carContext: CarContext, private val from: Int = 0) : Screen(carContext) {
+/** Tasarım grupları: Auto sürüşte kısa liste ve az adım istediği için sayfa sayfa değil gruplu. */
+class CarDesignScreen(carContext: CarContext) : Screen(carContext) {
     private val settings = Settings(carContext)
 
     override fun onGetTemplate(): Template {
         val list = ItemList.Builder()
-        // Auto sürüşte listeyi kısa tutar (en az 6 satır): gerisi ikinci sayfada
-        val limit = runCatching {
-            carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
-        }.getOrDefault(6)
-        val rest = Design.entries.drop(from)
-        val shown = if (rest.size <= limit) rest else rest.take(limit - 1)
-        shown.forEach { d ->
+        Design.Group.entries.forEach { g ->
+            val names = Design.entries.filter { it.group == g }
             list.addItem(
-                Row.Builder().setTitle(d.title).addText(if (d == settings.design) "Seçili" else d.about)
-                    .setOnClickListener { settings.design = d; setResult(d.key); screenManager.popToRoot() }.build()
+                Row.Builder().setTitle(g.title)
+                    .addText(if (settings.design.group == g) "Seçili: ${settings.design.title}" else "${names.size} tasarım").setBrowsable(true)
+                    .setOnClickListener { screenManager.push(CarDesignGroupScreen(carContext, g)) }.build()
             )
         }
-        if (shown.size < rest.size) list.addItem(
-            Row.Builder().setTitle("Diğer tasarımlar").setBrowsable(true)
-                .setOnClickListener { screenManager.push(CarDesignScreen(carContext, from + shown.size)) }.build()
-        )
         return ListTemplate.Builder().setTitle("Tasarım").setHeaderAction(Action.BACK).setSingleList(list.build()).build()
+    }
+}
+
+class CarDesignGroupScreen(carContext: CarContext, private val group: Design.Group) : Screen(carContext) {
+    private val settings = Settings(carContext)
+
+    override fun onGetTemplate(): Template {
+        val list = ItemList.Builder()
+        Design.entries.filter { it.group == group }.forEach { d ->
+            list.addItem(
+                Row.Builder().setTitle(d.title).addText(if (d == settings.design) "Seçili" else d.about)
+                    .setOnClickListener { settings.design = d; screenManager.popToRoot() }.build()
+            )
+        }
+        return ListTemplate.Builder().setTitle(group.title).setHeaderAction(Action.BACK).setSingleList(list.build()).build()
     }
 }
 

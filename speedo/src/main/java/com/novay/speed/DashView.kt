@@ -20,6 +20,12 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
     private var lastFrame = 0L
     private var time = 0f
     private var road = 0f
+    /** Son 2 dakikanın hızı, saniyede bir. Önizlemede örnek bir çizgi. */
+    private var history = if (live) FloatArray(0) else FloatArray(HISTORY) { i ->
+        (62 + 24 * kotlin.math.sin(i / 17f) + 9 * kotlin.math.sin(i / 5f) + i * 0.12f).coerceAtLeast(0f)
+    }
+    private var historyAt = 0L
+    private var heading: Float? = null
 
     var design = design
         set(v) { field = v; invalidate() }
@@ -31,6 +37,13 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
         set(v) {
             // GPS gelince ibre sıfırdan değil, gerçek hızdan başlasın
             if (!live || (v.hasFix && !field.hasFix)) speed.jump(v.speed.toFloat())
+            if (live && v.hasFix) {
+                val now = SystemClock.uptimeMillis()
+                if (now - historyAt >= 950) {
+                    historyAt = now
+                    history = if (history.size < HISTORY) history + v.speed.toFloat() else history.copyOfRange(1, HISTORY) + v.speed.toFloat()
+                }
+            }
             if (field != v) { field = v; invalidate() }
         }
 
@@ -53,6 +66,7 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
         if (hearing) time = (time + dt) % 1000f
         val flowing = live && animate && when (design) {
             Design.WAVES -> model.playing
+            Design.STARS, Design.WATER -> speed.value > 0.5f
             Design.ROAD, Design.DAY, Design.FULL -> !map && speed.value > 0.5f
             else -> false
         }
@@ -60,10 +74,22 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
             time = (time + dt) % 1000f
             road = (road + dt * speed.value / 45f) % 1f
         }
-        renderer.draw(canvas, area, design, model, speed.value, time, road, map)
+        val turning = turn(dt)
+        renderer.draw(canvas, area, design, model, speed.value, time, road, map, heading, history)
 
-        if (live && (settling || moving || flowing || hearing)) postInvalidateDelayed(FRAME_MS)
+        if (live && (settling || moving || flowing || hearing || turning)) postInvalidateDelayed(FRAME_MS)
         else lastFrame = 0L // sonraki çizim uzun aradan sonra: geçen süre sayılmasın
+    }
+
+    /** Pusula yumuşak dönsün; 350°'den 10°'ye kısa yoldan. */
+    private fun turn(dt: Float): Boolean {
+        val to = model.heading
+        val from = heading
+        if (to == null || from == null || !live) { heading = to; return false }
+        val d = ((to - from + 540f) % 360f) - 180f
+        if (abs(d) < 0.3f) { heading = to; return false }
+        heading = (from + d * (1f - exp(-5f * dt)) + 360f) % 360f
+        return true
     }
 
     /** Üstteki düğmeler çıkıp kaybolunca tasarım zıplamasın, kayarak yer değiştirsin. */
@@ -80,6 +106,7 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
     }
 
     companion object {
+        private const val HISTORY = 120
         private const val FRAME_MS = 33L
         /** Harita açıkken Google yazısı görünür kalmalı: altta bu kadar yer boş bırakılır. */
         const val LOGO_DP = 26f

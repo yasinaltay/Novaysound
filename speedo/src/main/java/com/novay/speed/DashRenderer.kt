@@ -27,6 +27,13 @@ class DashRenderer {
         const val MIN_H = 210f
         const val SCALE_MAX = 240f
         /** Hızın kadrandaki açısı: 0 sol altta (135°), 240 sağ altta (405°). */
+        /** Panorama: üst ve alt şeridin sahne birimi olarak yüksekliği. */
+        private const val PAN_TOP = 58f
+        private const val PAN_BOTTOM = 60f
+        private fun sceneScale(w: Float, h: Float) = max(0.01f, min(w / MIN_W, h / MIN_H))
+        fun panoramaBottom(w: Float, h: Float) = h - PAN_BOTTOM * sceneScale(w, h)
+        /** Harita şeridinin ortası sahnenin ortasından ne kadar yukarıda (iki katı). */
+        fun panoramaShift(w: Float, h: Float) = (PAN_BOTTOM - PAN_TOP) * sceneScale(w, h) + 16f * sceneScale(w, h)
         fun angle(speed: Float) = 135f + (speed / SCALE_MAX).coerceIn(0f, 1f) * 270f
     }
 
@@ -71,9 +78,10 @@ class DashRenderer {
 
     /**
      * [area] ekranın kapanmayan kısmı, [speed] yumuşatılmış hız, [time] saniye (çizgilerin hareketi),
-     * [road] 0-1 arası yol çizgisi konumu, [map] arkada harita var.
+     * [road] 0-1 arası yol çizgisi konumu, [map] arkada harita var, [heading] yumuşatılmış yön, [history] saniye saniye hız.
      */
-    fun draw(c: Canvas, area: RectF, design: Design, m: DashModel, speed: Float, time: Float, road: Float, map: Boolean) {
+    fun draw(c: Canvas, area: RectF, design: Design, m: DashModel, speed: Float, time: Float, road: Float, map: Boolean,
+             heading: Float? = m.heading, history: FloatArray = FloatArray(0)) {
         scale = max(0.01f, min(area.width() / MIN_W, area.height() / MIN_H))
         left = area.left; top = area.top
         w = area.width() / scale; h = area.height() / scale
@@ -88,9 +96,18 @@ class DashRenderer {
             Design.FULL -> Color.parseColor("#1A222C")
             Design.CARDS -> Color.parseColor("#0B0F14")
             Design.RETRO -> Color.parseColor("#04110F")
+            Design.COCKPIT -> Color.parseColor("#0A1020")
+            Design.GRAPH -> Color.parseColor("#0C1014")
+            Design.ANTIQUE -> Color.parseColor("#2A1D14")
+            Design.WATER -> Color.parseColor("#061826")
+            Design.STARS -> Color.parseColor("#05060F")
+            Design.LED -> Color.parseColor("#0A0A0A")
+            Design.POSTER -> if (m.over) Color.parseColor("#FFD400") else Color.parseColor("#FF6A2B")
+            Design.SIGN -> Color.parseColor("#10151B")
+            Design.COMPASS, Design.PANORAMA -> Color.parseColor("#1A222C")
         }
         // Bu tasarımlarda bilgiler kendi zemininde durur: harita karartılmaz
-        if (map && (design == Design.DAY || design == Design.FULL)) Unit else if (map) c.drawColor(alpha(back, 0x59)) else c.drawColor(back)
+        if (map && (design == Design.DAY || design.map == Design.Map.ALWAYS)) Unit else if (map) c.drawColor(alpha(back, 0x59)) else c.drawColor(back)
 
         c.save()
         c.translate(left, top)
@@ -104,6 +121,16 @@ class DashRenderer {
             Design.FULL -> full(c, m, speed, road, map)
             Design.CARDS -> cards(c, m, speed)
             Design.RETRO -> retro(c, m, speed)
+            Design.COCKPIT -> cockpit(c, m, speed, heading)
+            Design.GRAPH -> graph(c, m, speed, history)
+            Design.ANTIQUE -> antique(c, m, speed)
+            Design.WATER -> water(c, m, speed, time)
+            Design.STARS -> stars(c, m, speed, road)
+            Design.LED -> led(c, m, speed)
+            Design.POSTER -> poster(c, m, speed)
+            Design.SIGN -> board(c, m, speed)
+            Design.COMPASS -> compass(c, m, speed, road, map, heading)
+            Design.PANORAMA -> panorama(c, m, speed, road, map)
         }
         if (m.voice.isNotEmpty()) voice(c, m, time)
         c.restore()
@@ -463,6 +490,324 @@ class DashRenderer {
         }
         seg('a', 6f, 0f, 42f, 7f); seg('g', 6f, 30f, 42f, 37f); seg('d', 6f, 60f, 42f, 67f)
         seg('f', -2f, 4f, 5f, 32f); seg('b', 43f, 4f, 50f, 32f); seg('e', -2f, 35f, 5f, 63f); seg('c', 43f, 35f, 50f, 63f)
+    }
+
+    // ---------------- 9. Kokpit ----------------
+
+    private fun cockpit(c: Canvas, m: DashModel, speed: Float, heading: Float?) {
+        val green = Color.parseColor("#7CFFB2")
+        val dim = Color.parseColor("#3E7F66")
+        val mid = w / 2
+        // Yön şeridi
+        c.save(); c.clipRect(mid - 100f, 0f, mid + 100f, 44f)
+        if (heading != null) {
+            val first = (heading / 15f).toInt() - 5
+            for (i in first..first + 11) {
+                val x = mid + (i * 15f - heading) * 1.7f
+                val deg = ((i * 15) % 360 + 360) % 360
+                line.color = if (deg % 90 == 0) green else dim; line.strokeWidth = 1.5f
+                c.drawLine(x, 34f, x, if (deg % 45 == 0) 26f else 30f, line)
+                if (deg % 45 == 0) label(c, directions[deg / 45], x, 20f, 12f, if (deg % 90 == 0) green else soft, Paint.Align.CENTER, medium)
+            }
+        } else label(c, "Yön için hareket et", mid, 26f, 12f, soft, Paint.Align.CENTER)
+        c.restore()
+        path.rewind(); path.moveTo(mid, 38f); path.lineTo(mid - 6f, 46f); path.lineTo(mid + 6f, 46f); path.close()
+        fill.color = orange; c.drawPath(path, fill)
+        // Hız şeridi
+        val bottom = h - 56f
+        val cy = (50f + bottom) / 2
+        fill.color = Color.parseColor("#111A30"); c.drawRect(14f, 14f, 78f, bottom, fill)
+        c.save(); c.clipRect(14f, 14f, 100f, bottom)
+        val from = (speed / 10f).toInt() - 6
+        for (i in from..from + 12) {
+            if (i < 0) continue
+            val y = cy - (i * 10f - speed) * 2.2f
+            line.color = if (m.limit != null && m.limit > 0 && i * 10 > m.limit) red else dim; line.strokeWidth = 1.5f
+            c.drawLine(78f, y, if (i % 2 == 0) 66f else 71f, y, line)
+            if (i % 2 == 0) label(c, (i * 10).toString(), 60f, y + 4.5f, 13f, soft, Paint.Align.RIGHT)
+        }
+        c.restore()
+        path.rewind(); path.moveTo(80f, cy); path.lineTo(92f, cy - 7f); path.lineTo(92f, cy + 7f); path.close()
+        fill.color = if (m.over) red else orange; c.drawPath(path, fill)
+
+        label(c, if (m.hasFix) speed.roundToInt().toString() else "–", mid, cy + 28f, 78f, if (m.over) redSoft else green, Paint.Align.CENTER, medium)
+        label(c, if (m.hasFix) "km/h" else "GPS bekleniyor", mid, cy + 46f, 12f, soft, Paint.Align.CENTER)
+        line.color = dim; line.strokeWidth = 2f
+        for (s in intArrayOf(-1, 1)) {
+            val x = mid + s * 84f
+            c.drawLine(x, cy - 34f, x, cy + 34f, line); c.drawLine(x, cy - 34f, x - s * 10f, cy - 34f, line); c.drawLine(x, cy + 34f, x - s * 10f, cy + 34f, line)
+        }
+        sign(c, m, w - 36f, 42f, 22f)
+        label(c, Format.km(m.tripMeters), w - 14f, cy + 14f, 14f, white, Paint.Align.RIGHT, medium)
+        label(c, Format.minutes(m.tripMinutes), w - 14f, cy + 30f, 11.5f, soft, Paint.Align.RIGHT)
+        c.drawLine(14f, h - 48f, w - 14f, h - 48f, line)
+        music(c, m, 14f, h - 26f, white, soft, green)
+    }
+
+    private val directions = arrayOf("K", "KD", "D", "GD", "G", "GB", "B", "KB")
+
+    /** Altta tek satır müzik: solda ad, sağda düğmeler. [y] satırın ortası. */
+    private fun music(c: Canvas, m: DashModel, x: Float, y: Float, color: Int, second: Int, buttons: Int, face: Typeface = medium) {
+        val room = w - x - 160f
+        label(c, m.title, x, y, 14.5f, color, face = face, max = room)
+        label(c, m.subtitle, x, y + 15f, 11.5f, second, face = if (face === medium) Typeface.DEFAULT else face, max = room)
+        controls(c, m, w - 78f, y + 1f, 46f, false, buttons)
+    }
+
+    // ---------------- 10. Hız grafiği ----------------
+
+    private val dash = android.graphics.DashPathEffect(floatArrayOf(6f, 5f), 0f)
+
+    private fun graph(c: Canvas, m: DashModel, speed: Float, history: FloatArray) {
+        val teal = Color.parseColor("#4FD1BD")
+        val color = if (m.over) red else teal
+        val base = h - 58f; val top = 84f
+        val limit = m.limit?.takeIf { it > 0 }
+        val most = max(max(60f, (history.maxOrNull() ?: 0f) * 1.1f), (limit ?: 0) * 1.15f)
+        fun y(v: Float) = base - (base - top) * (v / most).coerceIn(0f, 1f)
+        line.strokeWidth = 1f; line.color = Color.parseColor("#26313B")
+        c.drawLine(0f, base, w, base, line)
+        if (history.size > 1) {
+            // Son değer sağ kenardan biraz içeride
+            val step = (w - 30f) / 119f
+            val x0 = w - 24f - (history.size - 1) * step
+            path.rewind()
+            history.forEachIndexed { i, v -> if (i == 0) path.moveTo(x0, y(v)) else path.lineTo(x0 + i * step, y(v)) }
+            line.color = color; line.strokeWidth = 3f; line.strokeJoin = Paint.Join.ROUND
+            c.drawPath(path, line)
+            path.lineTo(w - 24f, base); path.lineTo(x0, base); path.close()
+            fill.color = alpha(color, 0x38); c.drawPath(path, fill)
+            fill.color = white; c.drawCircle(w - 24f, y(history.last()), 5f, fill)
+        } else label(c, "Sürmeye başlayınca hız çizgisi burada görünür", w / 2, (base + top) / 2, 12f, muted, Paint.Align.CENTER, max = w - 30f)
+        if (limit != null) {
+            line.color = red; line.strokeWidth = 1.5f; line.pathEffect = dash
+            c.drawLine(0f, y(limit.toFloat()), w, y(limit.toFloat()), line)
+            line.pathEffect = null
+        }
+        number(c, m, speed, 16f, 58f, 60f, Paint.Align.LEFT, medium)
+        val end = 24f + text.measureText(if (m.hasFix) speed.roundToInt().toString() else "–")
+        label(c, if (m.hasFix) "km/h" else "GPS bekleniyor", end, 58f, 14f, muted)
+        label(c, "Son 2 dakika", end, 38f, 12f, teal)
+        sign(c, m, w - 36f, 36f, 22f)
+        label(c, Format.km(m.tripMeters), w - 72f, 32f, 14f, white, Paint.Align.RIGHT, medium)
+        label(c, Format.minutes(m.tripMinutes), w - 72f, 48f, 11.5f, muted, Paint.Align.RIGHT)
+        music(c, m, 16f, h - 32f, white, muted, white)
+    }
+
+    // ---------------- 11. Antika ----------------
+
+    private fun antique(c: Canvas, m: DashModel, speed: Float) {
+        val ivory = Color.parseColor("#F3E7CC"); val brass = Color.parseColor("#B08D4F"); val ink = Color.parseColor("#3B2A1A"); val wine = Color.parseColor("#9B1C1C")
+        val serif = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        val cy = h / 2; val cx = 112f; val r = 98f
+        fill.color = Color.parseColor("#6E5426"); c.drawCircle(cx, cy, r, fill)
+        fill.color = brass; c.drawCircle(cx, cy, r - 2f, fill)
+        fill.color = ivory; c.drawCircle(cx, cy, r - 9f, fill)
+        line.strokeCap = Paint.Cap.BUTT
+        for (s in 0..240 step 10) {
+            val a = angle(s.toFloat()) * PI.toFloat() / 180f; val major = s % 20 == 0
+            line.color = ink; line.strokeWidth = if (major) 2f else 1f
+            c.drawLine(cx + 84f * cos(a), cy + 84f * sin(a), cx + (if (major) 74f else 79f) * cos(a), cy + (if (major) 74f else 79f) * sin(a), line)
+            if (s % 40 == 0) label(c, s.toString(), cx + 60f * cos(a), cy + 60f * sin(a) + 4.5f, 13f, ink, Paint.Align.CENTER, serif)
+        }
+        line.strokeCap = Paint.Cap.ROUND
+        label(c, "km/h", cx, cy - 26f, 12f, ink, Paint.Align.CENTER, serif)
+        // Rakam penceresi
+        fill.color = ink; oval.set(cx - 27f, cy + 28f, cx + 27f, cy + 56f); c.drawRoundRect(oval, 5f, 5f, fill)
+        label(c, if (m.hasFix) speed.roundToInt().toString() else "–", cx, cy + 50f, 22f, if (m.over) redSoft else ivory, Paint.Align.CENTER, serif)
+        val a = angle(speed) * PI.toFloat() / 180f
+        line.color = wine; line.strokeWidth = 4f
+        c.drawLine(cx - 16f * cos(a), cy - 16f * sin(a), cx + 74f * cos(a), cy + 74f * sin(a), line)
+        fill.color = brass; c.drawCircle(cx, cy, 9f, fill); fill.color = ink; c.drawCircle(cx, cy, 4f, fill)
+
+        val l = 224f; val t = cy - 22f
+        label(c, if (m.hasFix) Format.km(m.tripMeters) else "GPS bekleniyor", l + 4f, cy - 62f, if (m.hasFix) 18f else 13f, ivory, face = serif)
+        label(c, Format.minutes(m.tripMinutes), l + 4f, cy - 44f, 13f, Color.parseColor("#D8C49A"), face = Typeface.SERIF)
+        sign(c, m, w - 36f, cy - 64f, 22f)
+        fill.color = brass; oval.set(l, t, w - 12f, cy + 92f); c.drawRoundRect(oval, 8f, 8f, fill)
+        fill.color = ivory; oval.set(l + 3f, t + 3f, w - 15f, cy + 89f); c.drawRoundRect(oval, 6f, 6f, fill)
+        val mid = (l + w - 12f) / 2; val room = w - l - 34f
+        label(c, m.title, mid, t + 32f, 16f, ink, Paint.Align.CENTER, serif, room)
+        label(c, m.subtitle, mid, t + 51f, 12.5f, Color.parseColor("#6B5136"), Paint.Align.CENTER, Typeface.SERIF, room)
+        controls(c, m, mid, t + 84f, 46f, false, ink)
+    }
+
+    // ---------------- 12. Su ----------------
+
+    private fun water(c: Canvas, m: DashModel, speed: Float, time: Float) {
+        val back = if (m.over) Color.parseColor("#7A2222") else Color.parseColor("#0F4F7A")
+        val front = if (m.over) Color.parseColor("#A32D2D") else Color.parseColor("#1669A0")
+        // 180 km/h'de ekran neredeyse dolu
+        val level = h - (0.10f + 0.82f * (speed / 180f).coerceIn(0f, 1f)) * h
+        for (k in 0..1) {
+            path.rewind(); path.moveTo(-w, 2 * h)
+            var x = -w
+            while (x <= 2 * w) {
+                path.lineTo(x, level + (if (k == 0) -7f else 4f) + 6f * sin(x / 42f + time * (if (k == 0) 1.7f else -2.3f)) + 3f * sin(x / 19f + time * 2.9f + k))
+                x += 6f
+            }
+            path.lineTo(2 * w, 2 * h); path.close()
+            fill.color = if (k == 0) back else front; c.drawPath(path, fill)
+        }
+        val oy = (h - MIN_H) / 2
+        label(c, if (m.hasFix) speed.roundToInt().toString() else "–", w / 2, oy + 118f, 104f, white, Paint.Align.CENTER, medium)
+        label(c, if (m.hasFix) "km/h" else "GPS bekleniyor", w / 2, oy + 138f, 14f, white, Paint.Align.CENTER)
+        sign(c, m, w - 38f, 38f, 23f)
+        label(c, Format.km(m.tripMeters), 16f, 32f, 16f, white, face = medium)
+        label(c, Format.minutes(m.tripMinutes), 16f, 50f, 12.5f, Color.parseColor("#D3E6FA"))
+        music(c, m, 16f, h - 30f, white, Color.parseColor("#D3E6FA"), white)
+    }
+
+    // ---------------- 13. Yıldızlar ----------------
+
+    private fun stars(c: Canvas, m: DashModel, speed: Float, phase: Float) {
+        val cx = w / 2; val cy = h / 2 - 16f
+        val far = kotlin.math.hypot(w, h) * 0.62f
+        val tail = 0.015f + 0.10f * (speed / 160f).coerceIn(0f, 1f)
+        for (i in 0 until 90) {
+            // Sabit ama dağınık: altın oran açısı ve farklı başlangıç
+            val a = i * 2.39996f
+            val p = (i * 0.6180340f + phase) % 1f
+            val r1 = far * (0.12f + p * p); val r2 = far * (0.12f + (p + tail) * (p + tail))
+            line.color = alpha(when (i % 5) { 0 -> Color.parseColor("#B9A8FF"); 1 -> Color.parseColor("#8FD3FF"); else -> white }, (60 + 195 * p).toInt())
+            line.strokeWidth = 0.8f + 2.2f * p
+            c.drawLine(cx + r1 * cos(a), cy + r1 * sin(a), cx + r2 * cos(a), cy + r2 * sin(a), line)
+        }
+        fill.color = Color.parseColor("#D905060F"); c.drawCircle(cx, cy, 70f, fill)
+        line.color = if (m.over) red else Color.parseColor("#8E7BFF"); line.strokeWidth = 2f; c.drawCircle(cx, cy, 70f, line)
+        number(c, m, speed, cx, cy + 22f, 66f, Paint.Align.CENTER, medium)
+        label(c, if (m.hasFix) "km/h" else "GPS yok", cx, cy + 42f, 12.5f, Color.parseColor("#C9BFFF"), Paint.Align.CENTER)
+        sign(c, m, w - 36f, 36f, 21f)
+        panel(c, 8f, 8f, 88f, 48f, 0xB3)
+        label(c, Format.km(m.tripMeters), 16f, 26f, 14f, white, face = medium)
+        label(c, Format.minutes(m.tripMinutes), 16f, 41f, 11.5f, soft)
+        fill.color = Color.parseColor("#E60B0C1C"); oval.set(8f, h - 52f, w - 8f, h - 8f); c.drawRoundRect(oval, 12f, 12f, fill)
+        music(c, m, 20f, h - 32f, white, Color.parseColor("#C9BFFF"), white)
+    }
+
+    // ---------------- 14. LED pano ----------------
+
+    // 5 x 7 nokta: her satır 5 bit
+    private val dots = arrayOf(
+        intArrayOf(14, 17, 19, 21, 25, 17, 14), intArrayOf(4, 12, 4, 4, 4, 4, 14), intArrayOf(14, 17, 1, 2, 4, 8, 31), intArrayOf(31, 2, 4, 2, 1, 17, 14),
+        intArrayOf(2, 6, 10, 18, 31, 2, 2), intArrayOf(31, 16, 30, 1, 1, 17, 14), intArrayOf(6, 8, 16, 30, 17, 17, 14), intArrayOf(31, 1, 2, 4, 8, 8, 8),
+        intArrayOf(14, 17, 17, 14, 17, 17, 14), intArrayOf(14, 17, 17, 15, 1, 2, 12)
+    )
+
+    private fun led(c: Canvas, m: DashModel, speed: Float) {
+        val on = if (m.over) Color.parseColor("#FF5A4F") else Color.parseColor("#FFB627")
+        val cell = 12f; val rows = 9
+        val cols = ((w - 28f) / cell).toInt()
+        val x0 = (w - cols * cell) / 2; val y0 = 12f + (h - MIN_H) / 2
+        fill.color = Color.parseColor("#15130F"); oval.set(x0 - 4f, y0 - 4f, x0 + cols * cell + 4f, y0 + rows * cell + 4f); c.drawRoundRect(oval, 8f, 8f, fill)
+        val s = if (m.hasFix) speed.roundToInt().toString() else "--"
+        val start = 2
+        for (r in 0 until rows) for (k in 0 until cols) {
+            val i = (k - start) / 6; val col = (k - start) % 6
+            val lit = k >= start && i < s.length && col < 5 && r in 1..7 &&
+                (if (s[i] == '-') r == 4 else dots[s[i] - '0'][r - 1] shr (4 - col) and 1 == 1)
+            fill.color = if (lit) on else Color.parseColor("#2A251B")
+            c.drawCircle(x0 + (k + 0.5f) * cell, y0 + (r + 0.5f) * cell, if (lit) 5.2f else 4f, fill)
+        }
+        // Sağdaki bilgiler noktaların üstünde okunmaz: kendi zemini var
+        val l = w - 122f
+        fill.color = Color.parseColor("#15130F"); c.drawRect(l, y0 - 2f, x0 + cols * cell + 2f, y0 + rows * cell + 2f, fill)
+        val mid = (l + x0 + cols * cell) / 2
+        if (m.limit != null) sign(c, m, mid, y0 + 32f, 27f) else label(c, m.clock, mid, y0 + 40f, 24f, on, Paint.Align.CENTER, Typeface.MONOSPACE)
+        label(c, if (m.hasFix) "km/h" else "GPS yok", mid, y0 + 78f, 13f, on, Paint.Align.CENTER, Typeface.MONOSPACE)
+        label(c, Format.km(m.tripMeters), mid, y0 + 98f, 15f, on, Paint.Align.CENTER, Typeface.MONOSPACE, 104f)
+        music(c, m, 16f, h - 46f, on, Color.parseColor("#D9A441"), on, Typeface.MONOSPACE)
+        label(c, Format.minutes(m.tripMinutes), 16f, h - 13f, 11.5f, Color.parseColor("#D9A441"), face = Typeface.MONOSPACE)
+    }
+
+    // ---------------- 15. Afiş ----------------
+
+    private fun poster(c: Canvas, m: DashModel, speed: Float) {
+        val ink = Color.parseColor("#140A05")
+        val bold = Typeface.create("sans-serif-black", Typeface.NORMAL)
+        val oy = (h - MIN_H) / 2
+        label(c, if (m.hasFix) speed.roundToInt().toString() else "–", 10f, oy + 134f, 164f, ink, face = bold)
+        val right = w - 16f
+        if (m.limit != null) sign(c, m, w - 40f, oy + 40f, 26f)
+        label(c, if (m.hasFix) "km/h" else "GPS yok", right, oy + 92f, 17f, ink, Paint.Align.RIGHT, bold)
+        label(c, Format.km(m.tripMeters), right, oy + 114f, 15f, ink, Paint.Align.RIGHT, medium)
+        label(c, Format.minutes(m.tripMinutes), right, oy + 131f, 12.5f, ink, Paint.Align.RIGHT, medium)
+        fill.color = ink; c.drawRect(-w, h - 58f, 2 * w, 2 * h, fill)
+        music(c, m, 16f, h - 32f, white, soft, if (m.over) Color.parseColor("#FFD400") else Color.parseColor("#FF8A55"))
+    }
+
+    // ---------------- 16. Yol levhası ----------------
+
+    private fun board(c: Canvas, m: DashModel, speed: Float) {
+        val panel = if (m.over) Color.parseColor("#A32D2D") else Color.parseColor("#0B4EA2")
+        fill.color = white; oval.set(8f, 8f, w - 8f, h - 8f); c.drawRoundRect(oval, 16f, 16f, fill)
+        fill.color = panel; oval.set(11f, 11f, w - 11f, h - 11f); c.drawRoundRect(oval, 13f, 13f, fill)
+        line.color = white; line.strokeWidth = 2f; oval.set(15f, 15f, w - 15f, h - 15f); c.drawRoundRect(oval, 10f, 10f, line)
+        val split = h - 66f
+        c.drawLine(15f, split, w - 15f, split, line)
+        val cy = (15f + split) / 2
+        // Düz git oku
+        fill.color = white
+        path.rewind(); path.moveTo(44f, cy - 38f); path.lineTo(62f, cy - 14f); path.lineTo(50f, cy - 14f); path.lineTo(50f, cy + 38f)
+        path.lineTo(38f, cy + 38f); path.lineTo(38f, cy - 14f); path.lineTo(26f, cy - 14f); path.close(); c.drawPath(path, fill)
+        label(c, if (m.hasFix) speed.roundToInt().toString() else "–", 80f, cy + 32f, 90f, white, face = medium)
+        val x = 88f + text.measureText(if (m.hasFix) speed.roundToInt().toString() else "–")
+        label(c, if (m.hasFix) "km/h" else "GPS yok", min(x, w - 134f), cy + 32f, 14f, white, face = medium)
+        val right = w - 28f
+        sign(c, m, w - 54f, cy - 18f, 26f)
+        label(c, "${Format.km(m.tripMeters)}", right, cy + 32f, 15f, white, Paint.Align.RIGHT, medium)
+        label(c, Format.minutes(m.tripMinutes), right, cy + 48f, 12f, white, Paint.Align.RIGHT)
+        val room = w - 200f
+        label(c, m.title, 28f, split + 26f, 15f, white, face = medium, max = room)
+        label(c, m.subtitle, 28f, split + 42f, 12f, white, max = room)
+        controls(c, m, w - 88f, split + 26f, 46f, false)
+    }
+
+    // ---------------- 17. Pusula ----------------
+
+    private fun compass(c: Canvas, m: DashModel, speed: Float, phase: Float, map: Boolean, heading: Float?) {
+        val cx = w / 2; val cy = h / 2; val r = 84f
+        if (!map) streets(c, phase, cx, cy, Color.parseColor("#253241"), Color.parseColor("#1F3A30"), Color.parseColor("#3B4B5E"), Color.parseColor("#8A7440"), orange)
+        line.color = Color.parseColor("#E00D1219"); line.strokeWidth = 24f; c.drawCircle(cx, cy, r, line)
+        line.color = orange; line.strokeWidth = 1.5f; c.drawCircle(cx, cy, r + 12f, line)
+        val turn = heading ?: 0f
+        for (i in 0 until 24) {
+            val deg = i * 15
+            val a = (deg - turn - 90f) * PI.toFloat() / 180f
+            if (deg % 45 == 0) label(c, directions[deg / 45], cx + r * cos(a), cy + r * sin(a) + 5f, if (deg % 90 == 0) 15f else 11f, if (deg == 0) redSoft else if (deg % 90 == 0) white else soft, Paint.Align.CENTER, medium)
+            else { line.color = muted; line.strokeWidth = 1.3f; c.drawLine(cx + (r - 4f) * cos(a), cy + (r - 4f) * sin(a), cx + (r + 4f) * cos(a), cy + (r + 4f) * sin(a), line) }
+        }
+        val side = cx - r - 12f - 16f
+        fun box(l: Float, t: Float, b: Float) { fill.color = Color.parseColor("#F00D1219"); oval.set(l, t, l + side, b); c.drawRoundRect(oval, 14f, 14f, fill) }
+        box(8f, cy - 62f, cy + 62f)
+        val lx = 8f + side / 2
+        number(c, m, speed, lx, cy + 8f, 46f, Paint.Align.CENTER, medium)
+        label(c, if (m.hasFix) "km/h" else "GPS yok", lx, cy + 26f, 12f, soft, Paint.Align.CENTER)
+        label(c, Format.km(m.tripMeters), lx, cy + 48f, 12.5f, white, Paint.Align.CENTER, medium, side - 8f)
+        val l = w - 8f - side; val rx = l + side / 2
+        box(l, cy - 4f, cy + 92f)
+        label(c, m.title, rx, cy + 20f, 13f, white, Paint.Align.CENTER, medium, side - 12f)
+        label(c, m.subtitle, rx, cy + 36f, 11f, soft, Paint.Align.CENTER, max = side - 12f)
+        controls(c, m, rx, cy + 65f, min(31f, side * 0.35f), false)
+        sign(c, m, w - 34f, cy - 60f, 23f)
+    }
+
+    // ---------------- 18. Panorama ----------------
+
+    private fun panorama(c: Canvas, m: DashModel, speed: Float, phase: Float, map: Boolean) {
+        val dark = Color.parseColor("#0B0F14")
+        val low = h - PAN_BOTTOM
+        if (!map) streets(c, phase, w / 2, (PAN_TOP + low) / 2 - 8f, Color.parseColor("#253241"), Color.parseColor("#1F3A30"), Color.parseColor("#3B4B5E"), Color.parseColor("#8A7440"), orange)
+        fill.color = dark; c.drawRect(-w, -h, 2 * w, PAN_TOP, fill); c.drawRect(-w, low, 2 * w, 2 * h, fill)
+        fill.color = Color.parseColor("#26313B"); c.drawRect(-w, PAN_TOP - 3f, 2 * w, PAN_TOP, fill)
+        fill.color = if (m.over) red else orange; c.drawRect(0f, PAN_TOP - 3f, w * (speed / SCALE_MAX).coerceIn(0f, 1f), PAN_TOP, fill)
+        number(c, m, speed, 14f, 44f, 48f, Paint.Align.LEFT, medium)
+        val x = 20f + text.measureText(if (m.hasFix) speed.roundToInt().toString() else "–")
+        label(c, if (m.hasFix) "km/h" else "GPS bekleniyor", x, 44f, 13f, muted)
+        label(c, Format.km(m.tripMeters), w - 68f, 26f, 15f, white, Paint.Align.RIGHT, medium)
+        label(c, "${Format.minutes(m.tripMinutes)} · ${m.clock}", w - 68f, 43f, 12f, muted, Paint.Align.RIGHT)
+        sign(c, m, w - 32f, 28f, 20f)
+        music(c, m, 16f, h - 33f, white, muted, white)
     }
 
     // ---------------- Ortak parçalar ----------------

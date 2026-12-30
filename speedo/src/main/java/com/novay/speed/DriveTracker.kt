@@ -58,6 +58,9 @@ class DriveTracker(
 
     var last: Location? = null
         private set
+    /** Son bilinen gidiş yönü. Dururken GPS yönü güvenilmez, değişmez. */
+    var heading: Float? = null
+        private set
     var speed = 0
         private set
     var limit: Int? = null
@@ -96,6 +99,7 @@ class DriveTracker(
         val now = SystemClock.elapsedRealtime()
         lastFixAt = now
         last = loc
+        if (loc.hasBearing() && loc.speed > 2.2f) heading = loc.bearing
         val kmh = if (loc.hasSpeed()) loc.speed * 3.6f else 0f
         // Dururken GPS titremesi: 3 km/h altı 0
         speed = if (kmh < 3f) 0 else kmh.roundToInt()

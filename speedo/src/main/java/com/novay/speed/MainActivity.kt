@@ -149,12 +149,15 @@ class MainActivity : Activity() {
     private fun designs() {
         page.addView(text("Tasarımlar", 28f, Color.WHITE, true))
         page.addView(text("Dokunduğun tasarım telefonda ve arabada hemen değişir.", 14f, SOFT))
-        Design.entries.chunked(2).forEach { pair ->
+        for (g in Design.Group.entries) {
+            page.addView(text(g.title, 20f, Color.WHITE, true), margins(24))
+            Design.entries.filter { it.group == g }.chunked(2).forEach { pair ->
             page.addView(LinearLayout(this).apply {
                 isBaselineAligned = false
                 pair.forEachIndexed { i, d -> addView(designCard(d), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i == 1) leftMargin = dp(12) }) }
                 if (pair.size == 1) addView(View(context), LinearLayout.LayoutParams(0, 1, 1f).apply { leftMargin = dp(12) })
-            }, margins(16))
+            }, margins(14))
+            }
         }
     }
 
@@ -378,7 +381,7 @@ class MainActivity : Activity() {
         private val WARN = Color.parseColor("#FFB37A")
         val SAMPLE = DashModel(
             speed = 86, hasFix = true, limit = 100, title = "Şarkı adı", subtitle = "Sanatçı", playing = true,
-            positionMs = 64_000, durationMs = 265_000, tripMeters = 9_800.0, tripMinutes = 52, clock = "21:10"
+            positionMs = 64_000, durationMs = 265_000, tripMeters = 9_800.0, tripMinutes = 52, clock = "21:10", heading = 40f
         )
     }
 }

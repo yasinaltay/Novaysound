@@ -4,15 +4,28 @@ import android.content.Context
 import android.content.SharedPreferences
 
 /** Seçilebilen ekran tasarımları. Sıra kayıtlı değil, [key] kayıtlı. */
-enum class Design(val key: String, val title: String, val about: String, val map: Map = Map.OPTIONAL) {
-    WAVES("dalga", "Dalgalar", "Yuvarlak gösterge ve hareketli çizgiler"),
-    ROAD("yol", "Gece yolu", "Ufka giden yol, üstte büyük hız"),
-    DIALS("kadran", "Çift kadran", "Solda müzik, sağda hız"),
-    BIG("sade", "Sade büyük rakam", "Tek bakışta okunan dev rakam"),
-    DAY("gunduz", "Gündüz", "Açık renk, haritayla en güzeli"),
-    FULL("tamharita", "Tam harita", "Bütün ekran harita, köşede hız", Map.ALWAYS),
-    CARDS("kart", "Kartlar", "Her bilgi kendi kartında", Map.NEVER),
-    RETRO("retro", "Retro dijital", "Işıklı eski usul rakamlar", Map.NEVER);
+enum class Design(val key: String, val title: String, val about: String, val group: Group, val map: Map = Map.NEVER) {
+    WAVES("dalga", "Dalgalar", "Yuvarlak gösterge ve hareketli çizgiler", Group.GAUGE, Map.OPTIONAL),
+    ROAD("yol", "Gece yolu", "Ufka giden yol, üstte büyük hız", Group.MAP, Map.OPTIONAL),
+    DIALS("kadran", "Çift kadran", "Solda müzik, sağda hız", Group.GAUGE, Map.OPTIONAL),
+    BIG("sade", "Sade büyük rakam", "Tek bakışta okunan dev rakam", Group.GAUGE, Map.OPTIONAL),
+    DAY("gunduz", "Gündüz", "Açık renk, haritayla en güzeli", Group.MAP, Map.OPTIONAL),
+    FULL("tamharita", "Tam harita", "Bütün ekran harita, köşede hız", Group.MAP, Map.ALWAYS),
+    CARDS("kart", "Kartlar", "Her bilgi kendi kartında", Group.COLOR),
+    RETRO("retro", "Retro dijital", "Işıklı eski usul rakamlar", Group.COLOR),
+    COCKPIT("kokpit", "Kokpit", "Uçak ekranı gibi, yön şeridiyle", Group.GAUGE),
+    GRAPH("grafik", "Hız grafiği", "Son 2 dakikanın hız çizgisi", Group.GAUGE),
+    ANTIQUE("antika", "Antika", "Krem kadran, pirinç çerçeve", Group.GAUGE),
+    WATER("su", "Su", "Hızlandıkça ekran dolar", Group.COLOR),
+    STARS("yildiz", "Yıldızlar", "Hızlandıkça yıldızlar akar", Group.COLOR),
+    LED("led", "LED pano", "Noktalı ışıklı tabela", Group.COLOR),
+    POSTER("afis", "Afiş", "Turuncu zemin, kocaman siyah rakam", Group.COLOR),
+    SIGN("levha", "Yol levhası", "Otoban tabelası gibi mavi", Group.MAP),
+    COMPASS("pusula", "Pusula", "Harita ve dönen pusula halkası", Group.MAP, Map.ALWAYS),
+    PANORAMA("panorama", "Panorama", "Ortada boydan boya harita şeridi", Group.MAP, Map.ALWAYS);
+
+    /** Listede başlıklar. Auto sürüşte 6 satır gösterdiği için her grupta en fazla 6 tasarım olmalı. */
+    enum class Group(val title: String) { GAUGE("Göstergeler"), MAP("Harita ve yol"), COLOR("Renkli") }
 
     enum class Map { OPTIONAL, ALWAYS, NEVER }
 
@@ -41,7 +54,9 @@ data class DashModel(
     val voice: String = "",
     val listening: Boolean = false,
     /** Sınır kaç km/h aşılınca uyarılsın. */
-    val tolerance: Int = 3
+    val tolerance: Int = 3,
+    /** Gidiş yönü, derece (kuzey 0, doğu 90). Bilinmiyorsa null. */
+    val heading: Float? = null
 ) {
     /** Sınır, uyarı payından fazla aşıldı mı? */
     val over get() = hasFix && limit != null && limit > 0 && speed > limit + tolerance

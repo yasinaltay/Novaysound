@@ -81,9 +81,9 @@ class MapLayer(context: Context, private var design: Design) : MapBackground {
             Design.WAVES -> Triple((aw * 0.38f).toInt(), (ah * 0.3f).toInt(), (aw * 0.4f).toInt())
             Design.ROAD -> Triple(0, (ah * 0.35f).toInt(), 0)
             Design.DIALS -> Triple(0, 0, 0)
-            Design.FULL, Design.CARDS, Design.RETRO -> Triple(0, 0, 0)
             Design.DAY -> Triple((aw * 0.3f).toInt(), (ah * 0.1f).toInt(), 0)
             Design.BIG -> Triple((aw * 0.55f).toInt(), (ah * 0.3f).toInt(), (aw * 0.1f).toInt())
+            else -> Triple(0, 0, 0)
         }
         m.setPadding(a.left + l, a.top + t, w - a.right + r, h - a.bottom)
     }
