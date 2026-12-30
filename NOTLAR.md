@@ -7,7 +7,7 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 ## Proje
 
 - `app/`: Novay Sound, Android müzik uygulaması (`com.novay.sound`). `main`'deki sürüm 0.27.0.
-- `speedo/`: Novay Hız, ayrı hız göstergesi uygulaması (`com.novay.speed`). `main`'deki sürüm 2.5.0. Play Console'da dahili test kanalından kurulur; her yükleme için `versionCode` artmalı.
+- `speedo/`: Novay Hız, ayrı hız göstergesi uygulaması (`com.novay.speed`). `main`'deki sürüm 2.6.0. Play Console'da dahili test kanalından kurulur; her yükleme için `versionCode` artmalı.
 
 ## Çalışma düzeni
 
@@ -26,6 +26,8 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 - Novay Hız 2.3.0: anahtarsız harita (`RoadMapLayer`, hız sınırıyla aynı OpenStreetMap verisi), Tam harita / Kartlar / Retro tasarımları, yolculuk geçmişi, uyarı payı, gündüz otomatik. `MAPS_API_KEY` secret'ı eklenirse onun yerine Google haritası (`MapLayer`) kullanılır.
 - Novay Hız 2.4.0: telefonda dört sekme (`MainActivity.Tab`), haftalık grafik (`WeekChart`), arabada yolculuk listesi (`CarTripsScreen`).
 - Novay Hız 2.5.0: on yeni tasarım, toplam 18. Yeni tasarım `Design` listesine ve `DashRenderer`'a eklenir; her `Group` en fazla 6 olmalı (Auto sürüşte 6 satır gösterir, test bunu denetler).
+- Novay Hız 2.6.0: altı derinlikli tasarım (Neon, Krom, Kapak, Gün batımı, Gece şehri, Elektrikli) `DeepDesigns.kt` içinde, `Design.deep = true`. Gölge ve metal gibi pahalı parçalar arka ve ön katmana bir kez çizilir; katman tasarım, boyut, sınır, aşım ya da kapak değişince yenilenir. Her karede yalnızca hareketli parça çizilir. Basit bulunan Su, Yıldızlar, LED, Kartlar, Hız grafiği ve Kokpit çıkarıldı.
+- Şarkı kapağı `MusicLink.loadCover` ile Novay Sound'un `ArtworkProvider`'ından okunur (hız rozeti ayıklanır), `DashModel.cover` olarak gelir.
 - Denendi, konmadı: "Hey Müzik / Hey Novay" için özel openWakeWord modeli. Yanlış uyanma azaldı (4,4 saat konuşmada 9 yerine 2) ama doğru anlaşılan komut 980'de 478'den 411'e düştü. Kod ve model `deneme/uyandirma-modeli` dalında, `olcum/` klasöründe.
 - Sesli komut kodu `app/.../voice/`, testleri `WakePhraseTest` ve `HeyNovayTest`.
 

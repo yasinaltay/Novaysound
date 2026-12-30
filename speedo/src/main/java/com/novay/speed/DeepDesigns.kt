@@ -443,8 +443,8 @@ internal class DeepDesigns(private val r: DashRenderer) {
         }
         layer(0, c, area) { l ->
             l.paint(if (m.over) radial(cx, oy + 250f, 760f, 0f to "#4A1418", 0.4f to "#200A0C", 1f to "#090303") else radial(cx, oy + 250f, 760f, 0f to "#17343A", 0.4f to "#0B1A20", 1f to "#030709"))
-            l.lane(-470f, 470f, 0f, 1.2f, linear(0f, hz, 0f, h, 0f to "#003C6E78", 0.4f to "#142A31", 1f to "#1C3942"))
-            l.lane(-150f, 150f, 0f, 1.2f, linear(0f, hz, 0f, h, 0f to "#003CFFC8", 0.5f to "#293CFFC8", 1f to "#0D3CFFC8"))
+            l.lane(-398f, 398f, 0f, 1.2f, linear(0f, hz, 0f, h, 0f to if (m.over) "#00783C3C" else "#003C6E78", 0.4f to if (m.over) "#2A1416" else "#142A31", 1f to if (m.over) "#3C1E20" else "#1C3942"))
+            l.lane(-150f, 150f, 0f, 1.2f, LinearGradient(0f, hz, 0f, h, intArrayOf(tone and 0xFFFFFF, (tone and 0xFFFFFF) or 0x29000000, (tone and 0xFFFFFF) or 0x0D000000), null, Shader.TileMode.CLAMP))
             val edge = (tone and 0xFFFFFF)
             for (s in intArrayOf(-1, 1)) for (wide in 0..1) {
                 val a = if (wide == 0) 0x30000000 else 0xFF000000.toInt(); val e = if (wide == 0) 13f else 5f
@@ -455,12 +455,12 @@ internal class DeepDesigns(private val r: DashRenderer) {
             for (i in 0 until 9) {
                 val t = ((i + road) / 9f).pow(2.2f)
                 val color = Color.argb((255 * (0.12f + t * 0.7f).coerceAtMost(1f)).toInt(), 220, 240, 245)
-                for (s in intArrayOf(-1, 1)) c.lane(s * 462f - 6f, s * 462f + 6f, t, t + 0.06f * kotlin.math.sqrt(t) + 0.004f, null, color)
+                for (s in intArrayOf(-1, 1)) c.lane(s * 390f - 6f, s * 390f + 6f, t, t + 0.06f * kotlin.math.sqrt(t) + 0.004f, null, color)
             }
         }
         layer(1, c, area) { l ->
             l.car(cx, h - 200f)
-            l.art(m, 112f, oy + 92f, 196f, 22f)
+            l.art(m, 124f, oy + 92f, 196f, 22f)
             l.sign(m, w - 210f, oy + 166f, 72f)
         }
         scene(c, area) {
@@ -468,11 +468,11 @@ internal class DeepDesigns(private val r: DashRenderer) {
             c.bracket(w - 620f, h / 2, false, r.part(m), m.over)
             c.speed(m, speed, cx, oy + 170f, 164f, 14f); c.unit(m, cx, oy + 210f, 29f, 0xFF9FD6CC.toInt())
             val soft = 0xFF9FC4C2.toInt()
-            c.type(m.title, 210f, oy + 342f, 38f, Color.WHITE, 1, bold, max = 236f)
-            c.type(m.subtitle, 210f, oy + 380f, 27f, soft, 1, max = 236f)
-            c.controls(m, 210f, oy + 474f, 102f, 1.05f, tone, 0xFF04261D.toInt())
+            c.type(m.title, 222f, oy + 342f, 38f, Color.WHITE, 1, bold, max = 236f)
+            c.type(m.subtitle, 222f, oy + 380f, 27f, soft, 1, max = 236f)
+            c.controls(m, 222f, oy + 470f, 93f, 1f, tone, 0xFF04261D.toInt())
             c.type(Format.km(m.tripMeters), w - 210f, oy + 330f, 46f, Color.WHITE, 1, bold, max = 236f); c.type("mesafe", w - 210f, oy + 362f, 24f, soft, 1)
-            c.type(Format.minutes(m.tripMinutes), w - 210f, oy + 434f, 46f, Color.WHITE, 1, bold, max = 236f); c.type("yolda", w - 210f, oy + 466f, 24f, soft, 1)
+            c.type(Format.minutes(m.tripMinutes), w - 210f, oy + 434f, if (m.tripMinutes < 600) 46f else 38f, Color.WHITE, 1, bold, max = 250f); c.type("yolda", w - 210f, oy + 466f, 24f, soft, 1)
         }
     }
 
@@ -561,11 +561,11 @@ internal class DeepDesigns(private val r: DashRenderer) {
 
     /** Altta müzik şeridi: ad, sanatçı, ilerleme ve düğmeler. Zemini ve kapağı katmanda. */
     private fun Canvas.strip(m: DashModel, top: Float, tone: Int, soft: Int) {
-        val room = w - 184f - 366f
+        val room = w - 184f - 382f
         type(m.title, 184f, top + 56f, 40f, Color.WHITE, 0, bold, max = room)
         type(m.subtitle, 184f, top + 91f, 27f, soft, max = room)
         progress(m, 184f, top + 112f, room, tone, false)
-        controls(m, w - 194f, top + 71f, 118f, 1.1f, tone, Color.WHITE)
+        controls(m, w - 210f, top + 71f, 118f, 1.1f, tone, Color.WHITE)
     }
 
     private fun Canvas.speed(m: DashModel, speed: Float, x: Float, y: Float, size: Float, glow: Float, over: Int = 0xFFFF9592.toInt()) =
@@ -639,7 +639,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
     /** Işıyan hız yayı. */
     private fun Canvas.beam(x: Float, y: Float, radius: Float, speed: Float, width: Float, color: Int, ring: Shader?) {
         if (speed < 0.3f) return
-        for (i in 3 downTo 1) arc(x, y, radius, 0f, speed, width * (1 + i * 0.8f), (color and 0xFFFFFF) or 0x18000000)
+        for (i in 8 downTo 1) arc(x, y, radius, 0f, speed, width * (1 + i * 0.3f), (color and 0xFFFFFF) or 0x0B000000)
         line.shader = ring; arc(x, y, radius, 0f, speed, width, color); line.shader = null
     }
 
