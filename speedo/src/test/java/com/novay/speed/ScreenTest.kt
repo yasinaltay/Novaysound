@@ -66,7 +66,7 @@ class ScreenTest {
             save(render(d, DashModel(clock = "21:10"), 1140, 630), "${d.key}-4-gps-yok")
         }
         save(render(Design.DAY, DashModel(needsPermission = true), 1140, 630), "izin")
-        assertEquals(Design.entries.size * 4 + 1, out.listFiles { f -> f.isFile && f.name != "telefon.png" }!!.size)
+        assertEquals(Design.entries.size * 4 + 1, out.listFiles { f -> f.isFile }!!.size)
     }
 
     @Test fun haritaVerisiOkunur() {
@@ -157,24 +157,46 @@ class ScreenTest {
         assertEquals("Seçili", d[3].texts[0].toString())
     }
 
-    @Test fun telefonEkrani() {
-        Settings(app).trips = listOf(Trip(1_798_600_000_000, 1_798_601_860_000, 24_300.0, 102))
+    /** Her sekme gerçek telefon genişliğinde çizilir ve kaydedilir. */
+    @Test @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi") fun telefonEkranlari() {
+        val gun = 86_400_000L; val now = System.currentTimeMillis()
+        Settings(app).trips = listOf(1 to 24_300.0, 2 to 8_200.0, 4 to 61_500.0, 5 to 12_000.0, 12 to 30_000.0)
+            .map { (d, m) -> Trip(now - d * gun, now - d * gun + (m / 13 * 1000).toLong(), m, 102 - d) }
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        val root = a.findViewById<View>(android.R.id.content)
-        val page = (root as android.view.ViewGroup).getChildAt(0) as android.widget.ScrollView
-        val inner = page.getChildAt(0)
-        inner.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
-        inner.layout(0, 0, 1000, inner.measuredHeight)
-        val b = Bitmap.createBitmap(1000, inner.measuredHeight, Bitmap.Config.ARGB_8888)
-        inner.draw(Canvas(b).apply { drawColor(0xFF0D0A12.toInt()) })
-        save(b, "telefon")
-        // Üçüncü tasarıma dokun
-        val cards = ArrayList<View>()
-        fun walk(v: View) { if (v is android.widget.LinearLayout && v.isClickable) cards += v; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i)) }
-        walk(inner)
+        val content = a.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0)
+        fun walk(v: View, out: ArrayList<View> = ArrayList()): List<View> { out += v; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i), out); return out }
+        val dir = File("build/ekranlar/telefon").apply { mkdirs() }
+        for (t in MainActivity.Tab.entries) {
+            a.open(t)
+            val scroll = walk(content).filterIsInstance<android.widget.ScrollView>().single()
+            val w = 822
+            scroll.getChildAt(0).measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+            val h = scroll.getChildAt(0).measuredHeight + 160
+            content.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+            content.layout(0, 0, w, h)
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            content.draw(Canvas(b))
+            File(dir, "${t.ordinal}-${t.name}.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        a.open(MainActivity.Tab.DESIGNS)
+        val cards = walk(content).filter { it.tag is Design }
         assertEquals(Design.entries.size, cards.size)
-        cards[2].performClick()
+        cards.first { it.tag == Design.DIALS }.performClick()
         assertEquals(Design.DIALS, Settings(a).design)
+        a.open(MainActivity.Tab.SETTINGS)
+        walk(content).filterIsInstance<android.widget.TextView>().first { it.text == "+10" }.performClick()
+        assertEquals(10, Settings(a).tolerance)
+    }
+
+    @Test fun arabadaYolculuklar() {
+        val car = car(); val s = Settings(car)
+        assertTrue((CarTripsScreen(car).onGetTemplate() as ListTemplate).singleList!!.items.isEmpty())
+        val now = System.currentTimeMillis()
+        s.trip = String.format(java.util.Locale.ROOT, "24300;%d;%d;102", now - 1_860_000, now)
+        s.trips = listOf(Trip(now - 90_000_000, now - 88_000_000, 12_000.0, 80))
+        val rows = (CarTripsScreen(car).onGetTemplate() as ListTemplate).singleList!!.items.map { it as Row }
+        assertEquals("24,3 km · 31 dk", rows[0].title.toString()); assertEquals("Bu yolculuk", rows[0].texts[0].toString())
+        assertEquals(2, rows.size)
     }
 
     @Test fun gpsHizi() {

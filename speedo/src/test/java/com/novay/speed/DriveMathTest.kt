@@ -78,6 +78,17 @@ class DriveMathTest {
         assertFalse(DashModel(speed = 110, hasFix = true, limit = 100, tolerance = 10).over)
     }
 
+    @Test fun haftalikToplam() {
+        val now = System.currentTimeMillis()
+        val w = Week.of(listOf(Trip(now, now, 1_000.0, 0), Trip(now, now, 500.0, 0), Trip(now - 10 * 86_400_000L, now, 9_000.0, 0)), now)
+        assertEquals(7, w.size); assertEquals(1_500.0, w.last().second, 0.0); assertEquals(1_500.0, w.sumOf { it.second }, 0.0)
+    }
+
+    @Test fun novaySoundSurumu() {
+        assertTrue(MusicLink.hearsUs("0.27.0")); assertTrue(MusicLink.hearsUs("0.30")); assertTrue(MusicLink.hearsUs("1.0.0"))
+        assertFalse(MusicLink.hearsUs("0.26.5")); assertFalse(MusicLink.hearsUs(""))
+    }
+
     @Test fun bozukKayit() { assertEquals(0.0, TripMeter("a;b;c").meters, 0.0); assertEquals(0.0, TripMeter("").meters, 0.0) }
 
     @Test fun ibreYumusakVarir() {

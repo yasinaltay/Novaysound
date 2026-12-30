@@ -9,6 +9,9 @@ import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
 import androidx.car.app.model.Toggle
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** Arabadaki ayarlar. */
 class CarSettingsScreen(carContext: CarContext) : Screen(carContext) {
@@ -27,7 +30,10 @@ class CarSettingsScreen(carContext: CarContext) : Screen(carContext) {
                 .setOnClickListener { settings.nextTolerance(); invalidate() }.build()
         )
         list.addItem(toggle("Gündüz açık renge geç", settings.autoDay) { settings.autoDay = it })
-        list.addItem(toggle("Hareketli çizgiler", settings.animate) { settings.animate = it })
+        list.addItem(
+            Row.Builder().setTitle("Yolculuklar").addText("Bu yolculuk ve öncekiler").setBrowsable(true)
+                .setOnClickListener { screenManager.push(CarTripsScreen(carContext)) }.build()
+        )
         return ListTemplate.Builder().setTitle("Ayarlar").setHeaderAction(Action.BACK).setSingleList(list.build()).build()
     }
 
@@ -57,5 +63,26 @@ class CarDesignScreen(carContext: CarContext, private val from: Int = 0) : Scree
                 .setOnClickListener { screenManager.push(CarDesignScreen(carContext, from + shown.size)) }.build()
         )
         return ListTemplate.Builder().setTitle("Tasarım").setHeaderAction(Action.BACK).setSingleList(list.build()).build()
+    }
+}
+
+/** Bu yolculuk ve son yolculuklar. */
+class CarTripsScreen(carContext: CarContext) : Screen(carContext) {
+    private val settings = Settings(carContext)
+
+    override fun onGetTemplate(): Template {
+        val now = TripMeter.peek(settings.trip)
+        val b = ListTemplate.Builder().setTitle("Yolculuklar").setHeaderAction(Action.BACK)
+        val all = (listOfNotNull(now) + settings.trips).take(6)
+        val list = ItemList.Builder().setNoItemsMessage("500 metreden uzun yolculuklar burada görünür")
+        val date = SimpleDateFormat("d MMMM, HH:mm", Locale("tr"))
+        all.forEach { t ->
+            list.addItem(
+                Row.Builder().setTitle("${Format.km(t.meters)} · ${Format.minutes(t.minutes)}")
+                    .addText(if (t === now && System.currentTimeMillis() - t.end < TripMeter.BREAK_MS) "Bu yolculuk" else date.format(Date(t.start)))
+                    .addText("Ortalama ${t.average} km/h · En yüksek ${t.max} km/h").build()
+            )
+        }
+        return b.setSingleList(list.build()).build()
     }
 }

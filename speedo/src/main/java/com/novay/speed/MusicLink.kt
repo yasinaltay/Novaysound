@@ -22,6 +22,12 @@ class MusicLink(private val context: Context, private val onChange: () -> Unit) 
         private const val EXTRA_STATE = "novay.voice"
         private const val EXTRA_NOTE = "novay.voiceNote"
 
+        /** Bu Novay Sound sürümü mikrofon düğmesini tanıyor mu (0.27.0 ve sonrası)? */
+        fun hearsUs(version: String): Boolean {
+            val p = version.split('.', '-').map { it.toIntOrNull() ?: 0 }
+            return p.getOrElse(0) { 0 } > 0 || p.getOrElse(1) { 0 } >= 27
+        }
+
         /** Novay Sound arabada başlığa hız ya da söz satırı ekleyebiliyor; onlar şarkı adı değildir. */
         fun isDecorated(title: String) = title.startsWith("♪") || Regex("""\d+ km/h""").containsMatchIn(title) || title == "GPS bekleniyor"
 
