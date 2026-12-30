@@ -244,7 +244,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             isClickable = true; isFocusable = true; isSelected = on
             tag = d
-            setOnClickListener { settings.design = d; render() }
+            setOnClickListener {
+                if (settings.choose(d)) Toast.makeText(context, Settings.AUTO_DAY_OFF, Toast.LENGTH_LONG).show()
+                render()
+            }
             addView(preview(d, if (on) ACCENT else LINE), MATCH_PARENT, WRAP_CONTENT)
             addView(text(d.title, 15f, if (on) ACCENT else Color.WHITE, true), margins(6))
             addView(text(if (on) "Seçili" else d.about, 13f, SOFT))
@@ -253,14 +256,15 @@ class MainActivity : Activity() {
 
     /** Tasarımın araba ekranı oranında küçük görünümü. */
     private fun preview(d: Design, border: Int = LINE): View {
-        val dash = DashView(this, d, live = false).apply { model = SAMPLE; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        val image = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_XY; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        Previews.show(d, image)
         return object : FrameLayout(this) {
             override fun onMeasure(w: Int, h: Int) =
                 super.onMeasure(w, MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w) * 210 / 380, MeasureSpec.EXACTLY))
         }.apply {
             setPadding(dp(2), dp(2), dp(2), dp(2))
             background = GradientDrawable().apply { setColor(Color.BLACK); setStroke(dp(2), border) }
-            addView(dash, MATCH_PARENT, MATCH_PARENT)
+            addView(image, MATCH_PARENT, MATCH_PARENT)
         }
     }
 
@@ -344,7 +348,7 @@ class MainActivity : Activity() {
         page.addView(card {
             addView(text("Görünüm", 17f, Color.WHITE, true))
             addView(switch("Gündüz açık renge geç", settings.autoDay) { settings.autoDay = it })
-            addView(text("Güneş varken Gündüz tasarımı, batınca seçtiğin tasarım.", 13f, SOFT))
+            addView(text("Güneş varken Gündüz tasarımı, batınca seçtiğin tasarım. Listeden başka tasarım seçince kapanır.", 13f, SOFT))
             addView(switch("Hareketli çizgiler", settings.animate) { settings.animate = it })
         }, margins(12))
 

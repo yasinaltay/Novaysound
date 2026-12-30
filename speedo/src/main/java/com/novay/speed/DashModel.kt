@@ -88,11 +88,24 @@ data class DashModel(
 class Settings(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("speedo", Context.MODE_PRIVATE)
 
-    companion object { val TOLERANCES = listOf(0, 3, 5, 10, 15) }
+    companion object {
+        const val AUTO_DAY_OFF = "Gündüz açık renge geçme kapatıldı"
+        val TOLERANCES = listOf(0, 3, 5, 10, 15)
+    }
 
     var design: Design
         get() = Design.of(prefs.getString("design", null))
         set(v) = prefs.edit().putString("design", v.key).apply()
+    /**
+     * Elle seçilen tasarım. "Gündüz açık renge geç" açıksa kapatılır, yoksa seçim güneş batana kadar görünmezdi.
+     * true: o ayar bu yüzden kapandı.
+     */
+    fun choose(d: Design): Boolean {
+        val was = autoDay && d != Design.DAY
+        if (was) autoDay = false
+        design = d
+        return was
+    }
     var warn: Boolean
         get() = prefs.getBoolean("warn", true)
         set(v) = prefs.edit().putBoolean("warn", v).apply()

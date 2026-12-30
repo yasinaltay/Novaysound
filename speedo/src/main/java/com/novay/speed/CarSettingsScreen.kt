@@ -1,6 +1,7 @@
 package com.novay.speed
 
 import androidx.car.app.CarContext
+import androidx.car.app.CarToast
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
 import androidx.car.app.model.ItemList
@@ -66,7 +67,10 @@ class CarDesignGroupScreen(carContext: CarContext, private val group: Design.Gro
         Design.entries.filter { it.group == group }.forEach { d ->
             list.addItem(
                 Row.Builder().setTitle(d.title).addText(if (d == settings.design) "Seçili" else d.about)
-                    .setOnClickListener { settings.design = d; screenManager.popToRoot() }.build()
+                    .setOnClickListener {
+                        if (settings.choose(d)) CarToast.makeText(carContext, Settings.AUTO_DAY_OFF, CarToast.LENGTH_LONG).show()
+                        screenManager.popToRoot()
+                    }.build()
             )
         }
         return ListTemplate.Builder().setTitle(group.title).setHeaderAction(Action.BACK).setSingleList(list.build()).build()

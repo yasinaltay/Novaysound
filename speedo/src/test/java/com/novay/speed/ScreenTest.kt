@@ -218,6 +218,7 @@ class ScreenTest {
         val dir = File("build/ekranlar/telefon").apply { mkdirs() }
         for (t in MainActivity.Tab.entries) {
             a.open(t)
+            Previews.settled().get(); shadowOf(android.os.Looper.getMainLooper()).idle()
             val scroll = walk(content).filterIsInstance<android.widget.ScrollView>().single()
             val w = 822
             scroll.getChildAt(0).measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
@@ -231,8 +232,12 @@ class ScreenTest {
         a.open(MainActivity.Tab.DESIGNS)
         val cards = walk(content).filter { it.tag is Design }
         assertEquals(Design.entries.size, cards.size)
+        Settings(a).autoDay = true
         cards.first { it.tag == Design.DIALS }.performClick()
-        assertEquals(Design.DIALS, Settings(a).design)
+        assertEquals(Design.DIALS, Settings(a).design); assertTrue("Seçim Gündüz ayarına takılmamalı", !Settings(a).autoDay)
+        Settings(a).autoDay = true
+        assertTrue(!Settings(a).choose(Design.DAY)); assertTrue(Settings(a).autoDay)
+        assertTrue(Settings(a).choose(Design.LUX)); Settings(a).choose(Design.DIALS)
         a.open(MainActivity.Tab.SETTINGS)
         walk(content).filterIsInstance<android.widget.TextView>().first { it.text == "+10" }.performClick()
         assertEquals(10, Settings(a).tolerance)

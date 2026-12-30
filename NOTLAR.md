@@ -7,7 +7,7 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 ## Proje
 
 - `app/`: Novay Sound, Android müzik uygulaması (`com.novay.sound`). `main`'deki sürüm 0.27.0.
-- `speedo/`: Novay Hız, ayrı hız göstergesi uygulaması (`com.novay.speed`). `main`'deki sürüm 2.9.0. Play Console'da dahili test kanalından kurulur; her yükleme için `versionCode` artmalı.
+- `speedo/`: Novay Hız, ayrı hız göstergesi uygulaması (`com.novay.speed`). `main`'deki sürüm 2.9.1. Play Console'da dahili test kanalından kurulur; her yükleme için `versionCode` artmalı.
 
 ## Çalışma düzeni
 
@@ -34,6 +34,7 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 - Novay Hız 2.9.0: arka harita MapLibre (`org.maplibre.gl:android-sdk-opengl`) ve OpenFreeMap kareleri, kart ve anahtar yok. Renkler `MapStyle.kt`, kamera ve ok `MapLayer.kt`. Harita motoru açılmazsa `RoadMapLayer` devreye girer. Kaynak yazısı (OpenFreeMap, OpenMapTiles, OpenStreetMap) zorunlu, `DashView` çizer. Google harita kodu ve `MAPS_API_KEY` kaldırıldı.
 - 2.9.0'da sekiz tasarım daha: `LuxDesigns.kt` (Lüks ve Yeni nesil grupları), toplam 22. Yeni simge: mavi kadran (Novay Sound ile karışmasın).
 - Sıradaki: uygulama içi yol tarifi. Rota Valhalla (valhalla1.openstreetmap.de, adil kullanım), adres arama Photon (photon.komoot.io, adil kullanım).
+- 2.9.1: elle tasarım seçilince `autoDay` kapanır (`Settings.choose`). Telefondaki önizlemeler `Previews.kt` ile arka planda bir kez çizilir.
 - Denendi, konmadı: "Hey Müzik / Hey Novay" için özel openWakeWord modeli. Yanlış uyanma azaldı (4,4 saat konuşmada 9 yerine 2) ama doğru anlaşılan komut 980'de 478'den 411'e düştü. Kod ve model `deneme/uyandirma-modeli` dalında, `olcum/` klasöründe.
 - Sesli komut kodu `app/.../voice/`, testleri `WakePhraseTest` ve `HeyNovayTest`.
 
