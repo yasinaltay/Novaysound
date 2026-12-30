@@ -3,12 +3,14 @@
 set -x
 # Test sürerken sahte GPS: kuzeye 27 knot (50 km/h)
 ( i=0; while true; do adb emu geo fix 10.2530 $(awk "BEGIN{printf \"%.6f\", 51.7270+($i%60)*0.000125}") 200 8 27 >/dev/null; i=$((i+1)); sleep 1; done ) & GPS=$!
+adb logcat -v time > /tmp/logcat.txt & LOG=$!
 gradle -p speedo connectedDebugAndroidTest --no-daemon; RC=$?
+kill $LOG
 kill $GPS
 mkdir -p speedo/build/ekranlar
 adb pull /data/local/tmp/hiz speedo/build/ekranlar/sanal || true
 adb uninstall com.novay.speed
-timeout 30 adb get-state || { echo "Sanal telefon kapandı"; exit 1; }
+timeout 30 adb get-state || { echo "Sanal telefon kapandı"; tail -60 /tmp/logcat.txt; exit 1; }
 adb logcat -c
 adb install -g speedo/build/outputs/apk/release/*.apk || exit 1
 adb shell am start -W -n com.novay.speed/.MainActivity

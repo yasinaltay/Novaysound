@@ -33,6 +33,9 @@ class RoadMapLayer(
     private companion object {
         const val M = 111_320.0
         const val KINDS = 4
+        val WIDTHS = floatArrayOf(7f, 9f, 11f, 13f)
+        /** Arabanın arkasında çizilen en uzak nokta: ufuk uzaklığına oranla. */
+        const val NEAR = 0.7f
     }
 
     override val view: View get() = this
@@ -52,9 +55,8 @@ class RoadMapLayer(
             }
             out
         }
-        val shapes = d.shapes.map { s ->
-            s.kind to Path().apply { s.lats.indices.forEach { i -> if (i == 0) moveTo(x(t, s.lons[0]), y(t, s.lats[0])) else lineTo(x(t, s.lons[i]), y(t, s.lats[i])) } }
-        }
+        /** Köşeler: x, y, x, y... */
+        val shapes = d.shapes.map { s -> s.kind to FloatArray(s.lats.size * 2) { i -> if (i % 2 == 0) x(t, s.lons[i / 2]) else y(t, s.lats[i / 2]) } }
     }
 
     private class Colors(val ground: Int, val casing: Int, val roads: IntArray, val water: Int, val green: Int, val arrow: Int, val text: Int, val textBack: Int, val haze: Int)
@@ -63,12 +65,10 @@ class RoadMapLayer(
     private val light = Colors(c("#EEF0EC"), c("#CFD4CB"), intArrayOf(Color.WHITE, Color.WHITE, c("#FFE3A3"), c("#FFC766")), c("#A9D3EE"), c("#C9E4C0"), c("#185FA5"), c("#042C53"), c("#F2FFFFFF"), c("#F2DCEBF5"))
 
     private val geos = HashMap<RoadTile, Pair<TileData, Geo>>()
-    private var buffer = FloatArray(4096)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); textAlign = Paint.Align.CENTER }
     private val arrow = Path()
-    private val tilt = android.graphics.Matrix()
     private val box = RectF()
 
     private var area: Rect? = null
@@ -137,13 +137,12 @@ class RoadMapLayer(
             val y = a.top + a.height() * fy
             val scale = a.width() / across
             // Navigasyondaki gibi öne eğik: ufuk ekranın üstünden biraz yukarıda
-            val far = (y + height * 0.12f).coerceAtLeast(height * 0.75f)
-            tilt.reset(); tilt.setValues(floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, -1f / far, 1f))
-            val up = y / (1 - y / far).coerceAtLeast(0.12f); val side = maxOf(x, width - x) * (1 + up / far)
-            canvas.save()
-            canvas.translate(x, y); canvas.concat(tilt); canvas.rotate(-bearing); canvas.scale(scale, scale)
-            world(canvas, col, u, scale, hypot(side, up).coerceAtMost(width * 1.6f) / scale)
-            canvas.restore()
+            far = (y + height * 0.12f).coerceAtLeast(height * 0.75f)
+            up = y / (1 - y / far).coerceAtLeast(0.12f) + 40f * u
+            side = maxOf(x, width - x) * (1 + up / far)
+            cx = x; cy = y; zoom = scale
+            val r = Math.toRadians(bearing.toDouble()); turnX = cos(r).toFloat(); turnY = sin(r).toFloat()
+            world(canvas, col, u)
             fill.shader = android.graphics.LinearGradient(0f, 0f, 0f, y * 0.75f, col.haze, col.haze and 0xFFFFFF, android.graphics.Shader.TileMode.CLAMP)
             fill.color = Color.BLACK; canvas.drawRect(0f, 0f, width.toFloat(), y * 0.75f, fill); fill.shader = null
             car(canvas, col, x, y, u)
@@ -151,7 +150,23 @@ class RoadMapLayer(
         if (moving) postInvalidateDelayed(40) else lastFrame = 0L
     }
 
-    private fun world(canvas: Canvas, col: Colors, u: Float, scale: Float, radius: Float) {
+    // Eğik görünümü ekran kartı değil biz hesaplarız: arkada kalan uzun yollar bazı sürücüleri çökertiyor.
+    private var far = 1f
+    private var up = 0f
+    private var side = 0f
+    private var cx = 0f
+    private var cy = 0f
+    private var zoom = 1f
+    private var turnX = 1f
+    private var turnY = 0f
+
+    /** Arabaya göre metreyi, yön yukarı gelecek şekilde piksele çevirir (henüz eğilmemiş). */
+    private fun flatX(x: Float, y: Float) = (x * turnX + y * turnY) * zoom
+    private fun flatY(x: Float, y: Float) = (y * turnX - x * turnY) * zoom
+    /** Uzaklık bölücüsü: araba hizasında 1, ufka doğru büyür. */
+    private fun depth(fy: Float) = 1f - fy / far
+
+    private fun world(canvas: Canvas, col: Colors, u: Float) {
         val all = tiles()
         geos.keys.retainAll(all.keys)
         val visible = all.entries.mapNotNull { (t, d) ->
@@ -159,44 +174,84 @@ class RoadMapLayer(
             val ox = ((t.west - lon) * g.second.kx).toFloat(); val oy = (-(t.south - lat) * M).toFloat()
             Triple(g.second, ox, oy)
         }
-        for ((g, ox, oy) in visible) {
-            if (g.shapes.isEmpty()) continue
-            canvas.save(); canvas.translate(ox, oy)
-            for ((kind, p) in g.shapes) when (kind) {
-                Shape.Kind.GREEN -> { fill.color = col.green; canvas.drawPath(p, fill) }
-                Shape.Kind.WATER -> { fill.color = col.water; canvas.drawPath(p, fill) }
-                Shape.Kind.RIVER -> { line.color = col.water; line.strokeWidth = 12f; canvas.drawPath(p, line) }
-            }
-            canvas.restore()
+        for ((g, ox, oy) in visible) for ((kind, p) in g.shapes) {
+            if (kind == Shape.Kind.RIVER) continue
+            fill.color = if (kind == Shape.Kind.GREEN) col.green else col.water
+            if (area(p, ox, oy)) canvas.drawPath(ground, fill)
         }
+        // Nehirler 12 m genişlikte
+        for (b in bands) b.n = 0
+        for ((g, ox, oy) in visible) for ((kind, p) in g.shapes) if (kind == Shape.Kind.RIVER)
+            for (i in 0 until p.size / 2 - 1) add(p[i * 2] + ox, p[i * 2 + 1] + oy, p[i * 2 + 2] + ox, p[i * 2 + 3] + oy)
+        strokes(canvas, col.water, 12f * zoom)
+
         // Uzaklaşınca yollar incelsin, ama kaybolmasın
         val z = (450f / across).coerceIn(0.45f, 1f)
-        val widths = floatArrayOf(7f, 9f, 11f, 13f).map { it * u * z / scale }
-        val gap = 2f * u * z / scale
-        for (pass in 0..1) for (k in 0 until KINDS) {
-            val n = collect(visible, k, radius)
-            if (n == 0) continue
+        val kinds = Array(KINDS) { k ->
+            for (b in bands) b.n = 0
+            for ((g, ox, oy) in visible) { val s = g.lines[k]; for (i in s.indices step 4) add(s[i] + ox, s[i + 1] + oy, s[i + 2] + ox, s[i + 3] + oy) }
+            Array(bands.size) { bands[it].points.copyOf(bands[it].n) }
+        }
+        for (pass in 0..1) for (k in 0 until KINDS) kinds[k].forEachIndexed { i, pts ->
+            if (pts.isEmpty()) return@forEachIndexed
             line.color = if (pass == 0) col.casing else col.roads[k]
-            line.strokeWidth = widths[k] + if (pass == 0) gap else 0f
-            canvas.drawLines(buffer, 0, n, line)
+            line.strokeWidth = (WIDTHS[k] + if (pass == 0) 2f else 0f) * u * z / bands[i].at
+            canvas.drawLines(pts, line)
         }
     }
 
-    /** Ekrandaki yol parçalarını arabaya göre metre olarak [buffer]'a yazar. */
-    private fun collect(visible: List<Triple<Geo, Float, Float>>, kind: Int, radius: Float): Int {
-        var n = 0
-        for ((g, ox, oy) in visible) {
-            val s = g.lines[kind]
-            var i = 0
-            while (i < s.size) {
-                val x1 = s[i] + ox; val y1 = s[i + 1] + oy; val x2 = s[i + 2] + ox; val y2 = s[i + 3] + oy
-                i += 4
-                if (maxOf(x1, x2) < -radius || minOf(x1, x2) > radius || maxOf(y1, y2) < -radius || minOf(y1, y2) > radius) continue
-                if (n + 4 > buffer.size) buffer = buffer.copyOf(buffer.size * 2)
-                buffer[n++] = x1; buffer[n++] = y1; buffer[n++] = x2; buffer[n++] = y2
-            }
+    /** Aynı uzaklıktaki çizgiler: hepsi aynı kalınlıkta çizilir. */
+    private class Band(val from: Float, val at: Float) { var points = FloatArray(1024); var n = 0 }
+    private val bands = arrayOf(Band(0f, 0.85f), Band(1.1f, 1.25f), Band(1.45f, 1.7f), Band(2f, 2.6f), Band(3.3f, 4.2f))
+
+    private fun strokes(canvas: Canvas, color: Int, width: Float) {
+        for (b in bands) if (b.n > 0) { line.color = color; line.strokeWidth = width / b.at; canvas.drawLines(b.points, 0, b.n, line) }
+    }
+
+    /** Çizgiyi (arabaya göre metre) kırpar, eğer, uzaklığına uygun gruba koyar. */
+    private fun add(x1: Float, y1: Float, x2: Float, y2: Float) {
+        var ax = flatX(x1, y1); var ay = flatY(x1, y1); var bx = flatX(x2, y2); var by = flatY(x2, y2)
+        val low = far * NEAR
+        if (minOf(ay, by) > low || maxOf(ay, by) < -up || minOf(ax, bx) > side || maxOf(ax, bx) < -side) return
+        // Arkada kalan ve ufkun ötesindeki kısım kesilir
+        fun cut(limit: Float, below: Boolean) {
+            if (if (below) ay > limit else ay < limit) { ax += (bx - ax) * (limit - ay) / (by - ay); ay = limit }
+            if (if (below) by > limit else by < limit) { bx = ax + (bx - ax) * (limit - ay) / (by - ay); by = limit }
         }
-        return n
+        cut(low, true); cut(-up, false)
+        // Uzun çizgi yakından uzağa giderken incelsin
+        val n = (abs(depth(ay) - depth(by)) / 0.35f).toInt().coerceAtMost(12) + 1
+        var px = ax; var py = ay
+        for (i in 1..n) {
+            val qx = ax + (bx - ax) * i / n; val qy = ay + (by - ay) * i / n
+            val w1 = depth(py); val w2 = depth(qy); val mid = (w1 + w2) / 2
+            val b = bands.last { mid >= it.from }
+            if (b.n + 4 > b.points.size) b.points = b.points.copyOf(b.points.size * 2)
+            b.points[b.n++] = cx + px / w1; b.points[b.n++] = cy + py / w1; b.points[b.n++] = cx + qx / w2; b.points[b.n++] = cy + qy / w2
+            px = qx; py = qy
+        }
+    }
+
+    private val ground = Path()
+    /** Su ya da yeşil alanı eğip [ground] yoluna yazar. false: görünmüyor. */
+    private fun area(p: FloatArray, ox: Float, oy: Float): Boolean {
+        val n = p.size / 2
+        if (n < 3) return false
+        val low = far * NEAR
+        var l = Float.MAX_VALUE; var r = -Float.MAX_VALUE; var t = Float.MAX_VALUE; var b = -Float.MAX_VALUE
+        ground.rewind(); var first = true
+        fun point(x: Float, y: Float) { val w = depth(y); val sx = cx + x / w; val sy = cy + y / w; if (first) ground.moveTo(sx, sy) else ground.lineTo(sx, sy); first = false }
+        var px = flatX(p[2 * n - 2] + ox, p[2 * n - 1] + oy); var py = flatY(p[2 * n - 2] + ox, p[2 * n - 1] + oy)
+        for (i in 0 until n) {
+            val x = flatX(p[2 * i] + ox, p[2 * i + 1] + oy); val y = flatY(p[2 * i] + ox, p[2 * i + 1] + oy)
+            l = minOf(l, x); r = maxOf(r, x); t = minOf(t, y); b = maxOf(b, y)
+            if ((py > low) != (y > low)) point(px + (x - px) * (low - py) / (y - py), low)
+            if (y <= low) point(x, y)
+            px = x; py = y
+        }
+        if (first || t > low || b < -up || l > side || r < -side) return false
+        ground.close()
+        return true
     }
 
     private fun car(canvas: Canvas, col: Colors, x: Float, y: Float, u: Float) {
