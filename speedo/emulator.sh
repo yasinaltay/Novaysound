@@ -6,6 +6,8 @@ set -x
 adb logcat -v time > /tmp/logcat.txt & LOG=$!
 gradle -p speedo connectedDebugAndroidTest --no-daemon; RC=$?
 kill $LOG
+# Kare süreleri: çizim ağırlaşırsa buradan görülür
+grep "app_time_stats" /tmp/logcat.txt | tail -60 || true
 kill $GPS
 mkdir -p speedo/build/ekranlar
 adb pull /data/local/tmp/hiz speedo/build/ekranlar/sanal || true

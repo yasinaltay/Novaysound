@@ -68,7 +68,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
             layers[i] = it
             val lc = Canvas(it.bitmap)
             lc.translate(area.left, area.top); lc.scale(area.width() / w, area.height() / h)
-            draw(lc)
+            inLayer = true; draw(lc); inLayer = false
         }
         // Alan kayarken eski katman yeni yere çekilir, durunca yeniden çizilir
         c.save()
@@ -84,7 +84,27 @@ internal class DeepDesigns(private val r: DashRenderer) {
 
     /** Arkada gerçek harita var: zemin çizilmez. */
     private var map = false
+    private var inLayer = false
     private var lastRoad = 0f
+
+    /** Işıyan yazı ve rakamlar: gölge hesabı pahalı, bu yüzden bir kez çizilip resim olarak saklanır. */
+    private class Sprite(val bitmap: Bitmap, val scale: Float)
+    private val sprites = object : LinkedHashMap<String, Sprite>(48, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Sprite>) = size > 40
+    }
+    /** Bir sahne birimi kaç piksel. */
+    private var px = 1f
+
+    /** ([x], [y]) çevresinde l, t, rr, b sınırları içine çizilen resim. [draw] sıfır noktasına göre çizer. */
+    private fun Canvas.sprite(key: String, x: Float, y: Float, l: Float, t: Float, rr: Float, b: Float, draw: Canvas.() -> Unit) {
+        val s = sprites.getOrPut("$key|$px") {
+            val bmp = Bitmap.createBitmap(max(1, ((rr - l) * px).toInt() + 1), max(1, ((b - t) * px).toInt() + 1), Bitmap.Config.ARGB_8888)
+            Canvas(bmp).apply { scale(px, px); translate(-l, -t); draw() }
+            Sprite(bmp, px)
+        }
+        box.set(x + l, y + t, x + l + s.bitmap.width / s.scale, y + t + s.bitmap.height / s.scale)
+        drawBitmap(s.bitmap, null, box, image)
+    }
     /** Geçilen sokak sayısı: yol başa sarınca aynı binalar yerinde zıplamasın. */
     private var block = 0
 
@@ -92,6 +112,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
     fun draw(c: Canvas, area: RectF, d: Design, m: DashModel, speed: Float, time: Float, road: Float, still: Boolean, map: Boolean) {
         this.map = map
         w = r.w * K; h = r.h * K
+        if (still || sprites.isEmpty()) px = area.width() / w
         if (road < lastRoad - 0.5f) block++
         lastRoad = road
         val look = listOf(d, c.width, c.height, m.over, m.limit, m.cover, map)
@@ -321,15 +342,14 @@ internal class DeepDesigns(private val r: DashRenderer) {
         }
         scene(c, area) {
             val s = if (m.hasFix) speed.roundToInt().toString() else "–"
-            text.typeface = slanted; text.textSize = 250f; text.textAlign = Paint.Align.CENTER
-            val base = hy - 48f
-            text.style = Paint.Style.STROKE; text.strokeWidth = 16f; text.strokeJoin = Paint.Join.ROUND; text.color = 0xFF2A0A52.toInt(); c.drawText(s, cx - 8f, base, text)
-            text.style = Paint.Style.FILL
-            text.shader = keep("digits") {
-                if (m.over) linear(0f, base - 180f, 0f, base, 0f to "#FFFFFF", 0.48f to "#FFC2B8", 0.5f to "#7A0A14", 0.56f to "#FF5A4A", 1f to "#FFE3DC")
-                else linear(0f, base - 180f, 0f, base, 0f to "#EAF6FF", 0.48f to "#7FC4FF", 0.5f to "#3A1D86", 0.56f to "#FF7AD0", 1f to "#FFF3FB")
+            c.sprite("sun|$s|${m.over}", cx - 8f, hy - 48f, -330f, -230f, 330f, 40f) {
+                text.typeface = slanted; text.textSize = 250f; text.textAlign = Paint.Align.CENTER
+                text.style = Paint.Style.STROKE; text.strokeWidth = 16f; text.strokeJoin = Paint.Join.ROUND; text.color = 0xFF2A0A52.toInt(); drawText(s, 0f, 0f, text)
+                text.style = Paint.Style.FILL
+                text.shader = if (m.over) linear(0f, -180f, 0f, 0f, 0f to "#FFFFFF", 0.48f to "#FFC2B8", 0.5f to "#7A0A14", 0.56f to "#FF5A4A", 1f to "#FFE3DC")
+                    else linear(0f, -180f, 0f, 0f, 0f to "#EAF6FF", 0.48f to "#7FC4FF", 0.5f to "#3A1D86", 0.56f to "#FF7AD0", 1f to "#FFF3FB")
+                drawText(s, 0f, 0f, text); text.shader = null
             }
-            c.drawText(s, cx - 8f, base, text); text.shader = null
             c.type(if (m.hasFix) "KM/H" else "GPS YOK", cx, hy - 8f, 32f, Color.WHITE, 1, bold, glow = 13f)
             c.type(Format.km(m.tripMeters), 44f, 76f, 38f, Color.WHITE, 0, bold, glow = 10f)
             c.type(Format.minutes(m.tripMinutes), 44f, 112f, 28f, 0xFFFFC8EC.toInt())
@@ -812,16 +832,17 @@ internal class DeepDesigns(private val r: DashRenderer) {
         }
         scene(c, area) {
             val s = if (m.hasFix) speed.roundToInt().toString() else "–"
-            text.typeface = bold; text.textSize = high; text.textAlign = Paint.Align.CENTER; text.color = Color.BLACK
-            text.setShadowLayer(26f, 0f, 8f, Color.BLACK)
-            text.shader = keep("digits") { if (m.over) linear(0f, fy - high * 0.74f, 0f, fy, 0f to "#FFE1DC", 0.5f to "#FF8A7D", 1f to "#D92B20") else linear(0f, fy - high * 0.74f, 0f, fy, 0f to "#FFFFFF", 0.55f to "#E3E8EF", 1f to "#8F9AA8") }
-            c.drawText(s, cx, fy - 14f, text); text.clearShadowLayer()
-            if (!map) {
-                // Zemindeki yansıma
-                c.save(); c.clipRect(-w, fy + 4f, 2 * w, fy + 74f); c.translate(0f, 2 * fy); c.scale(1f, -1f)
-                text.shader = keep("mirror") { linear(0f, fy, 0f, fy - 74f, 0f to if (m.over) "#59FF6A5E" else "#4DC8D2E0", 1f to "#00C8D2E0") }; c.drawText(s, cx, fy - 14f, text); c.restore()
+            val wide = high * 0.95f
+            fun digits(top: String, mid: String, low: String) { text.typeface = bold; text.textSize = high; text.textAlign = Paint.Align.CENTER; text.color = Color.BLACK; text.shader = linear(0f, -high * 0.74f, 0f, 14f, 0f to top, 0.55f to mid, 1f to low) }
+            c.sprite("big|$s|$high|${m.over}", cx, fy - 14f, -wide, -high * 0.9f, wide, 40f) {
+                if (m.over) digits("#FFE1DC", "#FF8A7D", "#D92B20") else digits("#FFFFFF", "#E3E8EF", "#8F9AA8")
+                text.setShadowLayer(22f, 0f, 6f, Color.BLACK); drawText(s, 0f, 0f, text); text.clearShadowLayer(); text.shader = null
             }
-            text.shader = null
+            // Zemindeki yansıma
+            if (!map) c.sprite("mirror|$s|$high|${m.over}", cx, fy, -wide, 4f, wide, 74f) {
+                digits("#000000", "#000000", "#000000"); text.shader = linear(0f, 0f, 0f, -74f, 0f to if (m.over) "#59FF6A5E" else "#4DC8D2E0", 1f to "#00C8D2E0")
+                scale(1f, -1f); drawText(s, 0f, -14f, text); text.shader = null
+            }
             val end = 36f + (w - 72f) * (speed / DashRenderer.SCALE_MAX).coerceIn(0f, 1f)
             for (i in 5 downTo 1) c.round(36f, fy - 3f - i * 3f, end, fy + 3f + i * 3f, 3f + i * 3f, (tone and 0xFFFFFF) or 0x14000000)
             c.round(36f, fy - 3f, end, fy + 3f, 3f, tone); c.disc(end, fy, 9f, Color.WHITE)
@@ -921,7 +942,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
         val on = if (m.over) 0xFFFF6A55.toInt() else 0xFF6CFFE0.toInt(); val amber = 0xFFFFB648.toInt()
         val oy = (h - 630f) / 2; val x0 = 92f; val y0 = oy + 174f; val mono = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         val rx = w - 250f; val step = (w - 150f) / 48f
-        fun Canvas.cell(i: Int, draw: () -> Unit) { save(); translate(x0 + 40f + i * 206f, y0); skew(-0.09f, 0f); draw(); restore() }
+        fun Canvas.cell(i: Int, ox: Float, oy1: Float, draw: () -> Unit) { save(); translate(ox + 40f + i * 206f, oy1); skew(-0.09f, 0f); draw(); restore() }
         fun bar(i: Int) { val t = i / 47f; box.set(76f + i * step, oy + 112f - 14f - 46f * t * t - 10f * t, 76f + i * step + step - 6f, oy + 112f) }
         layer(0, c, area) { l ->
             l.paint(linear(0f, 0f, 0f, h, 0f to "#3A3D42", 0.08f to "#16181B", 0.92f to "#0C0D0F", 1f to "#2B2E33"))
@@ -930,7 +951,7 @@ internal class DeepDesigns(private val r: DashRenderer) {
             line.color = Color.BLACK; line.shader = linear(0f, 0f, 0f, h, 0f to "#0A0B0C", 0.5f to "#4A4E55", 1f to "#C9CED4"); line.strokeWidth = 4f; l.drawRoundRect(box, 30f, 30f, line); line.shader = null
             // Sönük parçalar camın arkasında belli belirsiz
             fill.color = (on and 0xFFFFFF) or 0x12000000
-            for (i in 0..2) l.cell(i) { for (k in "abcdefg") { segment(k); l.drawPath(path, fill) } }
+            for (i in 0..2) l.cell(i, x0, y0) { for (k in "abcdefg") { segment(k); l.drawPath(path, fill) } }
             for (i in 0 until 48) { bar(i); l.drawRoundRect(box, 3f, 3f, fill) }
             line.color = (on and 0xFFFFFF) or 0x40000000; line.strokeWidth = 2f; l.drawLine(60f, oy + 452f, w - 60f, oy + 452f, line)
             for (v in 0..240 step 40) l.type(v.toString(), 76f + v / 240f * (w - 162f), oy + 142f, 22f, (on and 0xFFFFFF) or 0x99000000.toInt(), 1, mono)
@@ -944,11 +965,13 @@ internal class DeepDesigns(private val r: DashRenderer) {
                 fill.color = (color and 0xFFFFFF) or 0x30000000; box.inset(-4f, -4f); c.drawRoundRect(box, 6f, 6f, fill); box.inset(4f, 4f); fill.color = color; c.drawRoundRect(box, 3f, 3f, fill)
             }
             val s = if (m.hasFix) speed.roundToInt().toString().padStart(3) else "---"
-            for (i in 0..2) c.cell(i) {
-                for (k in when (s[i]) { '-' -> "g"; ' ' -> ""; else -> digits[s[i] - '0'] }) {
-                    segment(k)
-                    for (g in 3 downTo 1) { line.color = (on and 0xFFFFFF) or 0x1A000000; line.strokeWidth = g * 11f; c.drawPath(path, line) }
-                    fill.color = on; c.drawPath(path, fill)
+            c.sprite("seg|$s|$on", x0, y0, -30f, -40f, 660f, 290f) {
+                for (i in 0..2) cell(i, 0f, 0f) {
+                    for (k in when (s[i]) { '-' -> "g"; ' ' -> ""; else -> digits[s[i] - '0'] }) {
+                        segment(k)
+                        for (g in 3 downTo 1) { line.color = (on and 0xFFFFFF) or 0x1A000000; line.strokeWidth = g * 11f; drawPath(path, line) }
+                        fill.color = on; drawPath(path, fill)
+                    }
                 }
             }
             c.type(if (m.hasFix) "km/h" else "GPS yok", rx, oy + 206f, 38f, on, 0, mono, glow = 9f, max = 200f)
@@ -1042,9 +1065,14 @@ internal class DeepDesigns(private val r: DashRenderer) {
         if (s.isEmpty()) return
         text.textSize = size; text.color = color; text.typeface = face
         text.textAlign = when (align) { 0 -> Paint.Align.LEFT; 1 -> Paint.Align.CENTER; else -> Paint.Align.RIGHT }
-        if (glow > 0f) text.setShadowLayer(glow, 0f, 0f, color)
         val shown = if (max <= 0f || text.measureText(s) <= max) s else s.take(text.breakText(s, true, max - text.measureText("…"), null)).trimEnd() + "…"
-        drawText(shown, x, y, text); text.clearShadowLayer()
+        if (glow <= 0f) { drawText(shown, x, y, text); return }
+        if (inLayer) { text.setShadowLayer(glow, 0f, 0f, color); drawText(shown, x, y, text); text.clearShadowLayer(); return }
+        val wide = text.measureText(shown); val pad = glow * 2 + 4f
+        val from = when (align) { 0 -> 0f; 1 -> -wide / 2; else -> -wide }
+        sprite("$shown|$size|$color|$align|${face.hashCode()}|$glow", x, y, from - pad, -size - pad, from + wide + pad, size * 0.3f + pad) {
+            text.setShadowLayer(glow, 0f, 0f, color); drawText(shown, 0f, 0f, text); text.clearShadowLayer()
+        }
     }
 
     private fun Canvas.progress(m: DashModel, x: Float, y: Float, length: Float, color: Int, times: Boolean, track: Int = white(0.18f)) {
