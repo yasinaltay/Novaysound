@@ -24,7 +24,7 @@ import java.util.Locale
 class DashHost(private val context: Context, private val scope: CoroutineScope, private val onModel: (DashModel) -> Unit = {}) {
     private val settings = Settings(context)
     private val music = MusicLink(context) { publish() }
-    private val drive = DriveTracker(context, scope, settings, { mapLayer?.onLocation(it) }) { loc ->
+    private val drive: DriveTracker = DriveTracker(context, scope, settings, { mapLayer?.onLocation(it) }) { loc ->
         val onRoute = Navigator.onFix(loc)
         publish()
         checkOverspeed()
