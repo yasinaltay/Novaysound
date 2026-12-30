@@ -59,14 +59,29 @@ private fun TryArea() {
 
 /** Seçilen cevabın örneği: önce dinleme, sonra anlaşılan komut. */
 @Composable
-private fun ReplySample(reply: WakeReply) {
+private fun ReplySample(reply: WakeReply, speaker: String, onSpeaker: (String) -> Unit) {
     val context = LocalContext.current
     val voice = remember { WakeVoice(context) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    LaunchedEffect(reply) { voice.reply = reply }
+    LaunchedEffect(reply, speaker) { voice.speaker = speaker; voice.reply = reply }
+    val speakers by voice.speakers.collectAsStateWithLifecycle()
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { WakeService.demo.value = null; voice.close() } }
     Text(reply.note + ".", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (reply == WakeReply.SPEECH && speakers.size > 1) {
+        val current = speaker.takeIf { it in speakers } ?: speakers.first()
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            items(speakers.size, key = { speakers[it] }) { i ->
+                androidx.compose.material3.FilterChip(selected = speakers[i] == current, label = { Text("Ses ${i + 1}") }, onClick = {
+                    onSpeaker(speakers[i])
+                    voice.speaker = speakers[i]
+                    voice.done("Tamam, Tarkan açılıyor")
+                })
+            }
+        }
+        Text("Dokununca örneğini duyarsın. İnternet varken daha doğal ses kullanılabilir: yalnız söylenecek yazı telefonun konuşma motoruna (ör. Google) gider, senin sesin gitmez.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     TextButton(onClick = {
         job?.cancel()
         job = scope.launch {
@@ -83,7 +98,7 @@ private fun ReplySample(reply: WakeReply) {
 
 /** Ayarlar: "Hey Novay" aç/kapat, mikrofon izni ve ses modelini indirme. */
 @Composable
-fun HeyNovaySection(on: Boolean, whenOn: WakeWhen, client: OkHttpClient, onChange: (Boolean) -> Unit, reply: WakeReply, whenRow: @Composable () -> Unit, replyRow: @Composable () -> Unit) {
+fun HeyNovaySection(on: Boolean, whenOn: WakeWhen, client: OkHttpClient, onChange: (Boolean) -> Unit, reply: WakeReply, speaker: String, onSpeaker: (String) -> Unit, whenRow: @Composable () -> Unit, replyRow: @Composable () -> Unit) {
     val context = LocalContext.current
     val progress by VoiceModel.progress.collectAsStateWithLifecycle()
     val state by WakeService.state.collectAsStateWithLifecycle()
@@ -136,7 +151,7 @@ fun HeyNovaySection(on: Boolean, whenOn: WakeWhen, client: OkHttpClient, onChang
         whenRow()
         Text(whenOn.note + ".", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         replyRow()
-        ReplySample(reply)
+        ReplySample(reply, speaker, onSpeaker)
         if (state != WakeService.State.OFF && state != WakeService.State.STARTING) TryArea()
         if (error != null) TextButton(onClick = { attempt++ }) { Text("Tekrar dene") }
     }

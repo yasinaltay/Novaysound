@@ -187,6 +187,7 @@ class MainViewModel @Inject constructor(
     fun isWordSaved(word: String, lang: String) = wordBook.contains(word, lang)
     fun saveWord(w: com.novay.sound.data.learn.SavedWord) { wordBook.add(w); msg("\"${w.word}\" kelime defterine eklendi") }
     fun removeWord(w: com.novay.sound.data.learn.SavedWord) = wordBook.remove(w)
+    fun setWakeSpeaker(name: String) = viewModelScope.launch { settingsRepo.setWakeSpeaker(name) }
     fun setToggle(t: com.novay.sound.data.settings.Toggle, on: Boolean) = viewModelScope.launch { settingsRepo.setToggle(t, on) }
     suspend fun lyrics(song: Song): Lyrics? = lyricsRepo.get(song)
     val lyricsOffsets = lyricsRepo.offsets

@@ -84,7 +84,8 @@ class WakeService : Service() {
             }
         }
         scope.launch {
-            settings.settings.map { it.wakeReply to it.on(Toggle.WAKE_LIGHT) }.distinctUntilChanged().collect { (r, l) -> voice.reply = r; light = l }
+            settings.settings.map { Triple(it.wakeReply, it.wakeSpeaker, it.on(Toggle.WAKE_LIGHT)) }.distinctUntilChanged()
+                .collect { (r, who, l) -> voice.reply = r; voice.speaker = who; light = l }
         }
         scope.launch { carScreen.drop(1).collect { stopIfNotNeeded() } }
         scope.launch { appVisible.drop(1).collect { stopIfNotNeeded() } }
@@ -191,7 +192,7 @@ class WakeService : Service() {
         VoiceAction.Louder -> "Sesi açtım"
         VoiceAction.Quieter -> "Sesi kıstım"
         VoiceAction.Like -> if (likeable() == null) "Beğenilecek şarkı yok" else "Favorilere ekledim"
-        is VoiceAction.Play -> VoiceAction.withoutPlay(a.query).ifEmpty { "Müzik" } + " açılıyor"
+        is VoiceAction.Play -> VoiceAction.withoutPlay(a.query).let { if (it.isEmpty()) "Tamam, açıyorum" else "Tamam, $it açılıyor" }
     }
 
     private var noteJob: Job? = null
