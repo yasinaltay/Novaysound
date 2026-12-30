@@ -75,6 +75,7 @@ import com.novay.sound.data.settings.SettingsRepository
 import com.novay.sound.data.settings.ThemeMode
 import com.novay.sound.data.settings.AudioQuality
 import com.novay.sound.data.settings.Toggle
+import com.novay.sound.data.settings.WakeWhen
 import com.novay.sound.alarm.AlarmScheduler
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.TimePicker
@@ -251,9 +252,11 @@ fun SettingsScreen(
 
         SettingsCard("Sesli komut", Ph.Mic, "Dokunmadan \"Hey Müzik\"") {
             com.novay.sound.voice.HeyNovaySection(
-                on = s.on(Toggle.HEY_NOVAY), onBattery = s.on(Toggle.HEY_NOVAY_BATTERY), client = vm.okHttp,
-                onBatteryChange = { vm.setToggle(Toggle.HEY_NOVAY_BATTERY, it) }, onChange = { vm.setToggle(Toggle.HEY_NOVAY, it) }
-            )
+                on = s.on(Toggle.HEY_NOVAY), whenOn = s.wakeWhen, client = vm.okHttp,
+                onChange = { vm.setToggle(Toggle.HEY_NOVAY, it) }
+            ) {
+                ChipRow("Ne zaman dinlesin", WakeWhen.entries, s.wakeWhen, { it.label }) { vm.setInt("wake_when", it.id) }
+            }
         }
 
         SettingsCard("Bluetooth", Ph.Headphones, "Araba ya da kulaklık bağlanınca çal") { BluetoothSection(s, vm) }
