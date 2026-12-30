@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import com.novay.sound.ui.radio.RadioScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -235,6 +236,11 @@ fun NovayRoot(vm: MainViewModel, darkTheme: Boolean) {
                     )
                 }
             }
+            // Sesli komut dalgası: her ekranın, tam ekran oynatıcının da üstünde. Araç modunda düğmeleri örtmesin diye üstte
+            val inCar = nav.currentBackStackEntryAsState().value?.destination?.route == "car" && !showPlayer
+            com.novay.sound.voice.WakeLight(settings.on(com.novay.sound.data.settings.Toggle.WAKE_LIGHT),
+                if (inCar) Modifier.align(androidx.compose.ui.Alignment.TopCenter).systemBarsPadding().padding(top = 12.dp)
+                else Modifier.align(androidx.compose.ui.Alignment.BottomCenter).systemBarsPadding().padding(bottom = 160.dp))
         }
         }
 

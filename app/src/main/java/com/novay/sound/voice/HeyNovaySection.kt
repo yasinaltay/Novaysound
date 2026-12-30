@@ -28,7 +28,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.novay.sound.data.settings.WakeReply
 import com.novay.sound.data.settings.WakeWhen
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
 /** Mikrofona ses geliyor mu, ne duyuluyor? Sorun olursa nerede olduğu buradan görülür. */
@@ -55,9 +57,33 @@ private fun TryArea() {
     }
 }
 
+/** Seçilen cevabın örneği: önce dinleme, sonra anlaşılan komut. */
+@Composable
+private fun ReplySample(reply: WakeReply) {
+    val context = LocalContext.current
+    val voice = remember { WakeVoice(context) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    LaunchedEffect(reply) { voice.reply = reply }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { WakeService.demo.value = null; voice.close() } }
+    Text(reply.note + ".", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    TextButton(onClick = {
+        job?.cancel()
+        job = scope.launch {
+            WakeService.demo.value = WakeService.LISTENING_TEXT
+            voice.listening()
+            kotlinx.coroutines.delay(2_500)
+            WakeService.demo.value = "✓ Sonraki şarkı"
+            voice.done("Sonraki şarkı")
+            kotlinx.coroutines.delay(2_500)
+            WakeService.demo.value = null
+        }
+    }) { Text("Örneği göster") }
+}
+
 /** Ayarlar: "Hey Novay" aç/kapat, mikrofon izni ve ses modelini indirme. */
 @Composable
-fun HeyNovaySection(on: Boolean, whenOn: WakeWhen, client: OkHttpClient, onChange: (Boolean) -> Unit, whenRow: @Composable () -> Unit) {
+fun HeyNovaySection(on: Boolean, whenOn: WakeWhen, client: OkHttpClient, onChange: (Boolean) -> Unit, reply: WakeReply, whenRow: @Composable () -> Unit, replyRow: @Composable () -> Unit) {
     val context = LocalContext.current
     val progress by VoiceModel.progress.collectAsStateWithLifecycle()
     val state by WakeService.state.collectAsStateWithLifecycle()
@@ -109,6 +135,8 @@ fun HeyNovaySection(on: Boolean, whenOn: WakeWhen, client: OkHttpClient, onChang
         if (!allowed) TextButton(onClick = { launcher.launch(Manifest.permission.RECORD_AUDIO) }) { Text("İzin ver") }
         whenRow()
         Text(whenOn.note + ".", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        replyRow()
+        ReplySample(reply)
         if (state != WakeService.State.OFF && state != WakeService.State.STARTING) TryArea()
         if (error != null) TextButton(onClick = { attempt++ }) { Text("Tekrar dene") }
     }

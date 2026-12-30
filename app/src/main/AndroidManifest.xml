@@ -51,6 +51,11 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
+    <!-- Sesli komutun konuşarak cevabı: telefonun konuşma motoru (Android 11+) -->
+    <queries>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+    </queries>
+
     <application
         android:banner="@drawable/tv_banner"
         android:name=".NovayApp"

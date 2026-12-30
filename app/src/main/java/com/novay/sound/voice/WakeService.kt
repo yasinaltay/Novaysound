@@ -16,7 +16,6 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import android.media.ToneGenerator
 import android.media.audiofx.AcousticEchoCanceler
 import android.os.BatteryManager
 import androidx.core.app.NotificationCompat
@@ -60,6 +59,8 @@ class WakeService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var thread: Thread? = null
+    private lateinit var voice: WakeVoice
+    private var light = true
     @Volatile private var running = false
 
     private val power = object : BroadcastReceiver() {
@@ -74,12 +75,16 @@ class WakeService : Service() {
     override fun onCreate() {
         super.onCreate()
         player.attach(this)
+        voice = WakeVoice(this)
         ContextCompat.registerReceiver(this, power, IntentFilter(Intent.ACTION_POWER_DISCONNECTED), ContextCompat.RECEIVER_EXPORTED)
         scope.launch {
             settings.settings.map { it.on(Toggle.HEY_NOVAY) to it.wakeWhen }.distinctUntilChanged().collect { (on, w) ->
                 whenOn = w
                 if (!on) stopSelf() else stopIfNotNeeded()
             }
+        }
+        scope.launch {
+            settings.settings.map { it.wakeReply to it.on(Toggle.WAKE_LIGHT) }.distinctUntilChanged().collect { (r, l) -> voice.reply = r; light = l }
         }
         scope.launch { carScreen.drop(1).collect { stopIfNotNeeded() } }
         scope.launch { appVisible.drop(1).collect { stopIfNotNeeded() } }
@@ -130,6 +135,7 @@ class WakeService : Service() {
                 val n = record.read(buf, 0, buf.size)
                 if (n < 0) error("Mikrofon okunamadı: $n")
                 if (am.mode != AudioManager.MODE_NORMAL) continue // telefon görüşmesi
+                if (WakeVoice.speaking.value) continue // kendi sesimiz komut sanılmasın
                 engine.monitoring = monitoring
                 engine.feed(buf, n).forEach { e -> scope.launch { onEvent(e) } }
                 _level.value = engine.level
@@ -151,13 +157,14 @@ class WakeService : Service() {
     private fun onEvent(e: WakeEngine.Event) {
         if (!running) return
         when (e) {
-            WakeEngine.Event.Woke -> { _state.value = State.AWAKE; beep(ToneGenerator.TONE_PROP_BEEP) }
+            WakeEngine.Event.Woke -> { _state.value = State.AWAKE; _note.value = null; voice.listening() }
             WakeEngine.Event.Checking -> _state.value = State.CHECKING
-            is WakeEngine.Event.Slept -> { _state.value = State.LISTENING; if (e.wasAwake) beep(ToneGenerator.TONE_PROP_NACK) }
+            is WakeEngine.Event.Slept -> { _state.value = State.LISTENING; if (e.wasAwake) { voice.missed(); show("Anlayamadım") } }
             is WakeEngine.Event.Command -> {
                 _state.value = State.LISTENING
                 _lastCommand.value = label(e.action)
-                beep(ToneGenerator.TONE_PROP_ACK)
+                voice.done(spoken(e.action))
+                show("✓ " + label(e.action).replaceFirstChar { it.titlecase(java.util.Locale("tr")) })
                 run(e.action)
             }
         }
@@ -174,6 +181,27 @@ class WakeService : Service() {
         is VoiceAction.Play -> a.query
     }
 
+    private fun likeable() = player.state.value.song?.takeIf { !it.isRadio }
+
+    private fun spoken(a: VoiceAction) = when (a) {
+        VoiceAction.Next -> "Sonraki şarkı"
+        VoiceAction.Previous -> "Önceki şarkı"
+        VoiceAction.Pause -> "Durdurdum"
+        VoiceAction.Resume -> "Devam ediyorum"
+        VoiceAction.Louder -> "Sesi açtım"
+        VoiceAction.Quieter -> "Sesi kıstım"
+        VoiceAction.Like -> if (likeable() == null) "Beğenilecek şarkı yok" else "Favorilere ekledim"
+        is VoiceAction.Play -> VoiceAction.withoutPlay(a.query).ifEmpty { "Müzik" } + " açılıyor"
+    }
+
+    private var noteJob: Job? = null
+    /** Ekrandaki dalganın yerinde kısaca ne anlaşıldığını gösterir. */
+    private fun show(text: String) {
+        noteJob?.cancel()
+        _note.value = text
+        noteJob = scope.launch { kotlinx.coroutines.delay(2_500); _note.value = null }
+    }
+
     private fun run(a: VoiceAction) {
         when (a) {
             VoiceAction.Next -> player.next()
@@ -183,25 +211,17 @@ class WakeService : Service() {
             VoiceAction.Louder -> volume(AudioManager.ADJUST_RAISE)
             VoiceAction.Quieter -> volume(AudioManager.ADJUST_LOWER)
             VoiceAction.Like -> likeJob = scope.launch {
-                val song = player.state.value.song?.takeIf { !it.isRadio } ?: return@launch
+                val song = likeable() ?: return@launch
                 library.setLiked(song, true)
-                VoiceFeedback.messages.tryEmit("♥ ${song.title}")
+                if (!light) VoiceFeedback.messages.tryEmit("♥ ${song.title}")
             }
-            is VoiceAction.Play -> { player.playQuery(a.query); VoiceFeedback.messages.tryEmit("🎙 ${a.query}") }
+            is VoiceAction.Play -> { player.playQuery(a.query); if (!light) VoiceFeedback.messages.tryEmit("🎙 ${a.query}") }
         }
     }
 
     private fun volume(direction: Int) {
         val am = getSystemService(AudioManager::class.java)
         repeat(3) { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI) }
-    }
-
-    private fun beep(tone: Int) {
-        runCatching {
-            val t = ToneGenerator(AudioManager.STREAM_MUSIC, 60)
-            t.startTone(tone, 180)
-            scope.launch { kotlinx.coroutines.delay(400); t.release() }
-        }
     }
 
     private fun notification(): android.app.Notification {
@@ -220,6 +240,8 @@ class WakeService : Service() {
     override fun onDestroy() {
         running = false
         _state.value = State.OFF
+        _note.value = null
+        voice.close()
         unregisterReceiver(power)
         player.detach(this, keepConnected = false)
         scope.cancel()
@@ -235,7 +257,14 @@ class WakeService : Service() {
         val state = _state.asStateFlow()
 
         /** Komut anlaşılsın diye müzik kısılsın mı? */
-        val wantsQuiet get() = _state.value == State.CHECKING || _state.value == State.AWAKE
+        val wantsQuiet get() = WakeVoice.speaking.value || _state.value == State.CHECKING || _state.value == State.AWAKE
+
+        private val _note = MutableStateFlow<String?>(null)
+        /** Son komutun kısa sonucu; birkaç saniye sonra silinir. */
+        val note = _note.asStateFlow()
+        /** Ayarlardaki örnek gösterimi. */
+        val demo = MutableStateFlow<String?>(null)
+        const val LISTENING_TEXT = "Seni dinliyorum…"
 
         // Ayarlardaki deneme alanı için; yalnız bellekte durur
         private val _level = MutableStateFlow(0)

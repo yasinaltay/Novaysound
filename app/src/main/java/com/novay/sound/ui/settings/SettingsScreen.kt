@@ -253,10 +253,13 @@ fun SettingsScreen(
         SettingsCard("Sesli komut", Ph.Mic, "Dokunmadan \"Hey Müzik\"") {
             com.novay.sound.voice.HeyNovaySection(
                 on = s.on(Toggle.HEY_NOVAY), whenOn = s.wakeWhen, client = vm.okHttp,
-                onChange = { vm.setToggle(Toggle.HEY_NOVAY, it) }
-            ) {
-                ChipRow("Ne zaman dinlesin", WakeWhen.entries, s.wakeWhen, { it.label }) { vm.setInt("wake_when", it.id) }
-            }
+                onChange = { vm.setToggle(Toggle.HEY_NOVAY, it) }, reply = s.wakeReply,
+                whenRow = { ChipRow("Ne zaman dinlesin", WakeWhen.entries, s.wakeWhen, { it.label }) { vm.setInt("wake_when", it.id) } },
+                replyRow = {
+                    SwitchRow(Toggle.WAKE_LIGHT.title, Toggle.WAKE_LIGHT.subtitle, s.on(Toggle.WAKE_LIGHT)) { vm.setToggle(Toggle.WAKE_LIGHT, it) }
+                    ChipRow("Nasıl cevap versin", com.novay.sound.data.settings.WakeReply.entries, s.wakeReply, { it.label }) { vm.setInt("wake_reply", it.id) }
+                }
+            )
         }
 
         SettingsCard("Bluetooth", Ph.Headphones, "Araba ya da kulaklık bağlanınca çal") { BluetoothSection(s, vm) }

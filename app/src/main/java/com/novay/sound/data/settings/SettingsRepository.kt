@@ -40,6 +40,7 @@ enum class Toggle(val key: String, val default: Boolean, val title: String, val 
     CAR_SOUND("f_car_sound", true, "Araba ses ayarı", "Android Auto'dayken bas/tiz güçlendirme ve ses dengeleme (cihaza özel profil yoksa)"),
     AUTO_SEARCH_PLAY("f_auto_search_play", true, "Sesle aramada hemen çal", "Auto'da 🔍 ile \"Tarkan çal\" ya da \"Tarkan'ın şarkılarını çal\" deyince müzik hemen başlar"),
     HEY_NOVAY("f_hey_novay", false, "Hey Novay (deneysel)", "Araç modunda ya da şarjdayken dokunmadan sesli komut"),
+    WAKE_LIGHT("f_wake_light", true, "Ekranda dalga göster", "Seni dinlerken ve komutu anlayınca ekranda görünür"),
     AUTO_LYRICS("f_auto_lyrics", true, "Çalıyor ekranında şarkı sözü", "Android Auto'da şarkının altında o an söylenen söz satırı"),
     AUTO_SPEED("f_auto_speed", false, "Çalıyor ekranında hız", "Android Auto'da şarkının altında hız ve hız sınırı, ör. 87 km/h · Sınır 100. Sınır için yaklaşık 2 km'lik bölge haritası indirilir, tam konumun gönderilmez")
 }
@@ -50,6 +51,14 @@ enum class WakeWhen(val id: Int, val label: String, val note: String) {
     CHARGING(0, "Şarjdayken", "Şarjda ve Araç modu ekranında dinler. Bir kez açman yeter, sonra ekran kapansa da sürer"),
     ALWAYS(2, "Her zaman", "Uygulamayı bir kez açman yeter, sonra ekran kapansa da dinler. Pil daha hızlı biter");
     companion object { fun of(id: Int) = entries.firstOrNull { it.id == id } ?: CHARGING }
+}
+
+/** "Hey Müzik" duyulunca nasıl cevap versin? */
+enum class WakeReply(val id: Int, val label: String, val note: String) {
+    SOUND(0, "Ses", "Dinlerken yükselen, anlayınca kısa, anlamayınca alçalan iki nota"),
+    SPEECH(1, "Konuşma", "\"Efendim?\" der, sonra ne yaptığını söyler. O bitince konuş"),
+    SILENT(2, "Sessiz", "Yalnız müzik kısılır");
+    companion object { fun of(id: Int?) = entries.firstOrNull { it.id == id } ?: SOUND }
 }
 
 enum class AudioQuality(val label: String) { AUTO("Otomatik"), HIGH("Yüksek"), LOW("Düşük") }
@@ -75,6 +84,7 @@ data class AppSettings(
     val autoSleepHour: Int = 23,
     val autoSpeedStyle: Int = 2,
     val wakeWhen: WakeWhen = WakeWhen.CHARGING,
+    val wakeReply: WakeReply = WakeReply.SOUND,
     val accentColor: Int = 0,              // seçilen vurgu rengi (Theme.kt > ACCENTS)
     val autoLyricsShift: Int = 0,          // Arabada sözleri kaydır (ms), artı = daha erken
     val autoLyricsStyle: Int = 1,          // Auto'da söz: 0 alt satır, 1 başlık satırı (büyük)           // Auto'da hız: 0 alt satır, 1 başlık satırı, 2 kapak üstünde
@@ -139,6 +149,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             // v0.23.2'deki "Şarjda değilken de dinle" açıksa: Her zaman
             wakeWhen = p[intKey("wake_when")]?.let(WakeWhen::of)
                 ?: if (p[booleanPreferencesKey("f_hey_novay_battery")] == true) WakeWhen.ALWAYS else WakeWhen.CHARGING,
+            wakeReply = WakeReply.of(p[intKey("wake_reply")]),
             accentColor = p[intKey("accent_color")] ?: 0,
             autoLyricsShift = p[intKey("auto_lyrics_shift")] ?: 0,
             autoLyricsStyle = p[intKey("auto_lyrics_style")] ?: 1,

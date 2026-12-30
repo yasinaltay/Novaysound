@@ -99,6 +99,19 @@ class HeyNovayTest {
         Thread.sleep(1_500)
         state("Pilde başlamadı", WakeService.State.LISTENING)
         shot("h1_hey_novay_ayar")
+        // Cevap örneği: önce dalga, sonra anlaşılan komut. Seçenek değişince de çökmez
+        fun sample(name: String) {
+            tap(By.text("Örneği göster"), swipe = true)
+            waitFor("Dalga görünmedi", 5_000) { device.hasObject(By.text("Seni dinliyorum…")) }
+            shot("h3_dalga_$name")
+            waitFor("Sonuç görünmedi", 5_000) { device.hasObject(By.text("✓ Sonraki şarkı")) }
+            waitFor("Dalga kapanmadı", 8_000) { !device.hasObject(By.text("✓ Sonraki şarkı")) }
+        }
+        sample("ses")
+        tap(By.text("Konuşma"), swipe = true)
+        Thread.sleep(1_500)
+        sample("konusma")
+        assertEquals("Konuşma cevabı mikrofonu durdurmamalı", WakeService.State.LISTENING, WakeService.state.value)
         // Uygulama ekrandan çıkınca da sürmeli
         device.pressHome()
         Thread.sleep(3_000)

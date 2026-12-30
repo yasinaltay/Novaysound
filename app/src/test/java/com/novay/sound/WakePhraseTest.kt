@@ -3,6 +3,7 @@ package com.novay.sound
 import com.novay.sound.voice.VoiceAction
 import com.novay.sound.voice.WakePhrase
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Soldaki yazılar Türkçe ses modelinin farklı seslerden gerçekten duyduklarıdır (yapay seslerle ölçüldü). */
@@ -48,6 +49,19 @@ class WakePhraseTest {
         "hey oğlum buraya gel", "ne olay ama", "bir sonraki şarkıyı bekliyorum", "hey ahmet nasılsın", "ay ne güzel bir şarkı bu",
         "hey ne yapıyorsun sen", "müziğin sesi çok açık", "kapıyı aç lütfen", "hey ne olur kapıyı aç", "hey sen de mi geldin", "zeynep ne zaman gelecek"
     ).forEach { assertEquals(it, WakePhrase.Result.Ignore, WakePhrase.decide(it)) }
+
+    @Test fun seslerBasveSondaTikYapmaz() = com.novay.sound.voice.WakeTone.entries.forEach { t ->
+        val s = t.samples()
+        assertTrue("$t kısa olmalı", s.size < com.novay.sound.voice.WakeTone.RATE / 2)
+        assertTrue("$t duyulmalı", s.maxOf { kotlin.math.abs(it.toInt()) } in 10_000..20_000)
+        assertTrue("$t tık", kotlin.math.abs(s.first().toInt()) < 300 && kotlin.math.abs(s.last().toInt()) < 300)
+    }
+
+    @Test fun acilanSarkiSoylenir() {
+        assertEquals("tarkan", VoiceAction.withoutPlay("tarkan çal"))
+        assertEquals("tarkandan kuzu kuzu", VoiceAction.withoutPlay("tarkandan kuzu kuzu çalar mısın"))
+        assertEquals("", VoiceAction.withoutPlay("çal"))
+    }
 
     @Test fun ucDinleyiciBirlikte() {
         fun all(heard: String, commands: String, awake: Boolean = false, light: String = "hey müzik") = WakePhrase.decide(heard, light, commands, awake)

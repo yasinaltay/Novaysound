@@ -266,7 +266,7 @@ class PlaybackService : MediaLibraryService() {
         restoreQueue()
         scope.launch { sleepTimer.fire.collect { fadeOutAndPause() } }
         scope.launch {
-            com.novay.sound.voice.WakeService.state.map { com.novay.sound.voice.WakeService.wantsQuiet }
+            kotlinx.coroutines.flow.combine(com.novay.sound.voice.WakeService.state, com.novay.sound.voice.WakeVoice.speaking) { _, _ -> com.novay.sound.voice.WakeService.wantsQuiet }
                 .distinctUntilChanged().drop(1).collect { applyMaster() }
         }
         scope.launch {
