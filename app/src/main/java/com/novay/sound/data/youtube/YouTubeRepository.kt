@@ -58,7 +58,9 @@ data class Artist(
 data class SearchPage(
     val songs: List<Song>,
     internal val handler: SearchQueryHandler,
-    internal val nextPage: Page?
+    internal val nextPage: Page?,
+    /** YouTube Music cevap vermedi; sonuçlar normal YouTube'dan. */
+    val fromVideos: Boolean = false
 ) {
     val hasMore: Boolean get() = Page.isValid(nextPage)
 }
@@ -87,17 +89,48 @@ class YouTubeRepository @Inject constructor(
 
     suspend fun search(query: String, filter: SearchFilter = SearchFilter.SONGS): SearchPage =
         withContext(Dispatchers.IO) {
-            val handler = service.searchQHFactory.fromQuery(query, listOf(filter.value), "")
-            val info = SearchInfo.getInfo(service, handler)
-            val songs = info.relatedItems.toSongs().dedupe()
-            // Müzik filtresi boş dönerse normal video aramasına düş
-            if (songs.isEmpty() && filter == SearchFilter.SONGS) search(query, SearchFilter.VIDEOS)
-            else SearchPage(songs, handler, info.nextPage)
+            val music = filter == SearchFilter.SONGS || filter == SearchFilter.LYRICS
+            val found = if (music) ifMusicAnswers { page(query, filter.value) } else page(query, filter.value)
+            // Müzik filtresi boş dönerse ya da YouTube Music cevap vermezse normal video araması
+            when {
+                found == null -> page(query, SearchFilter.VIDEOS.value).let { it.copy(songs = onlySongs(it.songs), fromVideos = true) }
+                found.songs.isEmpty() && filter == SearchFilter.SONGS -> page(query, SearchFilter.VIDEOS.value)
+                else -> found
+            }
         }
+
+    private fun page(query: String, filter: String): SearchPage {
+        val handler = service.searchQHFactory.fromQuery(query, listOf(filter), "")
+        val info = SearchInfo.getInfo(service, handler)
+        return SearchPage(info.relatedItems.toSongs().dedupe(), handler, info.nextPage)
+    }
+
+    private val musicGate = MusicGate()
+
+    /** YouTube Music isteği; Google isteği geri çevirirse null ve bir süre hiç sorulmaz (her arama iki kez beklemesin). */
+    private inline fun <T : Any> ifMusicAnswers(block: () -> T): T? {
+        if (!musicGate.open) return null
+        return try { block() } catch (e: Exception) {
+            if (!YouTubeErrors.isRefused(e)) throw e
+            musicGate.close()
+            com.novay.sound.util.CrashLogger.log("YouTube Music cevap vermiyor, normal YouTube araması kullanılıyor", e)
+            null
+        }
+    }
+
+    /** Normal video aramasından şarkı olmayanları eler; hepsi elenirse dokunmaz. */
+    private fun onlySongs(songs: List<Song>) =
+        songs.filter { !JunkFilter.isJunk(it.title) && JunkFilter.isSongLength(it.durationSec) }.ifEmpty { songs }
+
+    /** Oturum açmadan çalınamayan şarkının YouTube'daki başka bir yüklemesi. */
+    suspend fun replacement(song: Song): Song? = withContext(Dispatchers.IO) {
+        com.novay.sound.playback.SongRequest.replacement(song, page("${song.artist} ${song.title}".trim(), SearchFilter.VIDEOS.value).songs)
+    }
 
     suspend fun searchMore(page: SearchPage): SearchPage = withContext(Dispatchers.IO) {
         val more = SearchInfo.getMoreItems(service, page.handler, page.nextPage)
-        SearchPage(more.items.toSongs().dedupe(), page.handler, more.nextPage)
+        val songs = more.items.toSongs().dedupe()
+        SearchPage(if (page.fromVideos) onlySongs(songs) else songs, page.handler, more.nextPage, page.fromVideos)
     }
 
     suspend fun suggestions(query: String): List<String> = withContext(Dispatchers.IO) {
@@ -161,6 +194,7 @@ class YouTubeRepository @Inject constructor(
     /** YouTube adresi, alındığı internet bağlantısının IP'sine bağlıdır: Wi-Fi, mobil veri ya da VPN değişince hepsi geçersiz. */
     fun onNetworkChanged() {
         networkEpoch++
+        musicGate.reset() // engel bağlantıya özel olabilir
         urlCache.clear()
     }
 
@@ -241,8 +275,8 @@ class YouTubeRepository @Inject constructor(
     // ---------------- Sanatçı ----------------
 
     suspend fun searchArtists(query: String): List<ArtistItem> = withContext(Dispatchers.IO) {
-        val handler = service.searchQHFactory.fromQuery(query, listOf(SearchFilter.ARTISTS.value), "")
-        SearchInfo.getInfo(service, handler).relatedItems.filterIsInstance<ChannelInfoItem>().map {
+        fun items(filter: String) = SearchInfo.getInfo(service, service.searchQHFactory.fromQuery(query, listOf(filter), "")).relatedItems
+        (ifMusicAnswers { items(SearchFilter.ARTISTS.value) } ?: items(YoutubeSearchQueryHandlerFactory.CHANNELS)).filterIsInstance<ChannelInfoItem>().map {
             ArtistItem(cleanArtist(it.name), it.url, it.thumbnails.maxByOrNull { t -> t.height }?.url, it.subscriberCount)
         }.distinctBy { it.url }
     }
@@ -278,7 +312,8 @@ class YouTubeRepository @Inject constructor(
 
     suspend fun searchAlbums(query: String): List<AlbumItem> = withContext(Dispatchers.IO) {
         val handler = service.searchQHFactory.fromQuery(query, listOf(SearchFilter.ALBUMS.value), "")
-        SearchInfo.getInfo(service, handler).relatedItems.toAlbums()
+        ifMusicAnswers { SearchInfo.getInfo(service, handler).relatedItems.toAlbums() }
+            ?: throw YouTubeErrors.Shown("YouTube Music şu an albüm aramasına cevap vermiyor. Şarkılar sekmesinde arayabilirsin.")
     }
 
     suspend fun album(url: String): Album = withContext(Dispatchers.IO) {

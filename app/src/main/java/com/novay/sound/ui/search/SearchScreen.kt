@@ -84,6 +84,7 @@ sealed interface SearchUi {
         val loadingMore: Boolean = false,
         val artists: List<ArtistItem> = emptyList(),
         val albums: List<com.novay.sound.data.youtube.AlbumItem> = emptyList(),
+        val fromVideos: Boolean = false,         // YouTube Music cevap vermedi
         val verified: Set<String> = emptySet()   // sözden bulmada sözleri gerçekten eşleşenler
     ) : SearchUi
     data class Error(val message: String) : SearchUi
@@ -137,12 +138,13 @@ class SearchViewModel @Inject constructor(
                 } else {
                     val result = youtube.search(q.trim(), filter.value)
                     page = result
-                    _ui.value = SearchUi.Results(result.songs, result.hasMore)
+                    _ui.value = SearchUi.Results(result.songs, result.hasMore, fromVideos = result.fromVideos)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _ui.value = SearchUi.Error(e.message ?: "Arama başarısız")
+                com.novay.sound.util.CrashLogger.log("Arama hatası", e)
+                _ui.value = SearchUi.Error(com.novay.sound.data.youtube.YouTubeErrors.text(e))
             }
         }
     }
@@ -161,7 +163,7 @@ class SearchViewModel @Inject constructor(
             runCatching { youtube.searchMore(p) }
                 .onSuccess {
                     page = it
-                    _ui.value = SearchUi.Results((cur.songs + it.songs).distinctBy { s -> s.id }, it.hasMore)
+                    _ui.value = SearchUi.Results((cur.songs + it.songs).distinctBy { s -> s.id }, it.hasMore, fromVideos = it.fromVideos)
                 }
                 .onFailure { _ui.value = cur.copy(loadingMore = false, canLoadMore = false) }
         }
@@ -321,6 +323,10 @@ fun SearchScreen(
 
                 if (state.songs.isEmpty() && state.artists.isEmpty() && state.albums.isEmpty()) EmptyState(Ph.Search, "Sonuç bulunamadı")
                 LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(vertical = 8.dp)) {
+                    if (state.fromVideos) item(key = "from_videos", contentType = "note") {
+                        Text("YouTube Music şu an cevap vermiyor, sonuçlar YouTube'dan", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                    }
                     items(state.albums, key = { "al" + it.url }, contentType = { "album" }) { a ->
                         Row(
                             Modifier.fillMaxWidth().clickable { onOpenAlbum(a.url) }.padding(horizontal = 16.dp, vertical = 8.dp),

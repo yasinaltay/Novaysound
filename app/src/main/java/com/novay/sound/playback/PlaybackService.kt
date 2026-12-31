@@ -1077,15 +1077,33 @@ class PlaybackService : MediaLibraryService() {
                     player.prepare()
                     player.play()
                 }
-                // Çözülemeyen şarkıyı atla
-                player.hasNextMediaItem() && skipsInRow < RetryPolicy.MAX_SKIPS_IN_ROW -> {
-                    skipsInRow++
-                    player.seekToNextMediaItem()
+                // YouTube bu yüklemeyi çaldırmıyor: aynı şarkının çalan kaydını bul, yoksa atla
+                !id.contains(':') && com.novay.sound.data.youtube.YouTubeErrors.isUnavailable(error.cause) && replaced.add(id) -> scope.launch {
+                    val song = player.currentMediaItem?.toSongOrNull()
+                    val other = song?.let { kotlinx.coroutines.withTimeoutOrNull(10_000) { runCatching { youtube.replacement(it) }.getOrNull() } }
+                    if (!canRetry(id)) return@launch
+                    if (other == null) { skipBroken(); return@launch }
+                    replaced += other.id // o da çalmazsa üçüncüsünü arama
+                    val i = player.currentMediaItemIndex
+                    player.replaceMediaItem(i, other.toMediaItem())
+                    player.seekTo(i, 0)
                     player.prepare()
-                    player.play()
                 }
+                // Çözülemeyen şarkıyı atla
+                else -> skipBroken()
             }
         }
+    }
+
+    /** Yerine başka kayıt aranmış şarkılar. */
+    private val replaced = HashSet<String>()
+
+    private fun skipBroken() {
+        if (!player.hasNextMediaItem() || skipsInRow >= RetryPolicy.MAX_SKIPS_IN_ROW) return
+        skipsInRow++
+        player.seekToNextMediaItem()
+        player.prepare()
+        player.play()
     }
 
     private val decoderRetry = DecoderRetry()

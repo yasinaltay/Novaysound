@@ -1,6 +1,7 @@
 package com.novay.sound.playback
 
 import com.novay.sound.data.model.Song
+import com.novay.sound.util.JunkFilter
 import com.novay.sound.util.TextFold
 
 /**
@@ -41,6 +42,15 @@ object SongRequest {
 
     /** [seed]'den sonra çalınacaklar: aynı şarkının başka kayıtları ve kopyalar elenir. */
     fun similar(seed: Song, candidates: List<Song>): List<Song> = VoiceQueue.build(listOf(seed), candidates).drop(1)
+
+    /** Çalınamayan [song]'un yerine geçecek kayıt: aynı ad, aynı sanatçı, yakın süre; remix ve canlı kayıt değil. */
+    fun replacement(song: Song, results: List<Song>): Song? = results.firstOrNull { r ->
+        r.id != song.id && VoiceQueue.sameSong(song, r) &&
+            (song.artist.isBlank() || TextFold.fold(song.artist).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 3 }
+                .let { names -> names.isEmpty() || names.any { has(r.artist, it) || has(r.title, it) } }) &&
+            (song.durationSec <= 0 || r.durationSec <= 0 || kotlin.math.abs(song.durationSec - r.durationSec) <= 20) &&
+            (JunkFilter.isJunk(song.title) || !JunkFilter.isJunk(r.title))
+    }
 
     /** Söylenen her kelime metinde bir kelimenin başında geçiyor mu? */
     private fun has(text: String, said: String): Boolean {
