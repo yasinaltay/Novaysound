@@ -6,7 +6,7 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 
 ## Proje
 
-- `app/`: Novay Sound, Android müzik uygulaması (`com.novay.sound`). `main`'deki sürüm 0.27.0.
+- `app/`: Novay Sound, Android müzik uygulaması (`com.novay.sound`). `main`'deki sürüm 0.27.1.
 - `speedo/`: Novay Hız, ayrı hız göstergesi uygulaması (`com.novay.speed`). `main`'deki sürüm 3.1.0. Play Console'da dahili test kanalından kurulur; her yükleme için `versionCode` artmalı.
 
 ## Çalışma düzeni
@@ -39,6 +39,7 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 - 3.0.0 yol tarifi: `Navigator` (tek rota, telefon ve araba ortak), `Route.kt` (Valhalla rotası, Photon adres araması; ikisi de anahtarsız, adil kullanım). Rotadan çıkınca en az 12 sn arayla yeniden sorulur. Şerit `DashRenderer.drawNav`: her tasarımın üstünde yer açar, tasarım altına küçülür. Canlı trafik yok.
 - 3.0.0 tasarımlar Haritalı ve Haritasız diye ikiye ayrıldı (`Design.Group.map`), toplam 27. Yeni beş haritalı tasarım `MapDesigns.kt` içinde.
 - 3.1.0: telefonda ayrı arama ekranı (`SearchActivity`): yazmaya 0,6 sn ara verince sorulur, sonuçta tür (`Hit.Kind`) ve kuş uçuşu uzaklık var. Son 8 hedef `Settings.recents`, yıldızla kaydedilen adresin konumu da saklanır.
+- v0.27.1: YouTube Music araması Google'dan hata sayfası alırsa (29.12.2026'dan beri birçok uygulamada var, internet bağlantısına göre değişiyor) 15 dk normal YouTube araması kullanılır (`MusicGate`, `YouTubeErrors`). Oturumsuz çalınamayan şarkının yerine aynı şarkının başka yüklemesi çalınır (`SongRequest.replacement`).
 - Denendi, konmadı: "Hey Müzik / Hey Novay" için özel openWakeWord modeli. Yanlış uyanma azaldı (4,4 saat konuşmada 9 yerine 2) ama doğru anlaşılan komut 980'de 478'den 411'e düştü. Kod ve model `deneme/uyandirma-modeli` dalında, `olcum/` klasöründe.
 - Sesli komut kodu `app/.../voice/`, testleri `WakePhraseTest` ve `HeyNovayTest`.
 

@@ -80,7 +80,7 @@ class ArtistViewModel @Inject constructor(
     fun load() = viewModelScope.launch {
         _ui.value = ArtistUi.Loading
         _ui.value = runCatching { ArtistUi.Ready(youtube.artist(url)) }
-            .getOrElse { ArtistUi.Error(it.message ?: "Sanatçı yüklenemedi") }
+            .getOrElse { ArtistUi.Error(com.novay.sound.data.youtube.YouTubeErrors.text(it)) }
         (_ui.value as? ArtistUi.Ready)?.let { r ->
             val key = settings.settings.first().ticketmasterKey
             concerts.value = concertsRepo.upcoming(r.artist.name, key)

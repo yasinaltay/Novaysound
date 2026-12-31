@@ -71,7 +71,7 @@ class AlbumViewModel @Inject constructor(
 
     fun load() = viewModelScope.launch {
         _ui.value = AlbumUi.Loading
-        _ui.value = runCatching { AlbumUi.Ready(youtube.album(url)) }.getOrElse { AlbumUi.Error(it.message ?: "Albüm yüklenemedi") }
+        _ui.value = runCatching { AlbumUi.Ready(youtube.album(url)) }.getOrElse { AlbumUi.Error(com.novay.sound.data.youtube.YouTubeErrors.text(it)) }
     }
 
     /** Albümü çalma listesi olarak kitaplığa kaydet. */

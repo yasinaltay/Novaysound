@@ -314,14 +314,14 @@ class MainViewModel @Inject constructor(
             when (link) {
                 is YouTubeLink.Video -> {
                     val song = runCatching { youtube.getSong(link.id) }.getOrElse {
-                        msg("Video açılamadı: ${it.message}"); return@launch
+                        msg(com.novay.sound.data.youtube.YouTubeErrors.text(it)); return@launch
                     }
                     player.startRadio(song)
                 }
                 is YouTubeLink.Playlist -> {
                     msg("Çalma listesi alınıyor…")
                     val (name, songs) = runCatching { youtube.getPlaylist(link.url) }.getOrElse {
-                        msg("Liste alınamadı: ${it.message}"); return@launch
+                        msg(com.novay.sound.data.youtube.YouTubeErrors.text(it)); return@launch
                     }
                     if (songs.isEmpty()) { msg("Liste boş"); return@launch }
                     val id = library.createPlaylist(name)
