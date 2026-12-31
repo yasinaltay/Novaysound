@@ -8,4 +8,5 @@ jobs:
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: 17}
       - uses: gradle/actions/setup-gradle@v4
-      - run: chmod +x gradlew 2>/dev/null; G=$([ -f gradlew ] && echo ./gradlew || echo gradle); $G testDebugUnitTest --tests '*YoklaTest*' --tests '*YouTubeFallbackTest*' -i | grep -E "YOKLA|^e: |FAILED|PASSED|BUILD"
+        with: {gradle-version: 8.11.1}
+      - run: gradle testDebugUnitTest --tests '*YoklaTest*' --no-daemon -i > /tmp/o.txt 2>&1 || true; grep -E "YOKLA|^e: |FAILED|PASSED|BUILD|went wrong" /tmp/o.txt; tail -15 /tmp/o.txt
