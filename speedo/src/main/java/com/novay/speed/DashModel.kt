@@ -50,8 +50,8 @@ enum class Design(val key: String, val title: String, val about: String, val gro
         else -> 0.57f to 0.50f
     }
 
-    /** Haritadaki arama düğmesinin yeri: genişlik oranı; eksi ise yalnız yuvarlak düğme sığar. */
-    val search: Float get() = when (this) { NEON, COCKPIT, CHROME_MAP, LUX_MAP, CYBER_MAP -> -1f; NAV, BIG -> 0.17f; SPLIT -> 0.82f; SPATIAL -> 0.44f; else -> 0.5f }
+    /** Haritadaki arama düğmesinin yeri: genişlik oranı; -1 ise yalnız yuvarlak düğme sığar, hava altında durur; -2 ise yanında. */
+    val search: Float get() = when (this) { COCKPIT -> -2f; NEON, CHROME_MAP, LUX_MAP, CYBER_MAP -> -1f; NAV, BIG -> 0.17f; SPLIT -> 0.82f; SPATIAL -> 0.39f; else -> 0.5f }
 
     /** Listede başlıklar. Auto sürüşte 6 satır gösterdiği için her grupta en fazla 6 tasarım olmalı. */
     enum class Group(val title: String, val map: Boolean) {

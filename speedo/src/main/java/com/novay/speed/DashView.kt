@@ -71,8 +71,13 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
         // Harita kaynağı karartmanın üstünde kalsın
         if (map) {
             val d = resources.displayMetrics.density
-            credit.textSize = 12.5f * d; credit.color = if (model.bright) 0xCC0B2A4A.toInt() else 0xB3FFFFFF.toInt()
-            canvas.drawText(MapStyle.CREDIT, area.left + 14f * d, area.bottom + 16f * d, credit)
+            credit.textSize = 12.5f * d
+            // Altında açık harita da koyu panel de olabilir: kendi zemininde dursun
+            val x = area.left + 14f * d; val y = area.bottom + 16f * d; val half = credit.textSize * 0.95f
+            credit.color = if (model.bright) 0xD9FFFFFF.toInt() else 0xB30A1217.toInt()
+            canvas.drawRoundRect(x - 5f * d, y - half, x + credit.measureText(MapStyle.CREDIT) + 5f * d, y + credit.textSize * 0.38f, 5f * d, 5f * d, credit)
+            credit.color = if (model.bright) 0xFF0B2A4A.toInt() else 0xD9FFFFFF.toInt()
+            canvas.drawText(MapStyle.CREDIT, x, y, credit)
         }
 
         if (live && (settling || moving || flowing || hearing)) postInvalidateDelayed(FRAME_MS)

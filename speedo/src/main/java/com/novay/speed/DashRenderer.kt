@@ -169,7 +169,7 @@ class DashRenderer {
         val w = m.weather
         if (at < 0) {
             box(7f, 7f, 33f, 33f); glass(20f, 20f); search.set(7f, 7f, 33f, 33f)
-            if (w != null) { box(7f, 38f, 47f, 58f); sky(c, w.sky, 18f, 48f, ink); label(c, "${w.temp}°", 27f, 52f, 11f, ink, face = medium) }
+            if (w != null) { val x = if (at < -1.5f) 31f else 0f; val y = if (x > 0f) -28f else 0f; box(x + 7f, y + 38f, x + 47f, y + 58f); sky(c, w.sky, x + 18f, y + 48f, ink); label(c, "${w.temp}°", x + 27f, y + 52f, 11f, ink, face = medium) }
         } else {
             val long = if (w != null) 122f else 78f; val l = (wide * at - long / 2).coerceIn(7f, wide - long - 7f)
             box(l, 7f, l + long, 33f); glass(l + 14f, 20f); label(c, "Nereye?", l + 25f, 24.2f, 12f, ink, face = medium); search.set(l, 7f, l + 76f, 33f)

@@ -9,6 +9,7 @@ gradle -p speedo connectedDebugAndroidTest --no-daemon; RC=$?
 kill $LOG
 # Kare süreleri: çizim ağırlaşırsa buradan görülür
 grep "app_time_stats\|NovayTest\|lowmemory\|Fatal signal" /tmp/logcat.txt | tail -90
+grep "NovayTest" /tmp/logcat.txt | grep -a "yak\|hava\|adres"
 free -m; sudo dmesg | grep -iE "oom|killed|segfault|traps" | tail -5 || true
 kill $GPS
 mkdir -p speedo/build/ekranlar
