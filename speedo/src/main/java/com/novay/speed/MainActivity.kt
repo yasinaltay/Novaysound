@@ -336,7 +336,7 @@ class MainActivity : Activity() {
         addView(field, margins(10))
         addView(LinearLayout(context).apply {
             addView(button("Kaydet", true) { save(field.text.toString()) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            addView(button("Üye ol") { runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://developer.tomtom.com/"))) } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { leftMargin = dp(8) })
+            addView(button("Üye ol") { runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://my.tomtom.com/"))) } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { leftMargin = dp(8) })
         }, margins(8))
     }
 

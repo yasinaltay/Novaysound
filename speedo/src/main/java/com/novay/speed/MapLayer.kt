@@ -26,6 +26,9 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
 
 /** Tasarımların arkasındaki harita. 3 boyutlu [MapLayer] açılamazsa sade [RoadMapLayer]. */
@@ -105,7 +108,8 @@ class MapLayer(private val context: Context, private var design: Design, private
             b.withImage(id, i)
         }
         for (k in RoadSign.Kind.entries) b.withImage(k.image, signImage(k, s))
-        b.withImage("tekyon", oneway(s, light))
+        b.withImage("tekyon", arrow(s, if (light) 0xFF7C8A99.toInt() else 0xFFE4ECF8.toInt(), true))
+        b.withImage("rota-ok", arrow(s, Color.WHITE, false))
         if (traffic != null) for (k in Traffic.Incident.entries) b.withImage(k.image, incidentImage(k, s))
         for (k in MapStyle.Poi.entries) {
             val i = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888); val c = Canvas(i); val r = s / 2f
@@ -157,11 +161,11 @@ class MapLayer(private val context: Context, private var design: Design, private
         return b
     }
 
-    /** Tek yön oku: yolun çizim yönünde, yani sağa bakar. */
-    private fun oneway(size: Int, light: Boolean): Bitmap {
+    /** Tek yön ve rota oku: çizginin yönünde, yani sağa bakar. */
+    private fun arrow(size: Int, tone: Int, stem: Boolean): Bitmap {
         val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888); val c = Canvas(b); c.scale(size / 24f, size / 24f)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (light) 0xFF7C8A99.toInt() else 0xFFE4ECF8.toInt(); strokeWidth = 2.6f; strokeCap = Paint.Cap.ROUND }
-        c.drawLine(4f, 12f, 19f, 12f, p); c.drawLine(19f, 12f, 14f, 7.5f, p); c.drawLine(19f, 12f, 14f, 16.5f, p)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tone; strokeWidth = if (stem) 2.6f else 4.2f; strokeCap = Paint.Cap.ROUND }
+        if (stem) c.drawLine(4f, 12f, 19f, 12f, p); c.drawLine(19f, 12f, 14f, 7.5f, p); c.drawLine(19f, 12f, 14f, 16.5f, p)
         return b
     }
     private var signs: List<RoadSign> = emptyList()
@@ -219,7 +223,10 @@ class MapLayer(private val context: Context, private var design: Design, private
         map?.style?.let { drawRoute(it) }
         if (moved) { pointer.invalidate(); last?.let { move(it, false) } }
     }
-    private fun drawRoute(s: Style) { runCatching { s.getSourceAs<GeoJsonSource>("route")?.setGeoJson(route?.geoJson() ?: Route.EMPTY) }.onFailure { Log.w("NovayHiz", "Rota çizilemedi", it) } }
+    private fun drawRoute(s: Style) { runCatching {
+        s.getSourceAs<GeoJsonSource>("route")?.setGeoJson(route?.geoJson() ?: Route.EMPTY)
+        s.getLayerAs<LineLayer>("flow")?.setProperties(PropertyFactory.lineOffset(Expression.raw(if (route != null) Traffic.NAV_OFFSET else Traffic.OFFSET)))
+    }.onFailure { Log.w("NovayHiz", "Rota çizilemedi", it) } }
 
     override fun setDesign(d: Design, light: Boolean) {
         if (d == design && light == this.light) return

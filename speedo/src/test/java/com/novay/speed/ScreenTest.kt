@@ -188,7 +188,7 @@ class ScreenTest {
         assertTrue(!MapStyle.json(true).contains("tomtom"))
         val j = org.json.JSONObject(MapStyle.json(true, 1f, "AbCdEfGh12345678"))
         val ids = j.getJSONArray("layers").let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("id") } }
-        assertTrue("trafik rotanın üstünde", ids.indexOf("flow") > ids.indexOf("route")); assertTrue("incidents" in ids); assertEquals(ids.size, ids.toSet().size)
+        assertTrue("trafik rotayı örtmemeli", ids.indexOf("flow") in 0 until ids.indexOf("route-edge")); assertTrue(ids.indexOf("route-arrows") > ids.indexOf("route")); assertTrue("incidents" in ids); assertEquals(ids.size, ids.toSet().size)
         assertTrue(j.getJSONObject("sources").getJSONObject("flow").getJSONArray("tiles").getString(0).endsWith("&key=AbCdEfGh12345678"))
     }
 

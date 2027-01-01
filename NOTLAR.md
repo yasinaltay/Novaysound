@@ -7,7 +7,7 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 ## Proje
 
 - `app/`: Novay Sound, Android müzik uygulaması (`com.novay.sound`). `main`'deki sürüm 0.27.1.
-- `speedo/`: Novay Hız, ayrı hız göstergesi uygulaması (`com.novay.speed`). `main`'deki sürüm 3.3.0. Play Console'da dahili test kanalından kurulur; her yükleme için `versionCode` artmalı.
+- `speedo/`: Novay Hız, ayrı hız göstergesi uygulaması (`com.novay.speed`). `main`'deki sürüm 3.3.1. Play Console'da dahili test kanalından kurulur; her yükleme için `versionCode` artmalı.
 
 ## Çalışma düzeni
 
@@ -41,7 +41,8 @@ Yeni sohbete başlarken önce bu dosyayı oku. Kullanıcıyla Türkçe, kısa ve
 - 3.1.0: telefonda ayrı arama ekranı (`SearchActivity`): yazmaya 0,6 sn ara verince sorulur, sonuçta tür (`Hit.Kind`) ve kuş uçuşu uzaklık var. Son 8 hedef `Settings.recents`, yıldızla kaydedilen adresin konumu da saklanır.
 - v0.27.1: YouTube Music araması Google'dan hata sayfası alırsa (29.12.2026'dan beri birçok uygulamada var, internet bağlantısına göre değişiyor) 15 dk normal YouTube araması kullanılır (`MusicGate`, `YouTubeErrors`). Oturumsuz çalınamayan şarkının yerine aynı şarkının başka yüklemesi çalınır (`SongRequest.replacement`).
 - 3.2.0: haritada arama düğmesi (`DashRenderer.drawSearch`, yeri `Design.search`), yakında arama (`Nearby`), arabada sesle adres (`CarVoiceScreen`), trafik ışığı/dur/yol ver/tren geçidi (`RoadSign`, hız sınırı kareleriyle iner), tek yön okları, gündüz açık harita (`Settings.dayMap`), sıradaki sınır (`RoadMatcher.ahead`), hava (Open-Meteo), mola ve park yeri (`DriveHelp.kt`). Radar uyarısı bilerek yok: Almanya'da sürerken yasak.
-- 3.3.0: harita görünümü (`Settings.look`), parmakla gezme ve Ortala (`MapLayer.pan/zoom/recenter`, 20 sn sonra döner), canlı trafik (`Traffic.kt`): TomTom Orbis v2, kullanıcı kendi anahtarını uygulamaya girer, anahtar repoya yazılmaz. Gerçek anahtarla denenmedi. İnternetsiz harita istenmedi.
+- 3.3.0: harita görünümü (`Settings.look`), parmakla gezme ve Ortala (`MapLayer.pan/zoom/recenter`, 20 sn sonra döner), canlı trafik (`Traffic.kt`): TomTom Orbis v2, kullanıcı kendi anahtarını uygulamaya girer, anahtar repoya yazılmaz. Gerçek arabada kullanıcının anahtarıyla çalıştı. İnternetsiz harita istenmedi.
+- 3.3.1: trafik çizgileri rotayı örtüyordu. Rota artık trafiğin üstünde, mor, beyaz kenarlı ve yön oklu (`MapStyle.ROUTE_*`); yol tarifi varken trafik renkleri rotanın yanına kayar (`Traffic.NAV_OFFSET`). `Traffic.demo` yalnız test içindir.
 - Denendi, konmadı: "Hey Müzik / Hey Novay" için özel openWakeWord modeli. Yanlış uyanma azaldı (4,4 saat konuşmada 9 yerine 2) ama doğru anlaşılan komut 980'de 478'den 411'e düştü. Kod ve model `deneme/uyandirma-modeli` dalında, `olcum/` klasöründe.
 - Sesli komut kodu `app/.../voice/`, testleri `WakePhraseTest` ve `HeyNovayTest`.
 

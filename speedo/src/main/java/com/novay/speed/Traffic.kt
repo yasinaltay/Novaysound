@@ -30,16 +30,24 @@ object Traffic {
 
     private fun quoted(l: List<String>) = l.joinToString(",") { "\"$it\"" }
 
-    fun sources(key: String) = """,
+    /** Yalnız test: anahtar olmadan, her yol sıkışıkmış gibi çizer. */
+    @Volatile internal var demo = false
+
+    fun sources(key: String) = if (demo) "" else """,
 "flow":{"type":"vector","tiles":["${flow(key)}"],"minzoom":5,"maxzoom":15},
 "incidents":{"type":"vector","tiles":["${incidents(key)}"],"minzoom":5,"maxzoom":14}"""
 
-    /** Yeşil açık, sarı yavaş, kırmızı sıkışık, bordo duruyor ya da kapalı. Gidiş şeridine, yani sağa kayık çizilir. */
-    val flowLayer = """{"id":"flow","type":"line","source":"flow","source-layer":"Traffic flow","minzoom":9,"layout":{"line-cap":"butt","line-join":"round"},"paint":{
+    /** Çizginin yol ortasından sağa kayması. Yol tarifi varken [NAV_OFFSET]: renkler rotanın yanında kalır, altında kaybolmaz. */
+    const val OFFSET = """["interpolate",["linear"],["zoom"],12,1,15,2.5,17,6]"""
+    const val NAV_OFFSET = """["interpolate",["linear"],["zoom"],10,5,15,9.5,17,16]"""
+
+    /** Yeşil açık, sarı yavaş, kırmızı sıkışık, bordo duruyor ya da kapalı. Gidiş şeridine, yani sağa kayık, rotanın altına çizilir. */
+    val flowLayer get() = if (demo) FLOW.replace(""""source":"flow","source-layer":"Traffic flow"""", """"source":"omt","source-layer":"transportation"""").replace("""["get","relative_speed"],1""", "0.3") else FLOW
+    private const val FLOW = """{"id":"flow","type":"line","source":"flow","source-layer":"Traffic flow","minzoom":9,"layout":{"line-cap":"butt","line-join":"round"},"paint":{
 "line-color":["case",["has","road_closure"],"#7A0F14",["step",["to-number",["get","relative_speed"],1],"#8E1218",0.2,"#E5372B",0.5,"#F7A823",0.8,"#2DB96A"]],
-"line-width":["interpolate",["linear"],["zoom"],10,1.8,15,4,17,7],"line-offset":["interpolate",["linear"],["zoom"],12,1,15,2.5,17,6]}},
+"line-width":["interpolate",["linear"],["zoom"],10,1.8,15,4,17,7],"line-offset":$OFFSET}},
 """
-    val incidentLayer = """{"id":"incidents","type":"symbol","source":"incidents","source-layer":"Traffic incident points","minzoom":11,
+    val incidentLayer get() = if (demo) "" else """{"id":"incidents","type":"symbol","source":"incidents","source-layer":"Traffic incident points","minzoom":11,
 "filter":["match",["get","icon_category_0"],[${quoted(Incident.entries.flatMap { it.classes })}],true,false],
 "layout":{"icon-image":["match",["get","icon_category_0"],${Incident.entries.joinToString(",") { "[${quoted(it.classes)}],\"${it.image}\"" }},""],"icon-padding":1}},
 """

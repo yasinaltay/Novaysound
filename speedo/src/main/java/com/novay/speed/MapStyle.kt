@@ -5,6 +5,9 @@ package com.novay.speed
  * renkleriyle çizer. Binalar 3 boyutludur.
  */
 object MapStyle {
+    /** Rota moru: yolların, suyun ve trafik renklerinin hiçbirine benzemez. */
+    const val ROUTE_NIGHT = "#A63DFF"
+    const val ROUTE_DAY = "#7A22E8"
     const val CREDIT = "© OpenFreeMap © OpenMapTiles © OpenStreetMap"
 
     private class Colors(
@@ -63,9 +66,10 @@ ${road("fast", fast, c.fast, width(3.2, 17.0, 86.0), 6)},
 "fill-extrusion-base":["coalesce",["get","render_min_height"],0],"fill-extrusion-opacity":0.8}},
 {"id":"oneway","type":"symbol","source":"omt","source-layer":"transportation","minzoom":15,"filter":["all",["match",["get","class"],[$small,$mid,$big1],true,false],["match",["to-number",["get","oneway"],0],[1,-1],true,false]],
 "layout":{"symbol-placement":"line","symbol-spacing":170,"icon-image":"tekyon","icon-size":0.8,"icon-rotate":["case",["==",["to-number",["get","oneway"],0],-1],180,0],"icon-rotation-alignment":"map","icon-pitch-alignment":"map","icon-padding":6},"paint":{}},
-{"id":"route-edge","type":"line","source":"route","layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"${if (light) "#1550B8" else "#0B7FA0"}","line-width":["interpolate",["linear"],["zoom"],10,7,15,15,17,24]}},
-{"id":"route","type":"line","source":"route","layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"${if (light) "#2B7BFF" else "#22D3F5"}","line-width":["interpolate",["linear"],["zoom"],10,4.5,15,10,17,17]}},
-${if (traffic == null) "" else Traffic.flowLayer}{"id":"names","type":"symbol","source":"omt","source-layer":"transportation_name","minzoom":14,
+${if (traffic == null) "" else Traffic.flowLayer}{"id":"route-edge","type":"line","source":"route","layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"#FFFFFF","line-width":["interpolate",["linear"],["zoom"],10,8,15,15,17,25]}},
+{"id":"route","type":"line","source":"route","layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"${if (light) ROUTE_DAY else ROUTE_NIGHT}","line-width":["interpolate",["linear"],["zoom"],10,5,15,10.5,17,18]}},
+{"id":"route-arrows","type":"symbol","source":"route","minzoom":13,"layout":{"symbol-placement":"line","symbol-spacing":70,"icon-image":"rota-ok","icon-size":["interpolate",["linear"],["zoom"],14,0.35,17,0.6],"icon-rotation-alignment":"map","icon-pitch-alignment":"map","icon-ignore-placement":true,"icon-padding":0},"paint":{}},
+{"id":"names","type":"symbol","source":"omt","source-layer":"transportation_name","minzoom":14,
 "layout":{"symbol-placement":"line","text-field":["get","name"],"text-font":["Noto Sans Regular"],"text-size":["interpolate",["linear"],["zoom"],14,${t(13.0)},18,${t(21.0)}]},
 "paint":{"text-color":"${c.text}","text-halo-color":"${c.halo}","text-halo-width":1.8}},
 {"id":"numbers","type":"symbol","source":"omt","source-layer":"transportation_name","minzoom":10,"filter":["all",["has","ref"],["match",["get","class"],["motorway","trunk","primary"],true,false]],

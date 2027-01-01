@@ -105,6 +105,20 @@ class CarSurfaceTest {
                 }
                 ins.runOnMainSync { Navigator.stop() }
             }
+            // Uzun rota, trafik açık: rota çizgisi yine de görünmeli
+            ins.runOnMainSync { Traffic.demo = true; settings.trafficKey = "AbCdEfGh1234567890AbCdEfGh123456"; settings.design = Design.SPATIAL; Navigator.start(app, Hit("Flensburg", "", 54.7836, 9.4321)) }
+            for (t in 0 until 40) { if (Navigator.route != null) break; Thread.sleep(1_000) }
+            if (Navigator.route == null) android.util.Log.w("NovayTest", "adres: uzun rota alınamadı, sunucu yanıt vermedi")
+            else for (day in listOf(false, true)) {
+                ins.runOnMainSync { DashHost.forceDay = day; settings.dayMap = true }
+                Thread.sleep(15_000)
+                val b = grab(reader, w, h)!!; save(b, "yoltarifi-trafik-${if (day) "gunduz" else "gece"}")
+                val tone = Color.parseColor(if (day) MapStyle.ROUTE_DAY else MapStyle.ROUTE_NIGHT); var seen = 0
+                for (y in 0 until h step 2) for (x in 0 until w step 2) { val p = b.getPixel(x, y); if (Math.abs(Color.red(p) - Color.red(tone)) + Math.abs(Color.green(p) - Color.green(tone)) + Math.abs(Color.blue(p) - Color.blue(tone)) < 40) seen++ }
+                android.util.Log.i("NovayTest", "adres: ${Navigator.route!!.length.toInt()} m rota, $seen nokta")
+                assertTrue("Rota çizgisi görünmüyor ($seen)", seen > 400)
+            }
+            ins.runOnMainSync { Navigator.stop(); Traffic.demo = false; settings.trafficKey = ""; DashHost.forceDay = null }
             ins.runOnMainSync { settings.map = false }
             Thread.sleep(1_000)
         }

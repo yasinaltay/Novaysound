@@ -14,8 +14,8 @@ android {
         applicationId = "com.novay.speed"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
-        versionName = "3.3.0"
+        versionCode = 18
+        versionName = "3.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Harita motorunun işlemci türleri: telefonlar ve sanal telefon
