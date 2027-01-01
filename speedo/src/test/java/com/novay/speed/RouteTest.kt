@@ -57,4 +57,21 @@ class RouteTest {
         assertEquals("10 m", Navigator.near(3.0)); assertEquals("130 m", Navigator.near(128.0)); assertEquals("450 m", Navigator.near(460.0)); assertEquals("1,2 km", Navigator.near(1_240.0)); assertEquals("62 km", Navigator.near(62_300.0))
         assertEquals("250 metre", Navigator.spoken(240.0)); assertEquals("1 kilometre", Navigator.spoken(990.0))
     }
+
+    @Test fun levhalar() {
+        val d = RoadTileStore.parse("""{"elements":[
+            {"type":"node","id":1,"lat":51.70000,"lon":10.25000,"tags":{"highway":"traffic_signals"}},{"type":"node","id":2,"lat":51.70010,"lon":10.25010,"tags":{"highway":"traffic_signals"}},
+            {"type":"node","id":3,"lat":51.71,"lon":10.25,"tags":{"highway":"stop"}},{"type":"node","id":4,"lat":51.72,"lon":10.25,"tags":{"railway":"level_crossing"}},
+            {"type":"way","id":5,"geometry":[{"lat":1.0,"lon":2.0},{"lat":3.0,"lon":4.0}],"tags":{"highway":"primary"}}]}""")
+        assertEquals(listOf(RoadSign.Kind.LIGHT, RoadSign.Kind.STOP, RoadSign.Kind.RAIL), d.signs.map { it.kind })
+        val t = RoadTileStore.encode(d)
+        assertEquals(1, RoadTileStore.decode(t).size); assertTrue(RoadTileStore.decodeShapes(t).isEmpty())
+        assertEquals(51.70005, RoadTileStore.decodeSigns(t)[0].lat, 1e-9); assertEquals(3, RoadTileStore.decodeSigns(t).size)
+        assertEquals(3, org.json.JSONObject(RoadSign.geoJson(d.signs)).getJSONArray("features").length())
+    }
+    @Test fun havaOkunur() {
+        val w = Weather.parse("""{"current":{"temperature_2m":2.6,"precipitation":0.0,"weather_code":3},"hourly":{"precipitation":[0.0,0.8,0.1]}}""")
+        assertEquals(3, w.temp); assertTrue(w.icy); assertTrue(w.rainSoon); assertEquals(Weather.Sky.CLOUD, w.sky)
+        assertTrue(Weather.url(51.7293, 10.2527).contains("latitude=51.7&longitude=10.3"))
+    }
 }

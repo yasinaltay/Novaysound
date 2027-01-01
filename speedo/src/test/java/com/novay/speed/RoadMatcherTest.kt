@@ -55,27 +55,11 @@ class RoadMatcherTest {
         assertNull("ters yönde yol bitiyor", RoadMatcher.ahead(l, 1, 51.701, 10.25, 180f, 50, 400.0))
         assertEquals(50, RoadMatcher.ahead(l, 3, 51.704, 10.25, 180f, 70, 400.0)!!.first)
     }
-    @Test fun levhalar() {
-        val d = RoadTileStore.parse("""{"elements":[
-            {"type":"node","id":1,"lat":51.70000,"lon":10.25000,"tags":{"highway":"traffic_signals"}},{"type":"node","id":2,"lat":51.70010,"lon":10.25010,"tags":{"highway":"traffic_signals"}},
-            {"type":"node","id":3,"lat":51.71,"lon":10.25,"tags":{"highway":"stop"}},{"type":"node","id":4,"lat":51.72,"lon":10.25,"tags":{"railway":"level_crossing"}},
-            {"type":"way","id":5,"geometry":[{"lat":1.0,"lon":2.0},{"lat":3.0,"lon":4.0}],"tags":{"highway":"primary"}}]}""")
-        assertEquals(listOf(RoadSign.Kind.LIGHT, RoadSign.Kind.STOP, RoadSign.Kind.RAIL), d.signs.map { it.kind })
-        val t = RoadTileStore.encode(d)
-        assertEquals(1, RoadTileStore.decode(t).size); assertTrue(RoadTileStore.decodeShapes(t).isEmpty())
-        assertEquals(51.70005, RoadTileStore.decodeSigns(t)[0].lat, 1e-9); assertEquals(3, RoadTileStore.decodeSigns(t).size)
-        assertEquals(3, org.json.JSONObject(RoadSign.geoJson(d.signs)).getJSONArray("features").length())
-    }
     @Test fun molaZamani() {
         val b = BreakTimer(); var t = 1_000L; val told = ArrayList<Int>()
         fun drive(min: Int, speed: Int) { for (i in 0 until min * 60) { t += 1_000; b.tick(speed, t)?.let { told += it } } }
         drive(119, 80); assertTrue(told.isEmpty()); drive(2, 80); assertEquals(listOf(120), told); drive(30, 80); assertEquals(listOf(120, 150), told)
         drive(20, 0); told.clear(); drive(100, 80); assertTrue("mola verildi", told.isEmpty())
-    }
-    @Test fun havaOkunur() {
-        val w = Weather.parse("""{"current":{"temperature_2m":2.6,"precipitation":0.0,"weather_code":3},"hourly":{"precipitation":[0.0,0.8,0.1]}}""")
-        assertEquals(3, w.temp); assertTrue(w.icy); assertTrue(w.rainSoon); assertEquals(Weather.Sky.CLOUD, w.sky)
-        assertTrue(Weather.url(51.7293, 10.2527).contains("latitude=51.7&longitude=10.3"))
     }
     @Test fun soylenenAdres() {
         assertEquals("Göttingen Bahnhof", Spoken.address("Göttingen Bahnhof'a git")); assertEquals("Seesen", Spoken.address("navigiere nach Seesen."))
