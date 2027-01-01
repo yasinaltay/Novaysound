@@ -24,10 +24,10 @@ class CarSettingsScreen(carContext: CarContext) : Screen(carContext) {
             Row.Builder().setTitle("Tasarım").addText(settings.design.title).setBrowsable(true)
                 .setOnClickListener { screenManager.push(CarDesignScreen(carContext)) }.build()
         )
-        list.addItem(toggle("Arkada harita", settings.map) {
-            settings.map = it
-            settings.mapHint()?.let { s -> CarToast.makeText(carContext, s, CarToast.LENGTH_LONG).show() }
-        })
+        list.addItem(
+            Row.Builder().setTitle("Harita görünümü").addText("${settings.look.title}. Değiştirmek için dokun")
+                .setOnClickListener { settings.look = MapLook.entries[(settings.look.ordinal + 1) % MapLook.entries.size]; invalidate() }.build()
+        )
         list.addItem(toggle("Hız uyarı sesi", settings.warn) { settings.warn = it })
         list.addItem(
             Row.Builder().setTitle("Uyarı payı").addText("Sınırın ${settings.tolerance} km/h üstü. Değiştirmek için dokun")

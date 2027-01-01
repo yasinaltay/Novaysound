@@ -29,8 +29,8 @@ object MapStyle {
     private fun road(id: String, classes: String, color: String, w: String, from: Int) =
         """{"id":"$id","type":"line","source":"omt","source-layer":"transportation","minzoom":$from,"filter":["match",["get","class"],[$classes],true,false],"layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"$color","line-width":$w}}"""
 
-    /** [big]: yazı büyütme, araba ekranında 1'den büyük. */
-    fun json(light: Boolean, big: Float = 1f): String {
+    /** [big]: yazı büyütme, araba ekranında 1'den büyük. [traffic]: TomTom anahtarı, yoksa trafik çizilmez. */
+    fun json(light: Boolean, big: Float = 1f, traffic: String? = null): String {
         fun t(size: Double) = String.format(java.util.Locale.ROOT, "%.1f", size * big)
         val c = if (light) day else night
         val small = """"minor","service","unclassified","residential""""
@@ -40,7 +40,7 @@ object MapStyle {
         fun fill(id: String, layer: String, color: String, filter: String = "") =
             """{"id":"$id","type":"fill","source":"omt","source-layer":"$layer",$filter"paint":{"fill-color":"$color"}}"""
         return """{"version":8,"name":"Novay","glyphs":"https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
-"sources":{"omt":{"type":"vector","url":"https://tiles.openfreemap.org/planet"},"route":{"type":"geojson","data":${Route.EMPTY}},"signs":{"type":"geojson","data":${Route.EMPTY}}},
+"sources":{"omt":{"type":"vector","url":"https://tiles.openfreemap.org/planet"},"route":{"type":"geojson","data":${Route.EMPTY}},"signs":{"type":"geojson","data":${Route.EMPTY}}${traffic?.let { Traffic.sources(it) }.orEmpty()}},
 "light":{"anchor":"viewport","color":"#FFFFFF","intensity":${if (light) 0.25 else 0.45},"position":[1.3,210,35]},
 "layers":[
 {"id":"ground","type":"background","paint":{"background-color":"${c.ground}"}},
@@ -65,7 +65,7 @@ ${road("fast", fast, c.fast, width(3.2, 17.0, 86.0), 6)},
 "layout":{"symbol-placement":"line","symbol-spacing":170,"icon-image":"tekyon","icon-size":0.8,"icon-rotate":["case",["==",["to-number",["get","oneway"],0],-1],180,0],"icon-rotation-alignment":"map","icon-pitch-alignment":"map","icon-padding":6},"paint":{}},
 {"id":"route-edge","type":"line","source":"route","layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"${if (light) "#1550B8" else "#0B7FA0"}","line-width":["interpolate",["linear"],["zoom"],10,7,15,15,17,24]}},
 {"id":"route","type":"line","source":"route","layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"${if (light) "#2B7BFF" else "#22D3F5"}","line-width":["interpolate",["linear"],["zoom"],10,4.5,15,10,17,17]}},
-{"id":"names","type":"symbol","source":"omt","source-layer":"transportation_name","minzoom":14,
+${if (traffic == null) "" else Traffic.flowLayer}{"id":"names","type":"symbol","source":"omt","source-layer":"transportation_name","minzoom":14,
 "layout":{"symbol-placement":"line","text-field":["get","name"],"text-font":["Noto Sans Regular"],"text-size":["interpolate",["linear"],["zoom"],14,${t(13.0)},18,${t(21.0)}]},
 "paint":{"text-color":"${c.text}","text-halo-color":"${c.halo}","text-halo-width":1.8}},
 {"id":"numbers","type":"symbol","source":"omt","source-layer":"transportation_name","minzoom":10,"filter":["all",["has","ref"],["match",["get","class"],["motorway","trunk","primary"],true,false]],
@@ -77,7 +77,7 @@ ${road("fast", fast, c.fast, width(3.2, 17.0, 86.0), 6)},
 "text-field":["get","name"],"text-font":["Noto Sans Regular"],"text-size":${t(12.0)},"text-anchor":"top","text-offset":[0,1.2],"text-max-width":8,"text-optional":true,"icon-padding":14},
 "paint":{"text-color":"${c.text}","text-halo-color":"${c.halo}","text-halo-width":1.5}},
 {"id":"signs","type":"symbol","source":"signs","minzoom":14.5,"layout":{"icon-image":["get","k"],"icon-size":["interpolate",["linear"],["zoom"],15,0.75,17,1.15],"icon-padding":1}},
-{"id":"towns","type":"symbol","source":"omt","source-layer":"place","maxzoom":15,"filter":["match",["get","class"],["city","town","village"],true,false],
+${if (traffic == null) "" else Traffic.incidentLayer}{"id":"towns","type":"symbol","source":"omt","source-layer":"place","maxzoom":15,"filter":["match",["get","class"],["city","town","village"],true,false],
 "layout":{"text-field":["get","name"],"text-font":["Noto Sans Regular"],"text-size":["match",["get","class"],"city",${t(20.0)},"town",${t(17.0)},${t(14.0)}]},
 "paint":{"text-color":"${c.text}","text-halo-color":"${c.halo}","text-halo-width":1.8}}
 ]}"""

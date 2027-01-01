@@ -26,6 +26,11 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import java.io.File
@@ -315,6 +320,39 @@ class MainActivity : Activity() {
 
     // ---------------- Ayarlar ----------------
 
+    private val scope = MainScope()
+    override fun onDestroy() { super.onDestroy(); scope.cancel() }
+
+    private fun traffic() = card {
+        addView(text("Canlı trafik", 17f, Color.WHITE, true))
+        if (settings.trafficKey.isNotEmpty()) {
+            addView(switch("Trafiği haritada göster", settings.traffic) { settings.traffic = it })
+            addView(text("Yeşil açık, sarı yavaş, kırmızı sıkışık. Kapalı yollar ve yol çalışmaları da görünür. Rota ve varış saati trafiğe göre değişmez.", 13f, SOFT))
+            addView(button("Anahtarı sil") { settings.trafficKey = ""; render() }, margins(8))
+            return@card
+        }
+        addView(text("Trafik TomTom'dan gelir. Ücretsiz üye olup aldığın anahtarı buraya yapıştır.", 14f, SOFT))
+        val field = input("TomTom anahtarı", "").apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD }
+        addView(field, margins(10))
+        addView(LinearLayout(context).apply {
+            addView(button("Kaydet", true) { save(field.text.toString()) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(button("Üye ol") { runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://developer.tomtom.com/"))) } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { leftMargin = dp(8) })
+        }, margins(8))
+    }
+
+    private fun save(typed: String) {
+        fun say(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+        val key = Traffic.clean(typed) ?: run { say("Anahtar eksik ya da hatalı kopyalanmış"); return }
+        say("Anahtar deneniyor")
+        scope.launch {
+            when (withContext(Dispatchers.IO) { Traffic.check(key) }) {
+                Traffic.Check.OK -> { settings.trafficKey = key; settings.traffic = true; say("Canlı trafik açıldı"); if (!isFinishing) render() }
+                Traffic.Check.WRONG_KEY -> say("TomTom bu anahtarı kabul etmedi. Yeni açtıysan birkaç dakika sonra tekrar dene.")
+                Traffic.Check.NO_ANSWER -> say("TomTom yanıt vermedi, sonra tekrar dene")
+            }
+        }
+    }
+
     private fun options() {
         page.addView(text("Ayarlar", 28f, Color.WHITE, true))
 
@@ -325,6 +363,11 @@ class MainActivity : Activity() {
                 settings.mapHint()?.let { s -> Toast.makeText(context, s, Toast.LENGTH_LONG).show() }
             })
             addView(text("Yalnızca Neon ve Sade büyük rakam için. Öbür haritalı tasarımlarda harita hep açıktır. Yol tarifi sürerken ikisinde de açılır.", 13f, SOFT))
+            addView(text("Görünüm", 14f, SOFT), margins(8))
+            addView(LinearLayout(context).apply {
+                MapLook.entries.forEachIndexed { i, v -> addView(chip(v.title, settings.look == v) { settings.look = v; render() }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { if (i > 0) leftMargin = dp(8) }) }
+            }, margins(8))
+            addView(text("Haritayı parmakla kaydırıp yakınlaştırabilirsin. Ortala'ya basınca ya da 20 saniye sonra arabaya döner.", 13f, SOFT), margins(8))
             val dir = File(cacheDir, "harita")
             val bytes = dir.listFiles()?.sumOf { it.length() } ?: 0L
             if (bytes > 0) {
@@ -332,6 +375,8 @@ class MainActivity : Activity() {
                 addView(button("Haritayı sil") { dir.deleteRecursively(); render() }, margins(8))
             }
         }, margins(16))
+
+        page.addView(traffic(), margins(12))
 
         page.addView(card {
             addView(text("Hız uyarısı", 17f, Color.WHITE, true))
@@ -373,7 +418,7 @@ class MainActivity : Activity() {
             text(
                 "Hız GPS'ten gelir, arabanın kendi göstergesi esastır. Hız sınırları ve harita OpenStreetMap verisidir " +
                     "(© OpenStreetMap katkıcıları, harita kareleri OpenFreeMap ve OpenMapTiles), eksik ya da eski olabilir; yoldaki levha geçerlidir. Bunlar indirilirken sunucuya tam konumun değil, bulunduğun yaklaşık 2 km'lik kare gider.\n\n" +
-                    "Yol tarifi istediğinde aradığın adres Photon (komoot) sunucusuna, konumun ve hedefin rota için Valhalla (FOSSGIS) sunucusuna gönderilir. Yakında ararken yaklaşık 100 metreye yuvarlanmış konumun gider. Hava durumu için Open-Meteo.com'a (CC BY 4.0) yaklaşık 10 km'ye yuvarlanmış konumun sorulur. Adresi sesle söylersen konuşmanı telefonun ses tanıması işler. Park yerin yalnız telefonda durur.\n\n" +
+                    "Yol tarifi istediğinde aradığın adres Photon (komoot) sunucusuna, konumun ve hedefin rota için Valhalla (FOSSGIS) sunucusuna gönderilir. Canlı trafiği açarsan haritada görünen bölge TomTom'a sorulur. Yakında ararken yaklaşık 100 metreye yuvarlanmış konumun gider. Hava durumu için Open-Meteo.com'a (CC BY 4.0) yaklaşık 10 km'ye yuvarlanmış konumun sorulur. Adresi sesle söylersen konuşmanı telefonun ses tanıması işler. Park yerin yalnız telefonda durur.\n\n" +
                     "Altayweb · Sürüm ${BuildConfig.VERSION_NAME}", 13f, SOFT
             ), margins(24)
         )

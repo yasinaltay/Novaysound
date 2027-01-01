@@ -113,6 +113,8 @@ class DashScreen(carContext: CarContext) : Screen(carContext), DefaultLifecycleO
         override fun onVisibleAreaChanged(visibleArea: Rect) = host.setVisibleArea(visibleArea)
         override fun onSurfaceDestroyed(container: SurfaceContainer) = closeDisplay()
         override fun onClick(x: Float, y: Float) { host.tapAt(x, y) }
+        override fun onScroll(distanceX: Float, distanceY: Float) = host.pan(distanceX, distanceY)
+        override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) = host.zoom(scaleFactor, focusX, focusY)
     }
 
     private fun closeDisplay() {

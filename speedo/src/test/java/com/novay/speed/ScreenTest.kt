@@ -155,7 +155,7 @@ class ScreenTest {
             File(dir, "${d.key}-$w.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
             val found = HashSet<Tap>(); val under = DashRenderer.strip(w.toFloat(), h.toFloat())
             for (y in 0 until h step 6) for (x in 0 until w step 6) v.hit(x.toFloat(), y.toFloat())?.let { found += it; if (it == Tap.PREV) assertTrue("$d", y > under * 0.8) }
-            assertEquals("$d", Tap.entries.toSet() - Tap.SEARCH, found)
+            assertEquals("$d", Tap.entries.toSet() - Tap.SEARCH - Tap.CENTER, found)
         }
         for (t in Turn.entries) { val b = Bitmap.createBitmap(1140, 630, Bitmap.Config.ARGB_8888); DashRenderer().drawNav(Canvas(b), RectF(0f, 0f, 1140f, 630f), nav.copy(turn = t, exit = 2, then = t)); File(dir, "ok-${t.name}.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }
@@ -170,6 +170,26 @@ class ScreenTest {
             val found = HashSet<Tap>(); for (y in 0 until h step 6) for (x in 0 until w step 6) v.hit(x.toFloat(), y.toFloat())?.let { found += it }
             assertEquals("$d", d.map != Design.Map.NEVER, Tap.SEARCH in found); assertTrue("$d", found.containsAll(listOf(Tap.PREV, Tap.PLAY, Tap.NEXT)))
         }
+    }
+
+    @Test fun ortalaDugmesi() {
+        for (d in listOf(Design.SPATIAL, Design.NEON)) {
+            val v = DashView(app, d, live = false).apply { map = true; free = true; model = MainActivity.SAMPLE.copy(weather = Weather(3, Weather.Sky.RAIN), nav = NavState(distance = "250 m", street = "A")) }
+            v.measure(View.MeasureSpec.makeMeasureSpec(1140, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(630, View.MeasureSpec.EXACTLY)); v.layout(0, 0, 1140, 630)
+            val b = Bitmap.createBitmap(1140, 630, Bitmap.Config.ARGB_8888); v.draw(Canvas(b))
+            val found = HashSet<Tap>(); for (y in 0 until 630 step 6) for (x in 0 until 1140 step 6) v.hit(x.toFloat(), y.toFloat())?.let { found += it }
+            assertTrue("$d", Tap.CENTER in found && Tap.SEARCH !in found && Tap.STOP in found)
+        }
+    }
+
+    @Test fun trafik() {
+        assertNull(Traffic.clean("kısa")); assertNull(Traffic.clean("abcdefghijklmnop&x=1")); assertEquals("AbCdEfGh12345678", Traffic.clean(" AbCdEfGh12345678 "))
+        assertEquals(Traffic.Check.WRONG_KEY, Traffic.answer(403)); assertEquals(Traffic.Check.OK, Traffic.answer(200)); assertEquals(Traffic.Check.NO_ANSWER, Traffic.answer(500))
+        assertTrue(!MapStyle.json(true).contains("tomtom"))
+        val j = org.json.JSONObject(MapStyle.json(true, 1f, "AbCdEfGh12345678"))
+        val ids = j.getJSONArray("layers").let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("id") } }
+        assertTrue("trafik rotanın üstünde", ids.indexOf("flow") > ids.indexOf("route")); assertTrue("incidents" in ids); assertEquals(ids.size, ids.toSet().size)
+        assertTrue(j.getJSONObject("sources").getJSONObject("flow").getJSONArray("tiles").getString(0).endsWith("&key=AbCdEfGh12345678"))
     }
 
     @Test fun parkYeri() {

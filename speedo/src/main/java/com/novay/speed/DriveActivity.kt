@@ -5,7 +5,9 @@ import android.app.Activity
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.GestureDetector
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.core.view.WindowCompat
@@ -29,9 +31,17 @@ class DriveActivity : Activity() {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        val tap = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            override fun onSingleTapUp(e: MotionEvent): Boolean { host?.tapAt(e.x, e.y); return true }
+            override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean { host?.pan(dx, dy); return true }
+        })
+        val pinch = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(d: ScaleGestureDetector): Boolean { host?.zoom(d.scaleFactor, d.focusX, d.focusY); return true }
+        })
         root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
-            setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_UP) host?.tapAt(e.x, e.y); true }
+            setOnTouchListener { _, e -> pinch.onTouchEvent(e); tap.onTouchEvent(e); true }
         }
         setContentView(root)
         WindowInsetsControllerCompat(window, root).apply {

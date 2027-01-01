@@ -75,6 +75,19 @@ class CarSurfaceTest {
                     save(grab(reader, w, h) ?: error("Harita açıkken çizilmedi"), "harita-${d.key}-${if (day) "gunduz" else "gece"}")
                 }
             }
+            // Görünüm seçenekleri, parmakla gezme; trafik anahtarı hatalıyken harita bozulmamalı
+            ins.runOnMainSync { DashHost.forceDay = true; settings.design = Design.SPATIAL; settings.look = MapLook.TOP }
+            Thread.sleep(7_000); save(grab(reader, w, h)!!, "gorunum-1-tepeden")
+            ins.runOnMainSync { settings.look = MapLook.NORTH }
+            Thread.sleep(5_000); save(grab(reader, w, h)!!, "gorunum-2-kuzey")
+            ins.runOnMainSync { settings.look = MapLook.TILTED }
+            Thread.sleep(4_000)
+            ins.runOnMainSync { for (i in 0 until 10) callback.onScroll(30f, 0f); callback.onScale(640f, 400f, 0.5f) }
+            Thread.sleep(5_000); save(grab(reader, w, h)!!, "gorunum-3-gezme")
+            android.util.Log.i("NovayTest", "yakTrafik: ${Traffic.check("AbCdEfGh1234567890AbCdEfGh123456")}")
+            ins.runOnMainSync { settings.trafficKey = "AbCdEfGh1234567890AbCdEfGh123456" }
+            Thread.sleep(25_000); save(grab(reader, w, h)!!, "gorunum-4-hatali-anahtar")
+            ins.runOnMainSync { settings.trafficKey = "" }
             DashHost.forceDay = null
             for (n in Nearby.entries) android.util.Log.i("NovayTest", "yakında ${n.title}: ${runCatching { RouteService.nearby(n, 51.729, 10.253) }.map { l -> l.take(4).map { it.name + " | " + it.about } }}")
             android.util.Log.i("NovayTest", "hava: ${runCatching { Weather.parse(RouteService.get(Weather.url(51.7, 10.25))) }}")

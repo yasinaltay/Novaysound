@@ -107,6 +107,9 @@ data class DashModel(
     val over get() = hasFix && limit != null && limit > 0 && speed > limit + tolerance
 }
 
+/** Haritanın duruşu. */
+enum class MapLook(val title: String) { TILTED("3 boyutlu"), TOP("Tepeden"), NORTH("Kuzey yukarıda") }
+
 /** Telefondaki ve arabadaki ayar ekranlarının ortak kaydı. */
 class Settings(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("speedo", Context.MODE_PRIVATE)
@@ -160,6 +163,16 @@ class Settings(context: Context) {
     var map: Boolean
         get() = prefs.getBoolean("map", true)
         set(v) = prefs.edit().putBoolean("map", v).apply()
+    var look: MapLook
+        get() = MapLook.entries.firstOrNull { it.name == prefs.getString("look", null) } ?: MapLook.TILTED
+        set(v) = prefs.edit().putString("look", v.name).apply()
+    /** Canlı trafik için kullanıcının kendi TomTom anahtarı. Yalnız telefonda durur. */
+    var trafficKey: String
+        get() = prefs.getString("trafficKey", null).orEmpty()
+        set(v) = prefs.edit().putString("trafficKey", v).apply()
+    var traffic: Boolean
+        get() = prefs.getBoolean("traffic", true)
+        set(v) = prefs.edit().putBoolean("traffic", v).apply()
     /** Güneş varken haritayı açık renge çevir. */
     var dayMap: Boolean
         get() = prefs.getBoolean("dayMap", true)

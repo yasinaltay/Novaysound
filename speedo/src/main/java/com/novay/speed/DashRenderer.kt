@@ -12,7 +12,7 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 
-enum class Tap { PREV, PLAY, NEXT, MUTE, STOP, SEARCH }
+enum class Tap { PREV, PLAY, NEXT, MUTE, STOP, SEARCH, CENTER }
 
 /**
  * Tasarımları çizer. Ölçüler en az 380 x 210 birimlik bir sahneye göredir; sahne ekrana
@@ -63,7 +63,7 @@ class DashRenderer {
 
     /** Dokunulan yer bir düğmeyse onu verir (ekran pikseli). */
     fun hit(x: Float, y: Float): Tap? {
-        if (search.contains(x, y)) return Tap.SEARCH
+        if (search.contains(x, y)) return if (free) Tap.CENTER else Tap.SEARCH
         navButtons.firstOrNull { (x - it.x).pow(2) + (y - it.y).pow(2) <= it.r.pow(2) }?.let { return it.tap }
         val sx = (x - left) / scale
         val sy = (y - top) / scale
@@ -156,23 +156,29 @@ class DashRenderer {
     }
 
     private val search = RectF()
+    private var free = false
 
     /** Haritanın üstündeki arama düğmesi ve hava. [at]: [Design.search], null ise çizilmez. */
-    fun drawSearch(c: Canvas, a: RectF, at: Float?, m: DashModel) {
-        search.setEmpty()
+    fun drawSearch(c: Canvas, a: RectF, at: Float?, m: DashModel, free: Boolean = false) {
+        search.setEmpty(); this.free = free
         if (at == null) return
         val s = min(a.width() / MIN_W, a.height() / MIN_H); val wide = a.width() / s
         val paper = if (m.bright) 0xFAFFFFFF.toInt() else 0xEB0D1219.toInt(); val ink = if (m.bright) 0xFF14283C.toInt() else white
         c.save(); c.translate(a.left, a.top); c.scale(s, s)
         fun box(l: Float, t: Float, r: Float, b: Float) { oval.set(l, t, r, b); fill.color = paper; fill.setShadowLayer(4f, 0f, 1.5f, 0x66000000); c.drawRoundRect(oval, 13f, 13f, fill); fill.clearShadowLayer() }
-        fun glass(x: Float, y: Float) { line.color = ink; line.strokeWidth = 2f; c.drawCircle(x - 1.5f, y - 1.5f, 5f, line); c.drawLine(x + 2.4f, y + 2.4f, x + 6f, y + 6f, line) }
+        fun glass(x: Float, y: Float) {
+            if (free) { // Ortala: gezerken aramanın yerini alır
+                fill.color = 0xFF2B85FF.toInt(); path.rewind(); path.moveTo(x, y - 7f); path.lineTo(x + 5.6f, y + 6f); path.lineTo(x, y + 3f); path.lineTo(x - 5.6f, y + 6f); path.close(); c.drawPath(path, fill); return
+            }
+            line.color = ink; line.strokeWidth = 2f; c.drawCircle(x - 1.5f, y - 1.5f, 5f, line); c.drawLine(x + 2.4f, y + 2.4f, x + 6f, y + 6f, line)
+        }
         val w = m.weather
         if (at < 0) {
             box(7f, 7f, 33f, 33f); glass(20f, 20f); search.set(7f, 7f, 33f, 33f)
             if (w != null) { val x = if (at < -1.5f) 31f else 0f; val y = if (x > 0f) -28f else 0f; box(x + 7f, y + 38f, x + 47f, y + 58f); sky(c, w.sky, x + 18f, y + 48f, ink); label(c, "${w.temp}°", x + 27f, y + 52f, 11f, ink, face = medium) }
         } else {
             val long = if (w != null) 122f else 78f; val l = (wide * at - long / 2).coerceIn(7f, wide - long - 7f)
-            box(l, 7f, l + long, 33f); glass(l + 14f, 20f); label(c, "Nereye?", l + 25f, 24.2f, 12f, ink, face = medium); search.set(l, 7f, l + 76f, 33f)
+            box(l, 7f, l + long, 33f); glass(l + 14f, 20f); label(c, if (free) "Ortala" else "Nereye?", l + 25f, 24.2f, 12f, ink, face = medium); search.set(l, 7f, l + 76f, 33f)
             if (w != null) { line.color = ink and 0xFFFFFF or 0x40000000; line.strokeWidth = 1f; c.drawLine(l + 77f, 13f, l + 77f, 27f, line); sky(c, w.sky, l + 89f, 20f, ink); label(c, "${w.temp}°", l + 99f, 24.2f, 12f, ink, face = medium) }
         }
         c.restore()

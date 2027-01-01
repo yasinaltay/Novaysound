@@ -125,8 +125,13 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
         mapLayer?.setVisibleArea(visible)
     }
 
+    private fun roaming() { dash?.free = mapLayer?.free == true }
+    /** Haritayı parmakla kaydırma ve yakınlaştırma. */
+    fun pan(dx: Float, dy: Float) { mapLayer?.pan(dx, dy); roaming() }
+    fun zoom(factor: Float, x: Float, y: Float) { mapLayer?.zoom(factor, x, y); roaming() }
+
     fun tapAt(x: Float, y: Float): Boolean = dash?.hit(x, y)?.let { tap(it); true } ?: false
-    fun tap(t: Tap) = when (t) { Tap.STOP -> Navigator.stop(); Tap.MUTE -> Navigator.toggleMute(); Tap.SEARCH -> onSearch(); else -> music.tap(t) }
+    fun tap(t: Tap) = when (t) { Tap.STOP -> Navigator.stop(); Tap.MUTE -> Navigator.toggleMute(); Tap.SEARCH -> onSearch(); Tap.CENTER -> { mapLayer?.recenter(); roaming() }; else -> music.tap(t) }
     /** Mikrofon düğmesi: "Hey Müzik" demeden komut dinle. */
     fun listen() = music.listen()
 
@@ -163,6 +168,9 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
         } else if (!wantsMap) mapLayer?.let { b.removeView(it.view); it.close(); mapLayer = null }
         mapLayer?.setDesign(design, bright(design))
         mapLayer?.setRoute(Navigator.route, Navigator.active)
+        val key = Traffic.clean(settings.trafficKey).takeIf { settings.traffic && mapLayer is MapLayer }
+        mapLayer?.setLook(settings.look, key)
+        v.traffic = key != null
         v.map = mapLayer != null
         drive.wide = mapLayer is RoadMapLayer
     }
@@ -190,6 +198,7 @@ class DashHost(private val context: Context, private val scope: CoroutineScope, 
         ).let { if (it.voice.isEmpty() && SystemClock.elapsedRealtime() < noticeUntil) it.copy(voice = notice) else it }
         dash?.model = m
         mapLayer?.refresh()
+        roaming()
         onModel(m)
     }
 

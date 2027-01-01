@@ -35,6 +35,12 @@ interface MapBackground {
     /** [r] haritada çizilir. [strip]: üstte yol tarifi şeridi var, ok onun altında kalan alana göre yerleşir. */
     fun setRoute(r: Route?, strip: Boolean) {}
     fun setSigns(l: List<RoadSign>) {}
+    fun setLook(v: MapLook, trafficKey: String?) {}
+    /** Parmakla gezilirken araba takip edilmez. */
+    val free: Boolean get() = false
+    fun pan(dx: Float, dy: Float) {}
+    fun zoom(factor: Float, x: Float, y: Float) {}
+    fun recenter() {}
     fun setVisibleArea(r: Rect?)
     fun onLocation(loc: Location)
     fun refresh() {}
@@ -54,11 +60,42 @@ class MapLayer(private val context: Context, private var design: Design, private
     /** Araba ekranında yazılar uzaktan okunur: ekran ne kadar büyükse o kadar büyütülür. */
     private val big = context.resources.displayMetrics.let { (minOf(it.widthPixels, it.heightPixels) / it.density / 420f).coerceIn(1f, 1.6f) }
 
+    private var traffic: String? = null
+    private var look = MapLook.TILTED
+    override var free = false
+        private set
+    private val back = Runnable { recenter() }
+
+    override fun setLook(v: MapLook, trafficKey: String?) {
+        if (trafficKey != traffic) { traffic = trafficKey; map?.let { load(it) } }
+        if (v != look) { look = v; pointer.invalidate(); last?.let { move(it, false) } }
+    }
+
+    /** Dokunulmadan 20 saniye geçince harita arabaya döner. */
+    private fun roam(m: MapLibreMap) {
+        if (!free) { m.cancelTransitions(); free = true }
+        view.removeCallbacks(back); view.postDelayed(back, 20_000)
+        pointer.invalidate()
+    }
+    override fun pan(dx: Float, dy: Float) { val m = map ?: return; if (last == null) return; roam(m); m.scrollBy(-dx, -dy) }
+    override fun zoom(factor: Float, x: Float, y: Float) {
+        val m = map ?: return; if (last == null || factor <= 0f) return
+        roam(m)
+        val by = kotlin.math.log2(factor.toDouble())
+        // Bazı arabalar odağı bildirmez, -1 gönderir
+        m.moveCamera(if (x < 0 || y < 0) CameraUpdateFactory.zoomBy(by) else CameraUpdateFactory.zoomBy(by, android.graphics.Point(x.toInt(), y.toInt())))
+    }
+    override fun recenter() {
+        view.removeCallbacks(back)
+        if (!free) return
+        free = false; pointer.invalidate(); last?.let { move(it, true) }
+    }
+
     private val pointer = Pointer(context)
     private val map3d: MapView
     /** Harita çizimi ve yer simgeleri: renkli yuvarlak içinde işaret. */
     private fun style(light: Boolean): Style.Builder {
-        val b = Style.Builder().fromJson(MapStyle.json(light, big))
+        val b = Style.Builder().fromJson(MapStyle.json(light, big, traffic))
         val s = (24 * big * context.resources.displayMetrics.density).toInt()
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = s * 0.5f }
         // Yol numarası levhaları: sarı federal yol, mavi otoban
@@ -69,6 +106,7 @@ class MapLayer(private val context: Context, private var design: Design, private
         }
         for (k in RoadSign.Kind.entries) b.withImage(k.image, signImage(k, s))
         b.withImage("tekyon", oneway(s, light))
+        if (traffic != null) for (k in Traffic.Incident.entries) b.withImage(k.image, incidentImage(k, s))
         for (k in MapStyle.Poi.entries) {
             val i = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888); val c = Canvas(i); val r = s / 2f
             p.color = Color.WHITE; c.drawCircle(r, r, r, p); p.color = k.color; c.drawCircle(r, r, r * 0.88f, p)
@@ -77,6 +115,24 @@ class MapLayer(private val context: Context, private var design: Design, private
         }
         return b
     }
+    private fun incidentImage(k: Traffic.Incident, size: Int): Bitmap {
+        val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888); val c = Canvas(b); c.scale(size / 24f, size / 24f)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG); p.color = Color.WHITE; c.drawCircle(12f, 12f, 12f, p)
+        p.color = when (k) { Traffic.Incident.CLOSED -> 0xFFD9202A.toInt(); Traffic.Incident.WORKS -> 0xFFF5A400.toInt(); Traffic.Incident.DANGER -> 0xFFE5561B.toInt() }
+        c.drawCircle(12f, 12f, 10.6f, p); p.color = Color.WHITE
+        when (k) {
+            Traffic.Incident.CLOSED -> c.drawRoundRect(5.5f, 10f, 18.5f, 14f, 1f, 1f, p)
+            Traffic.Incident.WORKS -> { // kürekli işçi
+                p.color = 0xFF2A1B00.toInt(); p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = 2f
+                c.drawCircle(10.2f, 6.6f, 1.8f, p); c.drawLine(10f, 9.6f, 9f, 13.4f, p); c.drawLine(9f, 13.4f, 7f, 18f, p); c.drawLine(9f, 13.4f, 11.6f, 18f, p)
+                p.strokeWidth = 1.5f; c.drawLine(10f, 10f, 13.6f, 12.4f, p); c.drawLine(11.4f, 9f, 16f, 15.6f, p)
+                c.drawPath(Path().apply { moveTo(14f, 18.4f); lineTo(16.6f, 15f); lineTo(19f, 18.4f); close() }, p)
+            }
+            Traffic.Incident.DANGER -> { c.drawRoundRect(10.7f, 5.4f, 13.3f, 13.8f, 1.2f, 1.2f, p); c.drawCircle(12f, 17f, 1.6f, p) }
+        }
+        return b
+    }
+
     private fun signImage(k: RoadSign.Kind, size: Int): Bitmap {
         val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888); val c = Canvas(b); c.scale(size / 24f, size / 24f)
         val p = Paint(Paint.ANTI_ALIAS_FLAG); val t = Path(); val red = 0xFFD9202A.toInt()
@@ -134,6 +190,7 @@ class MapLayer(private val context: Context, private var design: Design, private
             if (closed) return@getMapAsync
             map = m
             m.uiSettings.setAllGesturesEnabled(false)
+            m.addOnCameraMoveListener { if (free) pointer.invalidate() }
             load(m)
             last?.let { move(it, false) }
         }
@@ -193,6 +250,7 @@ class MapLayer(private val context: Context, private var design: Design, private
         if (w == 0 || h == 0) { view.post { if (!closed && view.width > 0) last?.let { move(it, false) } }; return }
         // Dururken GPS yönü güvenilmez: harita dönmesin
         if (loc.hasBearing() && loc.speed > 2.2f) bearing = loc.bearing.toDouble()
+        if (free) return
         val a = place(); val (fx, fy) = design.focus
         val x = a.left + a.width() * fx; val y = a.top + a.height() * fy
         // Araba, tasarımda boş kalan yere denk gelsin: boşluklar noktayı ortalar
@@ -200,14 +258,14 @@ class MapLayer(private val context: Context, private var design: Design, private
         // Hızlı giderken uzağı göster
         val zoom = when { loc.speed > 25f -> 15.0; loc.speed > 14f -> 16.0; else -> 16.9 }
         val to = CameraUpdateFactory.newCameraPosition(
-            CameraPosition.Builder().target(LatLng(loc.latitude, loc.longitude)).zoom(zoom).bearing(bearing).tilt(50.0).padding(pad[0], pad[1], pad[2], pad[3]).build()
+            CameraPosition.Builder().target(LatLng(loc.latitude, loc.longitude)).zoom(zoom).bearing(if (look == MapLook.NORTH) 0.0 else bearing).tilt(if (look == MapLook.TILTED) 50.0 else 0.0).padding(pad[0], pad[1], pad[2], pad[3]).build()
         )
         // Saniyede bir gelen konumlar arasında sabit hızla ak
         if (smooth) m.easeCamera(to, 1_050, false) else m.moveCamera(to)
     }
 
     override fun close() {
-        closed = true; map = null; view.removeCallbacks(retry)
+        closed = true; map = null; view.removeCallbacks(retry); view.removeCallbacks(back)
         runCatching { map3d.onPause(); map3d.onStop(); map3d.onDestroy() }.onFailure { Log.w("NovayHiz", "Harita kapatılamadı", it) }
     }
 
@@ -221,8 +279,8 @@ class MapLayer(private val context: Context, private var design: Design, private
 
         override fun onDraw(c: Canvas) {
             val haze = if (light) 0xE8F1F7 else 0x0A1424
-            p.shader = LinearGradient(0f, 0f, 0f, height * 0.24f, haze or (0xC8 shl 24), haze, Shader.TileMode.CLAMP); p.color = Color.BLACK
-            c.drawRect(0f, 0f, width.toFloat(), height * 0.24f, p); p.shader = null
+            if (look == MapLook.TILTED) { p.shader = LinearGradient(0f, 0f, 0f, height * 0.24f, haze or (0xC8 shl 24), haze, Shader.TileMode.CLAMP); p.color = Color.BLACK
+            c.drawRect(0f, 0f, width.toFloat(), height * 0.24f, p); p.shader = null }
             val a = place(); val (fx, fy) = design.focus
             val u = a.width() / 380f
             problem()?.let { s ->
@@ -232,9 +290,13 @@ class MapLayer(private val context: Context, private var design: Design, private
                 text.color = if (light) 0xFF0B2A4A.toInt() else Color.WHITE; c.drawText(s, x, y + 4.2f * u, text)
             }
             if (last == null) return
-            c.save(); c.translate(a.left + a.width() * fx, a.top + a.height() * fy)
+            // Takip ederken ok yerinde durur, gezerken arabanın haritadaki yerine gider
+            val at = if (free) map?.projection?.toScreenLocation(LatLng(last!!.latitude, last!!.longitude)) ?: return
+                else android.graphics.PointF(a.left + a.width() * fx, a.top + a.height() * fy)
+            c.save(); c.translate(at.x, at.y)
             val tone = 0x1A73E8
-            c.save(); c.scale(u * 0.8f, u * 0.62f)
+            c.save(); c.scale(u * 0.8f, if (look == MapLook.TILTED) u * 0.62f else u * 0.8f)
+            if (free) c.rotate((bearing - (map?.cameraPosition?.bearing ?: bearing)).toFloat()) else if (look == MapLook.NORTH) c.rotate(bearing.toFloat())
             p.color = tone or (0x30 shl 24); c.drawCircle(0f, 0f, 27f, p); p.color = tone or (0x48 shl 24); c.drawCircle(0f, 0f, 20f, p)
             // Mavi ok, beyaz kenarlı: her zeminde seçilir
             path.rewind(); path.moveTo(0f, -18f); path.lineTo(14f, 15f); path.lineTo(0f, 7f); path.lineTo(-14f, 15f); path.close()
@@ -246,7 +308,7 @@ class MapLayer(private val context: Context, private var design: Design, private
             }
             c.restore()
             val name = street().let { if (it.length > 26) it.take(25) + "…" else it }
-            if (name.isNotBlank() && design.names) {
+            if (name.isNotBlank() && design.names && !free) {
                 text.textSize = 11.5f * u
                 val half = text.measureText(name) / 2 + 9f * u
                 box.set(-half, 16f * u, half, 34f * u); p.color = if (light) 0xF2FFFFFF.toInt() else 0xE60D1219.toInt(); c.drawRoundRect(box, 9f * u, 9f * u, p)
