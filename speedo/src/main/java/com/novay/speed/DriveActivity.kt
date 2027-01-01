@@ -43,7 +43,7 @@ class DriveActivity : Activity() {
     override fun onStart() {
         super.onStart()
         val s = MainScope().also { scope = it }
-        val h = DashHost(this, s).also { host = it }
+        val h = DashHost(this, s, { startActivity(android.content.Intent(this, SearchActivity::class.java)) }).also { host = it }
         root.addView(Untouched(h.attach(this)), FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
         h.start()
     }

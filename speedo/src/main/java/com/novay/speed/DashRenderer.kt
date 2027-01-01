@@ -12,7 +12,7 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 
-enum class Tap { PREV, PLAY, NEXT, MUTE, STOP }
+enum class Tap { PREV, PLAY, NEXT, MUTE, STOP, SEARCH }
 
 /**
  * Tasarımları çizer. Ölçüler en az 380 x 210 birimlik bir sahneye göredir; sahne ekrana
@@ -63,6 +63,7 @@ class DashRenderer {
 
     /** Dokunulan yer bir düğmeyse onu verir (ekran pikseli). */
     fun hit(x: Float, y: Float): Tap? {
+        if (search.contains(x, y)) return Tap.SEARCH
         navButtons.firstOrNull { (x - it.x).pow(2) + (y - it.y).pow(2) <= it.r.pow(2) }?.let { return it.tap }
         val sx = (x - left) / scale
         val sy = (y - top) / scale
@@ -152,6 +153,50 @@ class DashRenderer {
         else for (q in 1..2) { oval.set(mute - q * 3.2f, mid - q * 3.2f, mute + q * 3.2f, mid + q * 3.2f); c.drawArc(oval, -45f, 90f, false, line) }
         c.restore()
         for ((tap, x) in listOf(Tap.MUTE to mute, Tap.STOP to stop)) navButtons += Button(tap, full.left + x * s, full.top + mid * s, 14f * s)
+    }
+
+    private val search = RectF()
+
+    /** Haritanın üstündeki arama düğmesi ve hava. [at]: [Design.search], null ise çizilmez. */
+    fun drawSearch(c: Canvas, a: RectF, at: Float?, m: DashModel) {
+        search.setEmpty()
+        if (at == null) return
+        val s = min(a.width() / MIN_W, a.height() / MIN_H); val wide = a.width() / s
+        val paper = if (m.bright) 0xFAFFFFFF.toInt() else 0xEB0D1219.toInt(); val ink = if (m.bright) 0xFF14283C.toInt() else white
+        c.save(); c.translate(a.left, a.top); c.scale(s, s)
+        fun box(l: Float, t: Float, r: Float, b: Float) { oval.set(l, t, r, b); fill.color = paper; fill.setShadowLayer(4f, 0f, 1.5f, 0x66000000); c.drawRoundRect(oval, 13f, 13f, fill); fill.clearShadowLayer() }
+        fun glass(x: Float, y: Float) { line.color = ink; line.strokeWidth = 2f; c.drawCircle(x - 1.5f, y - 1.5f, 5f, line); c.drawLine(x + 2.4f, y + 2.4f, x + 6f, y + 6f, line) }
+        val w = m.weather
+        if (at < 0) {
+            box(7f, 7f, 33f, 33f); glass(20f, 20f); search.set(7f, 7f, 33f, 33f)
+            if (w != null) { box(7f, 38f, 47f, 58f); sky(c, w.sky, 18f, 48f, ink); label(c, "${w.temp}°", 27f, 52f, 11f, ink, face = medium) }
+        } else {
+            val long = if (w != null) 122f else 78f; val l = (wide * at - long / 2).coerceIn(7f, wide - long - 7f)
+            box(l, 7f, l + long, 33f); glass(l + 14f, 20f); label(c, "Nereye?", l + 25f, 24.2f, 12f, ink, face = medium); search.set(l, 7f, l + 76f, 33f)
+            if (w != null) { line.color = ink and 0xFFFFFF or 0x40000000; line.strokeWidth = 1f; c.drawLine(l + 77f, 13f, l + 77f, 27f, line); sky(c, w.sky, l + 89f, 20f, ink); label(c, "${w.temp}°", l + 99f, 24.2f, 12f, ink, face = medium) }
+        }
+        c.restore()
+        // Parmakla kolay basılsın
+        search.set(a.left + (search.left - 5f) * s, a.top + (search.top - 7f) * s, a.left + (search.right + 3f) * s, a.top + (search.bottom + 4f) * s)
+    }
+
+    private fun sky(c: Canvas, k: Weather.Sky, x: Float, y: Float, ink: Int) {
+        val sun = 0xFFF5B301.toInt(); val blue = 0xFF3D9BF0.toInt()
+        line.strokeWidth = 1.5f
+        if (k == Weather.Sky.CLEAR) {
+            fill.color = sun; c.drawCircle(x, y, 3.6f, fill); line.color = sun
+            for (i in 0 until 8) { val t = i * 0.7854f; c.drawLine(x + 5.4f * kotlin.math.cos(t), y + 5.4f * sin(t), x + 7.2f * kotlin.math.cos(t), y + 7.2f * sin(t), line) }
+            return
+        }
+        if (k == Weather.Sky.FOG) { line.color = ink; for (i in -1..1) c.drawLine(x - 6f + (i and 1) * 2f, y + i * 4f, x + 6f - (i and 1) * 2f, y + i * 4f, line); return }
+        fill.color = ink; val t = if (k == Weather.Sky.CLOUD) y + 1f else y - 2f
+        c.drawCircle(x - 3.2f, t + 0.6f, 2.9f, fill); c.drawCircle(x + 0.6f, t - 1.4f, 3.9f, fill); c.drawCircle(x + 4f, t + 0.9f, 2.6f, fill); c.drawRect(x - 3.2f, t, x + 4f, t + 3.5f, fill)
+        when (k) {
+            Weather.Sky.RAIN -> { line.color = blue; for (i in -1..1) c.drawLine(x + i * 3.4f + 0.8f, y + 3.6f, x + i * 3.4f - 0.6f, y + 6.6f, line) }
+            Weather.Sky.SNOW -> { fill.color = blue; for (i in -1..1) c.drawCircle(x + i * 3.4f, y + 5f, 1.1f, fill) }
+            Weather.Sky.STORM -> { line.color = sun; c.drawLine(x + 1f, y + 2.6f, x - 1f, y + 5f, line); c.drawLine(x - 1f, y + 5f, x + 1.4f, y + 5f, line); c.drawLine(x + 1.4f, y + 5f, x - 0.4f, y + 7.6f, line) }
+            else -> {}
+        }
     }
 
     /** Dönüş oku: ([x], [y]) ortası, [z] boyu. */

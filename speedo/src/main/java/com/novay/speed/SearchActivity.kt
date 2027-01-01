@@ -24,6 +24,9 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.HorizontalScrollView
+import android.content.ActivityNotFoundException
+import android.speech.RecognizerIntent
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -43,6 +46,7 @@ import kotlinx.coroutines.withContext
 class SearchActivity : Activity() {
     companion object {
         const val QUERY = "q"
+        private const val SPEAK = 7
         private const val PAUSE_MS = 600L
         private val BACK = Color.parseColor("#0D0B12")
         private val CARD = Color.parseColor("#1A1720")
@@ -68,6 +72,7 @@ class SearchActivity : Activity() {
     private lateinit var settings: Settings
     private lateinit var field: EditText
     private lateinit var clear: ImageView
+    private lateinit var mic: ImageView
     private lateinit var list: LinearLayout
     private val scope = MainScope()
     private var job: Job? = null
@@ -89,11 +94,12 @@ class SearchActivity : Activity() {
             setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_SEARCH) { ask(text.toString(), 0); hideKeyboard(); true } else false }
         }
         clear = icon(R.drawable.ic_s_clear, "Yazıyı sil") { field.setText("") }
+        mic = icon(R.drawable.ic_mic, "Adresi söyle") { speak() }
         val bar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL; background = shape(FIELD, 28)
             addView(icon(R.drawable.ic_s_back, "Geri") { finish() }, dp(52), dp(56))
             addView(field, LinearLayout.LayoutParams(0, dp(56), 1f))
-            addView(clear, dp(52), dp(56))
+            addView(mic, dp(52), dp(56)); addView(clear, dp(52), dp(56))
         }
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8), 0, dp(24)) }
         val root = LinearLayout(this).apply {
@@ -119,10 +125,38 @@ class SearchActivity : Activity() {
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putString(QUERY, field.text.toString()) }
     override fun onDestroy() { super.onDestroy(); scope.cancel() }
 
+    /** Yer adları Almanca olduğu için Almanca dinlenir. */
+    @Suppress("DEPRECATION")
+    private fun speak() {
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH).putExtra(RecognizerIntent.EXTRA_LANGUAGE, "de-DE")
+        try { startActivityForResult(i, SPEAK) } catch (_: ActivityNotFoundException) { Toast.makeText(this, "Bu telefonda ses tanıma yok", Toast.LENGTH_LONG).show() }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(code, result, data)
+        val s = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { Spoken.address(it) }
+        if (code == SPEAK && result == RESULT_OK && !s.isNullOrEmpty()) { field.setText(s); field.setSelection(s.length) }
+    }
+
+    /** Yakındaki benzinlik, otopark ve benzerleri. */
+    private fun near(n: Nearby) {
+        val l = from ?: here(this)?.also { from = it } ?: run { Toast.makeText(this, "Konum bekleniyor", Toast.LENGTH_LONG).show(); return }
+        hideKeyboard(); job?.cancel()
+        job = scope.launch {
+            list.removeAllViews(); list.addView(note("${n.title} aranıyor"))
+            val r = withContext(Dispatchers.IO) { runCatching { RouteService.nearby(n, l.latitude, l.longitude) } }
+            if (r.isFailure) Log.w("NovayHiz", "Yakında aranamadı", r.exceptionOrNull())
+            asked = if (r.isFailure) "" else n.maps; found = r.getOrNull()
+            results(n.maps, found)
+        }
+    }
+
     private fun hideKeyboard() = getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(field.windowToken, 0)
 
     private fun changed(s: String) {
-        clear.visibility = if (s.isEmpty()) View.INVISIBLE else View.VISIBLE
+        clear.visibility = if (s.isEmpty()) View.GONE else View.VISIBLE
+        mic.visibility = if (s.isEmpty()) View.VISIBLE else View.GONE
         if (s.trim().length < 3) { job?.cancel(); asked = ""; start() } else ask(s, PAUSE_MS)
     }
 
@@ -145,6 +179,18 @@ class SearchActivity : Activity() {
 
     private fun start() {
         list.removeAllViews()
+        list.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(LinearLayout(context).apply {
+                setPadding(dp(12), 0, dp(12), 0)
+                Nearby.entries.forEach { n ->
+                    addView(text(n.title, 15f, Color.WHITE).apply {
+                        gravity = Gravity.CENTER; minHeight = dp(44); setPadding(dp(16), 0, dp(16), 0); background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), shape(FIELD, 22), null)
+                        isClickable = true; isFocusable = true; setOnClickListener { near(n) }
+                    }, LinearLayout.LayoutParams(WRAP_CONTENT, dp(44)).apply { leftMargin = dp(4); rightMargin = dp(4) })
+                }
+            })
+        })
         val places = settings.places; val recents = settings.recents
         if (places.isNotEmpty()) {
             list.addView(title("Kayıtlı adresler"))

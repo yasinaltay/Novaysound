@@ -15,6 +15,9 @@ import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.SearchTemplate
 import androidx.car.app.model.Template
+import android.location.Location
+import androidx.car.app.model.CarIcon
+import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -68,6 +71,13 @@ object Directions {
         return false
     }
 
+    /** Park yerine yürüyüş tarifi. */
+    fun walk(context: Context, p: Parked): Boolean {
+        val maps = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=${p.lat},${p.lon}&mode=w")).setPackage("com.google.android.apps.maps")
+        for (i in listOf(maps, Intent(Intent.ACTION_VIEW, Uri.parse("geo:${p.lat},${p.lon}?q=${p.lat},${p.lon}")))) try { context.startActivity(i); return true } catch (_: ActivityNotFoundException) {}
+        return false
+    }
+
     /** Arabada: Android Auto adresi navigasyon uygulamasına verir. */
     fun openInCar(car: CarContext, address: String) {
         runCatching { car.startCarApp(Intent(CarContext.ACTION_NAVIGATE, geo(address))) }.onFailure {
@@ -80,10 +90,12 @@ object Directions {
 /** Arabada yol tarifi: kayıtlı adresler ve yeni adres. */
 class CarPlacesScreen(carContext: CarContext) : Screen(carContext) {
     override fun onGetTemplate(): Template {
-        val list = ItemList.Builder().setNoItemsMessage("Kayıtlı adres yok. Telefonda Novay Hız'ın ana sayfasından ekle.")
+        val list = ItemList.Builder()
         val goal = Navigator.goal
         if (goal != null) list.addItem(Row.Builder().setTitle("Yol tarifini bitir").addText(goal.name).setOnClickListener { Navigator.stop(); screenManager.popToRoot() }.build())
-        Settings(carContext).places.take(if (goal != null) Place.MAX - 1 else Place.MAX).forEach { p ->
+        list.addItem(Row.Builder().setTitle("Yakınımda ara").addText("Benzinlik, otopark, market, yemek").setBrowsable(true).setOnClickListener { screenManager.push(CarNearbyScreen(carContext)) }.build())
+        // Auto sürerken en fazla 6 satır gösterir
+        Settings(carContext).places.take(if (goal != null) 4 else 5).forEach { p ->
             val row = Row.Builder().setTitle(p.name).setOnClickListener {
                 val h = p.hit
                 if (h != null) { Navigator.start(carContext, h); screenManager.popToRoot() } else screenManager.push(CarResultsScreen(carContext, p.address))
@@ -92,8 +104,24 @@ class CarPlacesScreen(carContext: CarContext) : Screen(carContext) {
             list.addItem(row.build())
         }
         return ListTemplate.Builder().setTitle("Adrese git").setHeaderAction(Action.BACK).setSingleList(list.build())
-            .setActionStrip(ActionStrip.Builder().addAction(Action.Builder().setTitle("Adres yaz").setOnClickListener { screenManager.push(CarAddressScreen(carContext)) }.build()).build())
+            .setActionStrip(ActionStrip.Builder()
+                .addAction(Action.Builder().setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_mic)).build()).setOnClickListener { screenManager.push(CarVoiceScreen(carContext)) }.build())
+                .addAction(Action.Builder().setTitle("Adres yaz").setOnClickListener { screenManager.push(CarAddressScreen(carContext)) }.build()).build())
             .build()
+    }
+}
+
+/** Yakındaki benzinlik, otopark ve benzerleri. */
+class CarNearbyScreen(carContext: CarContext) : Screen(carContext) {
+    override fun onGetTemplate(): Template {
+        val list = ItemList.Builder()
+        Nearby.entries.forEach { n -> list.addItem(Row.Builder().setTitle(n.title).setBrowsable(true).setOnClickListener { open(n) }.build()) }
+        return ListTemplate.Builder().setTitle("Yakınımda ara").setHeaderAction(Action.BACK).setSingleList(list.build()).build()
+    }
+
+    private fun open(n: Nearby) {
+        val l = Navigator.lastPlace ?: run { CarToast.makeText(carContext, "Konum bekleniyor", CarToast.LENGTH_LONG).show(); return }
+        screenManager.push(CarResultsScreen(carContext, n.title, n.maps, l) { RouteService.nearby(n, l.latitude, l.longitude) })
     }
 }
 
@@ -113,8 +141,8 @@ class CarAddressScreen(carContext: CarContext) : Screen(carContext) {
     private fun go(address: String) { if (address.isNotBlank()) screenManager.push(CarResultsScreen(carContext, address)) }
 }
 
-/** Arama sonuçları: birine dokununca yol tarifi başlar. Tek sonuç varsa beklemeden başlar. */
-class CarResultsScreen(carContext: CarContext, private val address: String, private val find: (String) -> List<Hit> = { near(it) }) : Screen(carContext) {
+/** Arama sonuçları: birine dokununca yol tarifi başlar. Adres aramasında tek sonuç varsa beklemeden başlar. [from]: yakın aramada uzaklık buradan ölçülür. */
+class CarResultsScreen(carContext: CarContext, private val address: String, private val maps: String = address, private val from: Location? = null, private val find: (String) -> List<Hit> = { near(it) }) : Screen(carContext) {
     companion object {
         private fun near(q: String): List<Hit> { val l = Navigator.lastPlace; return RouteService.search(q, l?.latitude, l?.longitude) }
     }
@@ -127,7 +155,7 @@ class CarResultsScreen(carContext: CarContext, private val address: String, priv
             r.onFailure { Log.w("NovayHiz", "Adres aranamadı", it) }
             failed = r.isFailure
             val found = r.getOrNull().orEmpty().take(5)
-            if (found.size == 1) go(found[0]) else { hits = found; invalidate() }
+            if (found.size == 1 && from == null) go(found[0]) else { hits = found; invalidate() }
         }
     }
 
@@ -135,9 +163,9 @@ class CarResultsScreen(carContext: CarContext, private val address: String, priv
         val b = ListTemplate.Builder().setTitle(address.take(60)).setHeaderAction(Action.BACK)
         val found = hits ?: return b.setLoading(true).build()
         val list = ItemList.Builder()
-        found.forEach { h -> list.addItem(Row.Builder().setTitle(h.name).apply { if (h.about.isNotBlank()) addText(h.about) }.setOnClickListener { go(h) }.build()) }
-        list.addItem(Row.Builder().setTitle("Google Haritalar'da aç").apply { if (found.isEmpty()) addText(if (failed) "Adres sunucusuna ulaşılamadı" else "Bu adres bulunamadı") }
-            .setOnClickListener { screenManager.popToRoot(); Directions.openInCar(carContext, address) }.build())
+        found.forEach { h -> list.addItem(Row.Builder().setTitle(h.name).apply { (listOfNotNull(from?.let { Navigator.near(Route.meters(it.latitude, it.longitude, h.lat, h.lon)) }) + h.about).filter { it.isNotBlank() }.joinToString(" · ").let { if (it.isNotEmpty()) addText(it) } }.setOnClickListener { go(h) }.build()) }
+        list.addItem(Row.Builder().setTitle("Google Haritalar'da aç").apply { if (found.isEmpty()) addText(if (failed) "Adres sunucusuna ulaşılamadı" else "Burada bulunamadı") }
+            .setOnClickListener { screenManager.popToRoot(); Directions.openInCar(carContext, maps) }.build())
         return b.setSingleList(list.build()).build()
     }
 

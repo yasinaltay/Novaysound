@@ -27,7 +27,8 @@ class RoadTileStore(private val dir: File) {
             val box = "(%.4f,%.4f,%.4f,%.4f)".format(Locale.ROOT, t.south, t.west, t.north, t.east)
             return "[out:json][timeout:20];(way[highway~\"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|" +
                 "living_street|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$\"]$box;" +
-                "way[natural~\"^(water|wood)$\"]$box;way[waterway~\"^(river|canal)$\"]$box;way[landuse=forest]$box;way[leisure=park]$box;);" +
+                "way[natural~\"^(water|wood)$\"]$box;way[waterway~\"^(river|canal)$\"]$box;way[landuse=forest]$box;way[leisure=park]$box;" +
+                "node[highway~\"^(traffic_signals|stop|give_way)$\"]$box;node[railway=level_crossing]$box;);" +
                 "out tags geom;"
         }
 
@@ -51,8 +52,10 @@ class RoadTileStore(private val dir: File) {
             val elements = root.getJSONArray("elements")
             val roads = ArrayList<Road>()
             val shapes = ArrayList<Shape>()
+            val signs = ArrayList<RoadSign>()
             for (i in 0 until elements.length()) {
                 val e = elements.getJSONObject(i)
+                if (e.optString("type") == "node") { sign(e)?.let { signs += it }; continue }
                 val g = e.optJSONArray("geometry") ?: continue
                 val points = (0 until g.length()).mapNotNull { g.optJSONObject(it) }
                 if (points.size < 2) continue
@@ -79,7 +82,16 @@ class RoadTileStore(private val dir: File) {
                     name = (tags["name"] ?: tags["ref"]).orEmpty().replace(Regex("[;\\s]+"), " ").trim()
                 )
             }
-            return TileData(roads, shapes)
+            return TileData(roads, shapes, RoadSign.merge(signs))
+        }
+
+        private fun sign(e: JSONObject): RoadSign? {
+            val t = e.optJSONObject("tags") ?: return null
+            val k = when (t.optString("highway")) {
+                "traffic_signals" -> RoadSign.Kind.LIGHT; "stop" -> RoadSign.Kind.STOP; "give_way" -> RoadSign.Kind.YIELD
+                else -> if (t.optString("railway") == "level_crossing") RoadSign.Kind.RAIL else return null
+            }
+            return RoadSign(k, e.getDouble("lat"), e.getDouble("lon"))
         }
 
         fun encode(roads: List<Road>): String = roads.joinToString("\n") { r ->
@@ -88,17 +100,25 @@ class RoadTileStore(private val dir: File) {
                 ";${r.kind};${r.name}"
         }
 
-        /** Yollar ve alanlar aynı dosyada; alan satırları # ile başlar. */
+        /** Yollar, alanlar ve levhalar aynı dosyada; alan satırları #, levhalar @ ile başlar. Son satır sürümdür. */
         fun encode(d: TileData): String = encode(d.roads) + d.shapes.joinToString("") { s ->
             "\n#${s.kind.key};" + s.lats.indices.joinToString(" ") { "${s.lats[it]},${s.lons[it]}" }
-        }
+        } + d.signs.joinToString("") { "\n@${it.kind.key};${it.lat},${it.lon}" } + "\n$VERSION"
+
+        /** Levhaların eklendiği sürüm. Bu satır yoksa kayıt eskidir, internet varsa yenilenir. */
+        private const val VERSION = "@@2"
+
+        fun decodeSigns(text: String): List<RoadSign> = text.lineSequence().filter { it.length > 3 && it[0] == '@' && it[1] != '@' }.map { l ->
+            val p = l.substring(3).split(',')
+            RoadSign(RoadSign.Kind.entries.first { it.key == l[1] }, p[0].toDouble(), p[1].toDouble())
+        }.toList()
 
         fun decodeShapes(text: String): List<Shape> = text.lineSequence().filter { it.startsWith("#") }.map { line ->
             val pts = line.substring(3).split(' ').map { it.split(',') }
             Shape(Shape.Kind.entries.first { it.key == line[1] }, DoubleArray(pts.size) { pts[it][0].toDouble() }, DoubleArray(pts.size) { pts[it][1].toDouble() })
         }.toList()
 
-        fun decode(text: String): List<Road> = text.lineSequence().filter { it.isNotBlank() && it[0] != '#' }.map { line ->
+        fun decode(text: String): List<Road> = text.lineSequence().filter { it.isNotBlank() && it[0] != '#' && it[0] != '@' }.map { line ->
             val p = line.split(';')
             val pts = p[4].split(' ').map { it.split(',') }
             Road(p[0].toLong(), p[1].toIntOrNull(), p[2].toIntOrNull(), p[3] == "1",
@@ -112,8 +132,9 @@ class RoadTileStore(private val dir: File) {
     /** Telefonda kayıtlıysa oradan, değilse internetten. İkisi de olmazsa istisna atar. */
     fun load(t: RoadTile): TileData {
         val f = file(t)
-        val saved = if (f.exists()) runCatching { f.readText().let { TileData(decode(it), decodeShapes(it)) } }.getOrNull() else null
-        if (saved != null && System.currentTimeMillis() - f.lastModified() < MAX_AGE) return saved
+        val text = if (f.exists()) runCatching { f.readText() }.getOrNull() else null
+        val saved = text?.let { runCatching { TileData(decode(it), decodeShapes(it), decodeSigns(it)) }.getOrNull() }
+        if (saved != null && text.endsWith(VERSION) && System.currentTimeMillis() - f.lastModified() < MAX_AGE) return saved
         return try {
             download(t).also { save(f, it) }
         } catch (e: Exception) {

@@ -69,10 +69,15 @@ class CarSurfaceTest {
         run {
             for (d in Design.entries.filter { it.map != Design.Map.NEVER }.sortedBy { it != Design.DAY }) {
                 android.util.Log.i("NovayTest", "harita ${d.key}")
-                ins.runOnMainSync { settings.design = d; settings.map = true }
-                Thread.sleep(if (d == Design.DAY) 25_000 else 9_000)
-                save(grab(reader, w, h) ?: error("Harita açıkken çizilmedi"), "harita-${d.key}")
+                for (day in listOf(false, true)) {
+                    ins.runOnMainSync { DashHost.forceDay = day; settings.design = d; settings.map = true }
+                    Thread.sleep(if (d == Design.DAY && !day) 25_000 else 7_000)
+                    save(grab(reader, w, h) ?: error("Harita açıkken çizilmedi"), "harita-${d.key}-${if (day) "gunduz" else "gece"}")
+                }
             }
+            DashHost.forceDay = null
+            for (n in Nearby.entries) android.util.Log.i("NovayTest", "yakında ${n.title}: ${runCatching { RouteService.nearby(n, 51.729, 10.253) }.map { l -> l.take(4).map { it.name + " | " + it.about } }}")
+            android.util.Log.i("NovayTest", "hava: ${runCatching { Weather.parse(RouteService.get(Weather.url(51.7, 10.25))) }}")
             // Gerçek sunucularla yol tarifi: önce adres araması, sonra rota
             val hits = runCatching { RouteService.search("Seesen Bahnhof", 51.73, 10.25) }
             android.util.Log.i("NovayTest", "adres: ${hits.getOrNull()?.map { it.name + " | " + it.about }}")

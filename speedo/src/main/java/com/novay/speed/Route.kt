@@ -146,7 +146,7 @@ data class Hit(val name: String, val detail: String, val lat: Double, val lon: D
         CITY("Şehir merkezi", R.drawable.ic_s_city), VILLAGE("Köy", R.drawable.ic_s_city), DISTRICT("Semt", R.drawable.ic_s_city),
         STREET("Sokak", R.drawable.ic_s_street), HOUSE("Adres", R.drawable.ic_s_place), JUNCTION("Otoban çıkışı", R.drawable.ic_s_street),
         STATION("Tren istasyonu", R.drawable.ic_s_train), BUS("Otobüs durağı", R.drawable.ic_s_train), AIRPORT("Havaalanı", R.drawable.ic_s_plane),
-        SHOP("Mağaza", R.drawable.ic_s_shop), FOOD("Yeme içme", R.drawable.ic_s_shop), FUEL("Benzinlik", R.drawable.ic_s_place), HOTEL("Otel", R.drawable.ic_s_place),
+        SHOP("Mağaza", R.drawable.ic_s_shop), FOOD("Yeme içme", R.drawable.ic_s_shop), FUEL("Benzinlik", R.drawable.ic_s_place), PARKING("Otopark", R.drawable.ic_s_place), PHARMACY("Eczane", R.drawable.ic_s_shop), CHARGE("Şarj istasyonu", R.drawable.ic_s_place), HOTEL("Otel", R.drawable.ic_s_place),
         PLACE("", R.drawable.ic_s_place);
 
         companion object {
@@ -159,14 +159,14 @@ data class Hit(val name: String, val detail: String, val lat: Double, val lon: D
                 "building" -> HOUSE
                 "shop" -> SHOP
                 "tourism" -> if (value in setOf("hotel", "guest_house", "hostel", "motel", "apartment")) HOTEL else PLACE
-                "amenity" -> when (value) { "restaurant", "fast_food", "cafe", "bar", "pub", "ice_cream", "food_court" -> FOOD; "fuel" -> FUEL; "bus_station" -> BUS; else -> PLACE }
+                "amenity" -> when (value) { "restaurant", "fast_food", "cafe", "bar", "pub", "ice_cream", "food_court" -> FOOD; "fuel" -> FUEL; "parking" -> PARKING; "pharmacy" -> PHARMACY; "charging_station" -> CHARGE; "bus_station" -> BUS; else -> PLACE }
                 else -> PLACE
             }
         }
     }
 
     /** Listede adın altında yazan: tür ve adres. */
-    val about get() = listOf(kind.label, detail).filter { it.isNotBlank() }.joinToString(" · ")
+    val about get() = listOf(kind.label.takeIf { it != name }.orEmpty(), detail).filter { it.isNotBlank() }.joinToString(" · ")
     fun same(o: Hit) = Route.meters(lat, lon, o.lat, o.lon) < 30
 
     private fun clean(s: String) = s.replace(Regex("\\s+"), " ").trim()
@@ -198,21 +198,31 @@ object RouteService {
         return "https://valhalla1.openstreetmap.de/route?json=" + enc(q.toString())
     }
 
-    fun parseHits(json: String): List<Hit> {
+    /** Yakındaki yerler, en yakını başta. Konum yaklaşık 100 metreye yuvarlanır. */
+    fun nearbyUrl(n: Nearby, lat: Double, lon: Double) = String.format(Locale.ROOT, "https://photon.komoot.io/reverse?lat=%.3f&lon=%.3f&radius=15&limit=15&lang=de", lat, lon) + n.tags.joinToString("") { "&osm_tag=" + enc(it) }
+
+    fun nearby(n: Nearby, lat: Double, lon: Double): List<Hit> {
+        val out = ArrayList<Hit>()
+        // Adı olmayan otopark da işe yarar: türü ad olur, sokağı altında yazar
+        for (h in parseHits(get(nearbyUrl(n, lat, lon)), n.title)) if (out.none { it.same(h) }) out += h
+        return out.sortedBy { Route.meters(lat, lon, it.lat, it.lon) }
+    }
+
+    fun parseHits(json: String, unnamed: String = ""): List<Hit> {
         val a = JSONObject(json).getJSONArray("features")
         return (0 until a.length()).mapNotNull { i ->
             val f = a.getJSONObject(i); val p = f.getJSONObject("properties"); val c = f.getJSONObject("geometry").getJSONArray("coordinates")
             val road = listOf(p.optString("street"), p.optString("housenumber")).filter { it.isNotBlank() }.joinToString(" ")
             val place = listOf(p.optString("postcode"), p.optString("city").ifBlank { p.optString("county") }).filter { it.isNotBlank() }.joinToString(" ")
-            val name = p.optString("name").ifBlank { road }.ifBlank { place }
+            val name = p.optString("name").ifBlank { unnamed }.ifBlank { road }.ifBlank { place }
             if (name.isBlank()) null else Hit(name, listOf(road, place, p.optString("state").takeIf { p.optString("city").isBlank() }.orEmpty(), p.optString("country").takeIf { p.optString("countrycode") != "DE" }.orEmpty()).filter { it.isNotBlank() && it != name }.joinToString(", "), c.getDouble(1), c.getDouble(0), if (p.optString("housenumber").isNotBlank() && p.optString("name").isBlank()) Hit.Kind.HOUSE else Hit.Kind.of(p.optString("osm_key"), p.optString("osm_value")))
-        }.distinctBy { it.name to it.about }
+        }.let { l -> if (unnamed.isEmpty()) l.distinctBy { it.name to it.about } else l }
     }
 
     fun search(q: String, lat: Double?, lon: Double?) = parseHits(get(searchUrl(q, lat, lon)))
     fun route(lat: Double, lon: Double, heading: Float?, to: Hit) = Route.parse(get(routeUrl(lat, lon, heading, to)), to.name)
 
-    private fun get(url: String): String {
+    internal fun get(url: String): String {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 10_000; c.readTimeout = 20_000

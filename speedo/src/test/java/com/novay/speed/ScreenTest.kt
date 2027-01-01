@@ -129,16 +129,16 @@ class ScreenTest {
         assertEquals(Geo.Point(Hit("Seçilen yer", "", 51.7, 10.2)), Geo.parse("geo:51.7,10.2")); assertNull(Geo.parse("https://x")); assertNull(Geo.parse("geo:0,0"))
         val car = car()
         val rows = (CarPlacesScreen(car).onGetTemplate() as ListTemplate).singleList!!.items.map { it as Row }
-        assertEquals(listOf("Ev", "Göttingen Bahnhof"), rows.map { it.title.toString() })
+        assertEquals(listOf("Yakınımda ara", "Ev", "Göttingen Bahnhof"), rows.map { it.title.toString() })
         Directions.openInCar(car, "Köln")
         val sent = car.startCarAppIntents.single()
         assertEquals("androidx.car.app.action.NAVIGATE", sent.action); assertEquals("geo:0,0?q=K%C3%B6ln", sent.data.toString())
-        CarAddressScreen(car).onGetTemplate()
+        CarAddressScreen(car).onGetTemplate(); CarNearbyScreen(car).onGetTemplate()
     }
 
     @Test fun haritaStiliGecerli() {
         for (light in listOf(true, false)) {
-            val j = org.json.JSONObject(MapStyle.json(light))
+            val j = org.json.JSONObject(MapStyle.json(light, 1.4f))
             assertEquals(8, j.getInt("version")); assertTrue(j.getJSONArray("layers").length() > 12)
             assertEquals("https://tiles.openfreemap.org/planet", j.getJSONObject("sources").getJSONObject("omt").getString("url"))
         }
@@ -155,9 +155,26 @@ class ScreenTest {
             File(dir, "${d.key}-$w.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
             val found = HashSet<Tap>(); val under = DashRenderer.strip(w.toFloat(), h.toFloat())
             for (y in 0 until h step 6) for (x in 0 until w step 6) v.hit(x.toFloat(), y.toFloat())?.let { found += it; if (it == Tap.PREV) assertTrue("$d", y > under * 0.8) }
-            assertEquals("$d", Tap.entries.toSet(), found)
+            assertEquals("$d", Tap.entries.toSet() - Tap.SEARCH, found)
         }
         for (t in Turn.entries) { val b = Bitmap.createBitmap(1140, 630, Bitmap.Config.ARGB_8888); DashRenderer().drawNav(Canvas(b), RectF(0f, 0f, 1140f, 630f), nav.copy(turn = t, exit = 2, then = t)); File(dir, "ok-${t.name}.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+    }
+
+    @Test fun aramaDugmesiVeHava() {
+        val dir = File("build/ekranlar/arama").apply { mkdirs() }
+        for (d in Design.entries) for ((w, h) in listOf(1140 to 630, 1600 to 720)) for (bright in listOf(false, true)) {
+            val v = DashView(app, d, live = false).apply { map = d.map != Design.Map.NEVER; model = MainActivity.SAMPLE.copy(nextLimit = 70, bright = bright, day = bright, weather = Weather(3, Weather.Sky.entries[d.ordinal % 6])) }
+            v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)); v.layout(0, 0, w, h)
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = Canvas(b); c.drawColor(if (bright) 0xFFE9ECEF.toInt() else 0xFF16404C.toInt()); v.draw(c)
+            File(dir, "${d.key}-$w-${if (bright) "gunduz" else "gece"}.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val found = HashSet<Tap>(); for (y in 0 until h step 6) for (x in 0 until w step 6) v.hit(x.toFloat(), y.toFloat())?.let { found += it }
+            assertEquals("$d", d.map != Design.Map.NEVER, Tap.SEARCH in found); assertTrue("$d", found.containsAll(listOf(Tap.PREV, Tap.PLAY, Tap.NEXT)))
+        }
+    }
+
+    @Test fun parkYeri() {
+        val s = Settings(app); val p = Parked(51.7, 10.25, 1_700_000_000_000, "Am Scheebrink"); s.parked = p; assertEquals(p, s.parked)
+        s.parked = null; assertNull(s.parked)
     }
 
     @Test fun yolTarifiIlerler() {

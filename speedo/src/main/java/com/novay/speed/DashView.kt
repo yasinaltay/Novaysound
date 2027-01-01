@@ -66,11 +66,12 @@ class DashView(context: Context, design: Design, private val live: Boolean) : Vi
         }
         renderer.draw(canvas, area, design, model, speed.value, time, road, map, !moving)
         renderer.drawNav(canvas, full(), model.nav.takeIf { !model.needsPermission })
+        renderer.drawSearch(canvas, area, design.search.takeIf { map && model.nav == null && model.voice.isEmpty() && !model.needsPermission }, model)
 
         // Harita kaynağı karartmanın üstünde kalsın
         if (map) {
             val d = resources.displayMetrics.density
-            credit.textSize = 12.5f * d; credit.color = if (design.light || (design == Design.NAV && model.day)) 0xCC0B2A4A.toInt() else 0xB3FFFFFF.toInt()
+            credit.textSize = 12.5f * d; credit.color = if (model.bright) 0xCC0B2A4A.toInt() else 0xB3FFFFFF.toInt()
             canvas.drawText(MapStyle.CREDIT, area.left + 14f * d, area.bottom + 16f * d, credit)
         }
 

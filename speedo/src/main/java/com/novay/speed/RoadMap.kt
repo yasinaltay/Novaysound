@@ -29,7 +29,28 @@ class Shape(val kind: Kind, val lats: DoubleArray, val lons: DoubleArray) {
     enum class Kind(val key: Char) { WATER('w'), RIVER('r'), GREEN('g') }
 }
 
-class TileData(val roads: List<Road>, val shapes: List<Shape>)
+/** Yol işareti: haritada simgeyle gösterilir. */
+class RoadSign(val kind: Kind, val lat: Double, val lon: Double) {
+    enum class Kind(val key: Char, val image: String) { LIGHT('t', "isik"), STOP('s', "dur"), YIELD('y', "yolver"), RAIL('r', "gecit") }
+
+    companion object {
+        /** Bir kavşağın her kolunda ayrı ışık kayıtlıdır: [meters] içindeki aynı işaretler tek simge olur. */
+        fun merge(l: List<RoadSign>): List<RoadSign> {
+            val out = ArrayList<MutableList<RoadSign>>()
+            for (s in l) {
+                val meters = if (s.kind == Kind.LIGHT || s.kind == Kind.RAIL) 35 else 12
+                (out.firstOrNull { it[0].kind == s.kind && Route.meters(it[0].lat, it[0].lon, s.lat, s.lon) < meters } ?: ArrayList<RoadSign>().also { out += it }) += s
+            }
+            return out.map { g -> RoadSign(g[0].kind, g.map { it.lat }.average(), g.map { it.lon }.average()) }
+        }
+
+        fun geoJson(l: Collection<RoadSign>) = l.joinToString(",", """{"type":"FeatureCollection","features":[""", "]}") {
+            """{"type":"Feature","properties":{"k":"${it.kind.image}"},"geometry":{"type":"Point","coordinates":[${it.lon},${it.lat}]}}"""
+        }
+    }
+}
+
+class TileData(val roads: List<Road>, val shapes: List<Shape>, val signs: List<RoadSign> = emptyList())
 
 /** Haritanın sabit karesi (yaklaşık 2 x 2 km). Sunucuya tam konum değil, sadece bu kare gider. */
 data class RoadTile(val y: Int, val x: Int) {
@@ -94,6 +115,51 @@ object RoadMatcher {
             }
         }
         return best
+    }
+
+    /**
+     * Gidilen yolda ileride değişecek hız sınırı ve kaç metre sonra değişeceği. Yol biterse en düz devam eden yola
+     * bakılır. [max] metre içinde değişmiyorsa ya da bilinmeyen bir yere gelinirse null.
+     */
+    fun ahead(roads: List<Road>, id: Long, lat: Double, lon: Double, bearing: Float, now: Int, max: Double): Pair<Int, Double>? {
+        var r = roads.firstOrNull { it.id == id } ?: return null
+        val kx = M_PER_DEG * cos(Math.toRadians(lat))
+        fun dir(a: Int, b: Int) = Math.toDegrees(atan2((r.lons[b] - r.lons[a]) * kx, (r.lats[b] - r.lats[a]) * M_PER_DEG))
+        // Arabanın bulunduğu parça
+        var seg = 0; var best = Double.MAX_VALUE
+        for (i in 0 until r.lats.size - 1) {
+            val ax = (r.lons[i] - lon) * kx; val ay = (r.lats[i] - lat) * M_PER_DEG
+            val dx = (r.lons[i + 1] - r.lons[i]) * kx; val dy = (r.lats[i + 1] - r.lats[i]) * M_PER_DEG
+            val l = dx * dx + dy * dy; if (l == 0.0) continue
+            val t = (-(ax * dx + ay * dy) / l).coerceIn(0.0, 1.0); val d = hypot(ax + t * dx, ay + t * dy)
+            if (d < best) { best = d; seg = i }
+        }
+        var forward = angle(dir(seg, seg + 1), bearing.toDouble()) <= 90
+        var i = if (forward) seg + 1 else seg
+        var gone = Route.meters(lat, lon, r.lats[i], r.lons[i])
+        val seen = hashSetOf(r.id)
+        while (gone <= max) {
+            val end = if (forward) r.lats.size - 1 else 0
+            while (i != end && gone <= max) { val n = if (forward) i + 1 else i - 1; gone += Route.meters(r.lats[i], r.lons[i], r.lats[n], r.lons[n]); i = n }
+            if (i != end || gone > max) return null
+            val la = r.lats[i]; val lo = r.lons[i]; val from = if (forward) dir(i - 1, i) else dir(i + 1, i)
+            var next: Road? = null; var nextForward = true; var turn = 40.0
+            for (q in roads) {
+                if (q.id in seen) continue
+                for (f in listOf(true, false)) {
+                    if (!f && q.oneway) continue
+                    val a = if (f) 0 else q.lats.size - 1; val b = if (f) 1 else q.lats.size - 2
+                    if (abs(q.lats[a] - la) > 1e-6 || abs(q.lons[a] - lo) > 1e-6) continue
+                    val t = angle(Math.toDegrees(atan2((q.lons[b] - q.lons[a]) * kx, (q.lats[b] - q.lats[a]) * M_PER_DEG)), from)
+                    if (t < turn) { turn = t; next = q; nextForward = f }
+                }
+            }
+            r = next ?: return null; forward = nextForward; seen += r.id
+            val limit = (if (forward) r.forward else r.backward) ?: return null
+            if (limit != now) return limit to gone
+            i = if (forward) 0 else r.lats.size - 1
+        }
+        return null
     }
 
     private fun angle(a: Double, b: Double): Double {

@@ -29,16 +29,18 @@ object MapStyle {
     private fun road(id: String, classes: String, color: String, w: String, from: Int) =
         """{"id":"$id","type":"line","source":"omt","source-layer":"transportation","minzoom":$from,"filter":["match",["get","class"],[$classes],true,false],"layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"$color","line-width":$w}}"""
 
-    fun json(light: Boolean): String {
+    /** [big]: yazı büyütme, araba ekranında 1'den büyük. */
+    fun json(light: Boolean, big: Float = 1f): String {
+        fun t(size: Double) = String.format(java.util.Locale.ROOT, "%.1f", size * big)
         val c = if (light) day else night
         val small = """"minor","service","unclassified","residential""""
         val mid = """"tertiary","secondary""""
-        val big = """"primary""""
+        val big1 = """"primary""""
         val fast = """"motorway","trunk""""
         fun fill(id: String, layer: String, color: String, filter: String = "") =
             """{"id":"$id","type":"fill","source":"omt","source-layer":"$layer",$filter"paint":{"fill-color":"$color"}}"""
         return """{"version":8,"name":"Novay","glyphs":"https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
-"sources":{"omt":{"type":"vector","url":"https://tiles.openfreemap.org/planet"},"route":{"type":"geojson","data":${Route.EMPTY}}},
+"sources":{"omt":{"type":"vector","url":"https://tiles.openfreemap.org/planet"},"route":{"type":"geojson","data":${Route.EMPTY}},"signs":{"type":"geojson","data":${Route.EMPTY}}},
 "light":{"anchor":"viewport","color":"#FFFFFF","intensity":${if (light) 0.25 else 0.45},"position":[1.3,210,35]},
 "layers":[
 {"id":"ground","type":"background","paint":{"background-color":"${c.ground}"}},
@@ -49,31 +51,34 @@ ${fill("water", "water", c.water)},
 {"id":"rail","type":"line","source":"omt","source-layer":"transportation","minzoom":13,"filter":["==",["get","class"],"rail"],"paint":{"line-color":"${c.rail}","line-width":${width(0.6, 2.0, 6.0)}}},
 ${road("small-edge", small, c.casing, width(0.8, 11.0, 56.0), 13)},
 ${road("mid-edge", mid, c.casing, width(2.6, 15.0, 72.0), 11)},
-${road("big-edge", big, c.casing, width(3.4, 18.0, 86.0), 9)},
+${road("big-edge", big1, c.casing, width(3.4, 18.0, 86.0), 9)},
 ${road("fast-edge", fast, c.fastCasing, width(4.4, 21.0, 96.0), 6)},
 ${road("small", small, c.minor, width(0.5, 8.0, 48.0), 13)},
 ${road("mid", mid, c.main, width(1.8, 12.0, 64.0), 11)},
-${road("big", big, if (light) "#FFE7B0" else "#A9B8D6", width(2.4, 14.0, 76.0), 9)},
+${road("big", big1, if (light) "#FFE7B0" else "#A9B8D6", width(2.4, 14.0, 76.0), 9)},
 ${road("fast", fast, c.fast, width(3.2, 17.0, 86.0), 6)},
 {"id":"buildings","type":"fill-extrusion","source":"omt","source-layer":"building","minzoom":14,"paint":{
 "fill-extrusion-color":["interpolate",["linear"],["coalesce",["get","render_height"],6],0,"${c.low}",40,"${c.high}"],
 "fill-extrusion-height":["interpolate",["linear"],["zoom"],14,0,15,["*",0.7,["coalesce",["get","render_height"],6]]],
 "fill-extrusion-base":["coalesce",["get","render_min_height"],0],"fill-extrusion-opacity":0.8}},
+{"id":"oneway","type":"symbol","source":"omt","source-layer":"transportation","minzoom":15,"filter":["all",["match",["get","class"],[$small,$mid,$big1],true,false],["match",["to-number",["get","oneway"],0],[1,-1],true,false]],
+"layout":{"symbol-placement":"line","symbol-spacing":170,"icon-image":"tekyon","icon-size":0.8,"icon-rotate":["case",["==",["to-number",["get","oneway"],0],-1],180,0],"icon-rotation-alignment":"map","icon-pitch-alignment":"map","icon-padding":6},"paint":{}},
 {"id":"route-edge","type":"line","source":"route","layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"${if (light) "#1550B8" else "#0B7FA0"}","line-width":["interpolate",["linear"],["zoom"],10,7,15,15,17,24]}},
 {"id":"route","type":"line","source":"route","layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"${if (light) "#2B7BFF" else "#22D3F5"}","line-width":["interpolate",["linear"],["zoom"],10,4.5,15,10,17,17]}},
 {"id":"names","type":"symbol","source":"omt","source-layer":"transportation_name","minzoom":14,
-"layout":{"symbol-placement":"line","text-field":["get","name"],"text-font":["Noto Sans Regular"],"text-size":["interpolate",["linear"],["zoom"],14,12,18,20]},
+"layout":{"symbol-placement":"line","text-field":["get","name"],"text-font":["Noto Sans Regular"],"text-size":["interpolate",["linear"],["zoom"],14,${t(13.0)},18,${t(21.0)}]},
 "paint":{"text-color":"${c.text}","text-halo-color":"${c.halo}","text-halo-width":1.8}},
 {"id":"numbers","type":"symbol","source":"omt","source-layer":"transportation_name","minzoom":10,"filter":["all",["has","ref"],["match",["get","class"],["motorway","trunk","primary"],true,false]],
-"layout":{"symbol-placement":"line","symbol-spacing":420,"text-rotation-alignment":"viewport","icon-rotation-alignment":"viewport","text-pitch-alignment":"viewport","text-field":["get","ref"],"text-font":["Noto Sans Regular"],"text-size":13,
+"layout":{"symbol-placement":"line","symbol-spacing":420,"text-rotation-alignment":"viewport","icon-rotation-alignment":"viewport","text-pitch-alignment":"viewport","text-field":["get","ref"],"text-font":["Noto Sans Regular"],"text-size":${t(13.0)},
 "icon-image":["match",["get","class"],"motorway","levha-a","levha"],"icon-text-fit":"both","icon-text-fit-padding":[3,6,3,6]},
 "paint":{"text-color":["match",["get","class"],"motorway","#FFFFFF","#2B2612"]}},
 {"id":"places","type":"symbol","source":"omt","source-layer":"poi","minzoom":15,"filter":["all",["has","name"],["match",["get","class"],[${Poi.entries.flatMap { it.classes }.joinToString(",") { "\"$it\"" }}],true,false]],
 "layout":{"icon-image":["match",["get","class"],${Poi.entries.joinToString(",") { p -> "[" + p.classes.joinToString(",") { "\"$it\"" } + "],\"${p.key}\"" }},""],"icon-size":1,"symbol-sort-key":["coalesce",["get","rank"],99],
-"text-field":["get","name"],"text-font":["Noto Sans Regular"],"text-size":12,"text-anchor":"top","text-offset":[0,1.2],"text-max-width":8,"text-optional":true,"icon-padding":14},
+"text-field":["get","name"],"text-font":["Noto Sans Regular"],"text-size":${t(12.0)},"text-anchor":"top","text-offset":[0,1.2],"text-max-width":8,"text-optional":true,"icon-padding":14},
 "paint":{"text-color":"${c.text}","text-halo-color":"${c.halo}","text-halo-width":1.5}},
+{"id":"signs","type":"symbol","source":"signs","minzoom":14.5,"layout":{"icon-image":["get","k"],"icon-size":["interpolate",["linear"],["zoom"],15,0.75,17,1.15],"icon-padding":1}},
 {"id":"towns","type":"symbol","source":"omt","source-layer":"place","maxzoom":15,"filter":["match",["get","class"],["city","town","village"],true,false],
-"layout":{"text-field":["get","name"],"text-font":["Noto Sans Regular"],"text-size":["match",["get","class"],"city",20,"town",17,14]},
+"layout":{"text-field":["get","name"],"text-font":["Noto Sans Regular"],"text-size":["match",["get","class"],"city",${t(20.0)},"town",${t(17.0)},${t(14.0)}]},
 "paint":{"text-color":"${c.text}","text-halo-color":"${c.halo}","text-halo-width":1.8}}
 ]}"""
     }

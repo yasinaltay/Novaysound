@@ -134,6 +134,18 @@ class MainActivity : Activity() {
 
         page.addView(directions(), margins(16))
 
+        settings.parked?.let { p ->
+            page.addView(card {
+                addView(text("Araban burada", 14f, SOFT))
+                addView(text(p.street.ifBlank { "Son park yeri" }, 20f, Color.WHITE, true))
+                addView(text(SimpleDateFormat("d MMMM, HH:mm", Locale("tr")).format(Date(p.time)), 14f, SOFT))
+                addView(LinearLayout(context).apply {
+                    addView(button("Arabaya yürü", true) { if (!Directions.walk(this@MainActivity, p)) Toast.makeText(context, "Bu telefonda harita uygulaması yok", Toast.LENGTH_LONG).show() }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                    addView(button("Sil") { settings.parked = null; render() }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { leftMargin = dp(8) })
+                }, margins(10))
+            }, margins(12))
+        }
+
         val last = allTrips().firstOrNull()
         page.addView(card {
             addView(text("Son yolculuk", 14f, SOFT))
@@ -338,6 +350,8 @@ class MainActivity : Activity() {
             addView(text("Görünüm", 17f, Color.WHITE, true))
             addView(switch("Gündüz açık renge geç", settings.autoDay) { settings.autoDay = it })
             addView(text("Güneş varken Gündüz tasarımı, batınca seçtiğin tasarım. Listeden başka tasarım seçince kapanır.", 13f, SOFT))
+            addView(switch("Gündüz haritayı aydınlat", settings.dayMap) { settings.dayMap = it })
+            addView(text("Tasarımın aynı kalır, güneş varken yalnız harita açık renge geçer.", 13f, SOFT))
             addView(switch("Hareketli çizgiler", settings.animate) { settings.animate = it })
         }, margins(12))
 
@@ -347,13 +361,19 @@ class MainActivity : Activity() {
             addView(text("Telefonun Türkçe sesini kullanır, konuşurken müzik kısılır. Canlı trafik bilgisi yoktur.", 13f, SOFT))
         }, margins(12))
 
+        page.addView(card {
+            addView(text("Mola", 17f, Color.WHITE, true))
+            addView(switch("2 saat sürünce hatırlat", settings.breaks) { settings.breaks = it })
+            addView(text("15 dakika durunca süre baştan başlar.", 13f, SOFT))
+        }, margins(12))
+
         page.addView(voice(), margins(12))
 
         page.addView(
             text(
                 "Hız GPS'ten gelir, arabanın kendi göstergesi esastır. Hız sınırları ve harita OpenStreetMap verisidir " +
                     "(© OpenStreetMap katkıcıları, harita kareleri OpenFreeMap ve OpenMapTiles), eksik ya da eski olabilir; yoldaki levha geçerlidir. Bunlar indirilirken sunucuya tam konumun değil, bulunduğun yaklaşık 2 km'lik kare gider.\n\n" +
-                    "Yol tarifi istediğinde aradığın adres Photon (komoot) sunucusuna, konumun ve hedefin rota için Valhalla (FOSSGIS) sunucusuna gönderilir.\n\n" +
+                    "Yol tarifi istediğinde aradığın adres Photon (komoot) sunucusuna, konumun ve hedefin rota için Valhalla (FOSSGIS) sunucusuna gönderilir. Yakında ararken yaklaşık 100 metreye yuvarlanmış konumun gider. Hava durumu için Open-Meteo.com'a (CC BY 4.0) yaklaşık 10 km'ye yuvarlanmış konumun sorulur. Adresi sesle söylersen konuşmanı telefonun ses tanıması işler. Park yerin yalnız telefonda durur.\n\n" +
                     "Altayweb · Sürüm ${BuildConfig.VERSION_NAME}", 13f, SOFT
             ), margins(24)
         )

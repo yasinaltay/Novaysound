@@ -50,6 +50,9 @@ enum class Design(val key: String, val title: String, val about: String, val gro
         else -> 0.57f to 0.50f
     }
 
+    /** Haritadaki arama düğmesinin yeri: genişlik oranı; eksi ise yalnız yuvarlak düğme sığar. */
+    val search: Float get() = when (this) { NEON, COCKPIT, CHROME_MAP, LUX_MAP, CYBER_MAP -> -1f; NAV, BIG -> 0.17f; SPLIT -> 0.82f; SPATIAL -> 0.44f; else -> 0.5f }
+
     /** Listede başlıklar. Auto sürüşte 6 satır gösterdiği için her grupta en fazla 6 tasarım olmalı. */
     enum class Group(val title: String, val map: Boolean) {
         MAP_DIAL("Kadranlı harita", true), MAP_FULL("Tam ekran harita", true),
@@ -93,7 +96,12 @@ data class DashModel(
     /** Güneş var: [Design.NAV] açık renge geçer. */
     val day: Boolean = false,
     /** Yol tarifi açıksa üstteki şerit. */
-    val nav: NavState? = null
+    val nav: NavState? = null,
+    /** Az ileride başlayacak sınır: levhanın köşesinde küçük levha. */
+    val nextLimit: Int? = null,
+    /** Arkadaki harita açık renkte çiziliyor. */
+    val bright: Boolean = false,
+    val weather: Weather? = null
 ) {
     /** Sınır, uyarı payından fazla aşıldı mı? */
     val over get() = hasFix && limit != null && limit > 0 && speed > limit + tolerance
@@ -152,6 +160,16 @@ class Settings(context: Context) {
     var map: Boolean
         get() = prefs.getBoolean("map", true)
         set(v) = prefs.edit().putBoolean("map", v).apply()
+    /** Güneş varken haritayı açık renge çevir. */
+    var dayMap: Boolean
+        get() = prefs.getBoolean("dayMap", true)
+        set(v) = prefs.edit().putBoolean("dayMap", v).apply()
+    var breaks: Boolean
+        get() = prefs.getBoolean("breaks", true)
+        set(v) = prefs.edit().putBoolean("breaks", v).apply()
+    var parked: Parked?
+        get() = Parked.load(prefs.getString("parked", null))
+        set(v) = prefs.edit().putString("parked", v?.save()).apply()
     /** Yol tarifi sesi kapalı mı? */
     var mute: Boolean
         get() = prefs.getBoolean("mute", false)

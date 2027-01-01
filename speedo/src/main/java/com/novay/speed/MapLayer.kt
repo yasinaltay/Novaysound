@@ -34,6 +34,7 @@ interface MapBackground {
     fun setDesign(d: Design, light: Boolean = d.light)
     /** [r] haritada çizilir. [strip]: üstte yol tarifi şeridi var, ok onun altında kalan alana göre yerleşir. */
     fun setRoute(r: Route?, strip: Boolean) {}
+    fun setSigns(l: List<RoadSign>) {}
     fun setVisibleArea(r: Rect?)
     fun onLocation(loc: Location)
     fun refresh() {}
@@ -50,12 +51,15 @@ class MapLayer(private val context: Context, private var design: Design, private
     private var light = design.light
     private var route: Route? = null
     private var strip = false
+    /** Araba ekranında yazılar uzaktan okunur: ekran ne kadar büyükse o kadar büyütülür. */
+    private val big = context.resources.displayMetrics.let { (minOf(it.widthPixels, it.heightPixels) / it.density / 420f).coerceIn(1f, 1.6f) }
+
     private val pointer = Pointer(context)
     private val map3d: MapView
     /** Harita çizimi ve yer simgeleri: renkli yuvarlak içinde işaret. */
     private fun style(light: Boolean): Style.Builder {
-        val b = Style.Builder().fromJson(MapStyle.json(light))
-        val s = (24 * context.resources.displayMetrics.density).toInt()
+        val b = Style.Builder().fromJson(MapStyle.json(light, big))
+        val s = (24 * big * context.resources.displayMetrics.density).toInt()
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = s * 0.5f }
         // Yol numarası levhaları: sarı federal yol, mavi otoban
         for ((id, back, edge) in listOf(Triple("levha", 0xFFF4CF45.toInt(), 0xFF2B2612.toInt()), Triple("levha-a", 0xFF1D5FBF.toInt(), Color.WHITE))) {
@@ -63,6 +67,8 @@ class MapLayer(private val context: Context, private var design: Design, private
             p.color = edge; c.drawRoundRect(0f, 0f, s.toFloat(), s.toFloat(), q, q, p); p.color = back; c.drawRoundRect(s * 0.06f, s * 0.06f, s * 0.94f, s * 0.94f, q, q, p)
             b.withImage(id, i)
         }
+        for (k in RoadSign.Kind.entries) b.withImage(k.image, signImage(k, s))
+        b.withImage("tekyon", oneway(s, light))
         for (k in MapStyle.Poi.entries) {
             val i = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888); val c = Canvas(i); val r = s / 2f
             p.color = Color.WHITE; c.drawCircle(r, r, r, p); p.color = k.color; c.drawCircle(r, r, r * 0.88f, p)
@@ -71,10 +77,44 @@ class MapLayer(private val context: Context, private var design: Design, private
         }
         return b
     }
+    private fun signImage(k: RoadSign.Kind, size: Int): Bitmap {
+        val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888); val c = Canvas(b); c.scale(size / 24f, size / 24f)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG); val t = Path(); val red = 0xFFD9202A.toInt()
+        fun shape(color: Int, vararg v: Float) { t.rewind(); t.moveTo(v[0], v[1]); for (i in 2 until v.size step 2) t.lineTo(v[i], v[i + 1]); t.close(); p.color = color; c.drawPath(t, p) }
+        fun octagon(r: Float, color: Int) = shape(color, *FloatArray(16) { i -> val a = Math.toRadians(22.5 + (i / 2) * 45.0); 12f + r * (if (i % 2 == 0) Math.cos(a) else Math.sin(a)).toFloat() })
+        when (k) {
+            RoadSign.Kind.LIGHT -> {
+                p.color = Color.WHITE; c.drawRoundRect(6f, 0.5f, 18f, 23.5f, 4f, 4f, p); p.color = 0xFF1B2026.toInt(); c.drawRoundRect(7f, 1.5f, 17f, 22.5f, 3.2f, 3.2f, p)
+                for ((i, q) in intArrayOf(0xFFFF4B3E.toInt(), 0xFFFFC21A.toInt(), 0xFF2FD566.toInt()).withIndex()) { p.color = q; c.drawCircle(12f, 5.6f + i * 6.4f, 2.5f, p) }
+            }
+            RoadSign.Kind.STOP -> {
+                octagon(11.8f, Color.WHITE); octagon(10.6f, red)
+                p.color = Color.WHITE; p.textAlign = Paint.Align.CENTER; p.textSize = 7.2f; p.typeface = Typeface.DEFAULT_BOLD; c.drawText("STOP", 12f, 14.6f, p)
+            }
+            RoadSign.Kind.YIELD -> { shape(Color.WHITE, 0f, 2f, 24f, 2f, 12f, 23f); shape(red, 1.6f, 3f, 22.4f, 3f, 12f, 21.2f); shape(Color.WHITE, 6.2f, 5.8f, 17.8f, 5.8f, 12f, 15.8f) }
+            RoadSign.Kind.RAIL -> {
+                p.strokeCap = Paint.Cap.BUTT
+                for ((w, q) in listOf(6.4f to red, 4f to Color.WHITE)) { p.color = q; p.strokeWidth = w; c.drawLine(2f, 4f, 22f, 20f, p); c.drawLine(2f, 20f, 22f, 4f, p) }
+                p.color = red; p.strokeWidth = 4f; for (q in listOf(floatArrayOf(2f, 4f, 5.4f, 6.7f), floatArrayOf(22f, 20f, 18.6f, 17.3f), floatArrayOf(2f, 20f, 5.4f, 17.3f), floatArrayOf(22f, 4f, 18.6f, 6.7f))) c.drawLine(q[0], q[1], q[2], q[3], p)
+            }
+        }
+        return b
+    }
+
+    /** Tek yön oku: yolun çizim yönünde, yani sağa bakar. */
+    private fun oneway(size: Int, light: Boolean): Bitmap {
+        val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888); val c = Canvas(b); c.scale(size / 24f, size / 24f)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (light) 0xFF7C8A99.toInt() else 0xFFE4ECF8.toInt(); strokeWidth = 2.6f; strokeCap = Paint.Cap.ROUND }
+        c.drawLine(4f, 12f, 19f, 12f, p); c.drawLine(19f, 12f, 14f, 7.5f, p); c.drawLine(19f, 12f, 14f, 16.5f, p)
+        return b
+    }
+    private var signs: List<RoadSign> = emptyList()
+    override fun setSigns(l: List<RoadSign>) { if (l !== signs) { signs = l; map?.style?.let { drawSigns(it) } } }
+    private fun drawSigns(s: Style) { runCatching { s.getSourceAs<GeoJsonSource>("signs")?.setGeoJson(RoadSign.geoJson(signs)) }.onFailure { Log.w("NovayHiz", "Levhalar çizilemedi", it) } }
     private var failed = false
     private var loaded = false
     private val retry = Runnable { if (!closed) map?.let { load(it) } }
-    private fun load(m: MapLibreMap) = m.setStyle(style(light)) { drawRoute(it) }
+    private fun load(m: MapLibreMap) = m.setStyle(style(light)) { drawRoute(it); drawSigns(it) }
     private fun offline() = context.getSystemService(ConnectivityManager::class.java)?.let { it.activeNetwork == null } ?: false
 
     init {

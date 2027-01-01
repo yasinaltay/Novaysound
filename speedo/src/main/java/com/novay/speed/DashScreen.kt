@@ -36,7 +36,7 @@ import androidx.lifecycle.lifecycleScope
  */
 class DashScreen(carContext: CarContext) : Screen(carContext), DefaultLifecycleObserver {
     private var shownPlaying = false
-    private val host = DashHost(carContext, lifecycleScope) { m ->
+    private val host = DashHost(carContext, lifecycleScope, { screenManager.push(CarPlacesScreen(carContext)) }) { m ->
         if (m.playing != shownPlaying) { shownPlaying = m.playing; invalidate() }
         report()
     }
@@ -92,6 +92,7 @@ class DashScreen(carContext: CarContext) : Screen(carContext), DefaultLifecycleO
     override fun onDestroy(owner: LifecycleOwner) {
         Navigator.unlisten(guide)
         if (guiding) { guiding = false; runCatching { carContext.getCarService(NavigationManager::class.java).navigationEnded() } }
+        host.park()
         host.stop()
         closeDisplay()
     }
@@ -143,7 +144,7 @@ class DashScreen(carContext: CarContext) : Screen(carContext), DefaultLifecycleO
         }
         val b = NavigationTemplate.Builder().setActionStrip(strip.build())
         // Adrese git ve mikrofon düğmeleri. Auto, PAN düğmesi olmadan ekrandaki dokunuşları uygulamaya iletmiyor
-        if (carContext.carAppApiLevel >= 2) b.setMapActionStrip(ActionStrip.Builder().addAction(button(R.drawable.ic_go) { screenManager.push(CarPlacesScreen(carContext)) }).addAction(button(R.drawable.ic_mic) { host.listen() }).addAction(Action.PAN).build())
+        if (carContext.carAppApiLevel >= 2) b.setMapActionStrip(ActionStrip.Builder().addAction(button(R.drawable.ic_s_search) { screenManager.push(CarPlacesScreen(carContext)) }).addAction(button(R.drawable.ic_mic) { host.listen() }).addAction(Action.PAN).build())
         return b.build()
     }
 }

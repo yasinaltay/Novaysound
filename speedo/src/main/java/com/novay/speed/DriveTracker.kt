@@ -137,13 +137,27 @@ class DriveTracker(
         trip.onFix(loc.latitude, loc.longitude, kmh, System.currentTimeMillis())
         if (now - savedAt > 15_000) { savedAt = now; settings.trip = trip.save() }
         updateLimit(loc, kmh, now)
-        place = loc; road = onRoad(loc)
+        place = loc; road = onRoad(loc); findNext(loc)
         onFix(loc)
     }
 
     /** GPS birkaç metre şaşar: haritada ok evin değil yolun üstünde dursun. Hız ve yolculuk ham konumdan hesaplanır. */
     var road: Location? = null
         private set
+
+    /** Haritada gösterilecek levhalar. Yeni kare inince yeni liste olur. */
+    var signs: List<RoadSign> = emptyList()
+        private set
+    /** Az ileride başlayacak hız sınırı. */
+    var nextLimit: Int? = null
+        private set
+
+    private fun findNext(loc: Location) {
+        val id = roadId; val now = limit
+        nextLimit = if (id == null || now == null || !loc.hasBearing() || loc.speed < 2.8f) null
+        // Yaklaşık 12 saniye, en az 150 metre önceden
+        else RoadMatcher.ahead(tiles.values.flatMap { it.roads }.distinctBy { it.id }, id, loc.latitude, loc.longitude, loc.bearing, now, max(150.0, loc.speed * 12.0))?.first
+    }
 
     private fun onRoad(loc: Location): Location {
         val roads = tiles[RoadTile.of(loc.latitude, loc.longitude)]?.roads ?: return loc
@@ -188,7 +202,7 @@ class DriveTracker(
             val r = withContext(Dispatchers.IO) { runCatching { store.load(t) } }
             r.onSuccess {
                 failed.remove(t)
-                tiles[t] = it
+                tiles[t] = it; signs = tiles.values.flatMap { d -> d.signs }
                 while (tiles.size > 12) tiles.remove(tiles.keys.maxBy { k -> maxOf(kotlin.math.abs(k.y - here.y), kotlin.math.abs(k.x - here.x)) })
             }.onFailure {
                 // Sunucular yoğun olabilir: 30 sn, 1 dk, 2 dk, en fazla 5 dk arayla dene
